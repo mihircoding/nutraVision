@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GEMINI_MODEL, geminiCaller } from "../_shared/gemini.ts";
+import { GEMINI_MODEL, geminiCallers, geminiCaller } from "../_shared/gemini.ts";
 import { firstSuccessful } from "../_shared/analyze.ts";
 import type { ClaudeFood } from "../_shared/claude.ts";
 
@@ -75,4 +75,22 @@ test("firstSuccessful: tries each model in order and reports the last failure", 
   assert.equal(calls, 1);
   await assert.rejects(firstSuccessful([fail("first"), fail("second")])("A", "image/jpeg"), /second/);
   await assert.rejects(firstSuccessful([])("A", "image/jpeg"), /No AI key/);
+});
+
+test("geminiCallers: the main model first, then backups, so one model's demand spike doesn't stop scans", async () => {
+  const asked: string[] = [];
+  const fetchFn = (async (_url: string | URL | Request, init?: RequestInit) => {
+    const model = JSON.parse(String(init!.body)).model as string;
+    asked.push(model);
+    if (asked.length < 3) {
+      return new Response(JSON.stringify({ error: { code: 503, message: "high demand", status: "UNAVAILABLE" } }), { status: 503 });
+    }
+    return new Response(JSON.stringify(interaction(JSON.stringify(answer))), { status: 200 });
+  }) as typeof fetch;
+
+  const food = await firstSuccessful(geminiCallers("k", fetchFn))("QUJD", "image/jpeg");
+  assert.equal(food.items[0].name, "Rice");
+  assert.deepEqual(asked, [GEMINI_MODEL, "gemini-3.6-flash", "gemini-3.5-flash-lite"]);
+  // A GEMINI_MODEL override goes first and isn't asked twice.
+  assert.equal(geminiCallers("k", fetchFn, "gemini-3.6-flash").length, 2);
 });

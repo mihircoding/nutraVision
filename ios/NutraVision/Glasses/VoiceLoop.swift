@@ -175,8 +175,15 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             }
         } catch {
             guard !Task.isCancelled, state == .analyzing else { return }
-            failed(SpokenText.analyzeFailed)
+            failed(Self.spokenFailure(error))
         }
+    }
+
+    /// The server's own words when they're written for people (AI busy, daily limit, sign in); otherwise the short
+    /// generic line. "AI analysis failed (…)" carries API codes for the logs, not for reading aloud.
+    private static func spokenFailure(_ error: Error) -> String {
+        if case BackendError.message(let text) = error, !text.hasPrefix("AI analysis failed") { return text }
+        return SpokenText.analyzeFailed
     }
 
     private func lookUp(_ code: String) async {

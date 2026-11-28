@@ -86,6 +86,15 @@ test("an Anthropic API error says which one, so a bad key or empty balance is vi
   assert.deepEqual(await res.json(), { error: "AI analysis failed (401 authentication_error)" });
 });
 
+test("an overloaded or rate-limited model says the AI is busy (503), not a bare failure", async () => {
+  for (const status of [503, 429]) {
+    const busy = Object.assign(new Error(`Gemini ${status}: high demand`), { status, error: { error: { type: "UNAVAILABLE" } } });
+    const res = await call(async () => { throw busy; }, []);
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: "The food AI is busy right now. Wait a minute and try again, or scan the barcode instead." });
+  }
+});
+
 test("scan quota: over the limit or signed out never reaches the model", async () => {
   let called = 0;
   const claude = async () => { called++; return food([]); };

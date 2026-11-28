@@ -119,7 +119,7 @@ All use the password `demo1234`.
 | Symptom | Fix |
 |---|---|
 | "AI analysis failed (400 invalid_request_error)" | Anthropic account has no credit: add credit, or add a free `GEMINI_API_KEY` |
-| "AI analysis failed (429 RESOURCE_EXHAUSTED)" | Gemini free-tier limit reached; try later |
+| "The food AI is busy right now…" | Every model answered 503 (high demand) or 429 (rate limit). The function already tries Gemini 3.8 Flash, then 3.6 Flash, then 3.5 Flash-Lite; wait a minute. Logs show which one failed |
 | "Food database unavailable" | The USDA demo key is rate-limited. Add `FDC_API_KEY` |
 | A new doctor "waiting for license verification" | Expected. Verify them with `supabase/admin/verify_doctor.sql` |
 | Function logs | Dashboard > Edge Functions > pick one > Logs |

@@ -6,6 +6,9 @@ import type { FetchFn } from "./fdc.ts";
 
 /** A stable Flash model on Gemini's free tier. Override with the GEMINI_MODEL secret. */
 export const GEMINI_MODEL = "gemini-3.8-flash";
+/** Stable free-tier models with image input and structured output, tried in order when the main one fails:
+ *  a demand spike ("503 high demand") or rate limit hits one model at a time. */
+export const GEMINI_BACKUP_MODELS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
@@ -34,6 +37,11 @@ function apiError(status: number, body: string): Error {
     if (typeof e?.message === "string") message = e.message;
   } catch { /* not JSON: keep the raw text */ }
   return Object.assign(new Error(`Gemini ${status}: ${message}`), { status, error: { error: { type } } });
+}
+
+/** One caller per model: `model` (the main one) first, then the backups, each asked once. */
+export function geminiCallers(apiKey: string, fetchFn: FetchFn, model = GEMINI_MODEL): CallClaude[] {
+  return [...new Set([model, ...GEMINI_BACKUP_MODELS])].map((m) => geminiCaller(apiKey, fetchFn, m));
 }
 
 export function geminiCaller(apiKey: string, fetchFn: FetchFn, model = GEMINI_MODEL): CallClaude {

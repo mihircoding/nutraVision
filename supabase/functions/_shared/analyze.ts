@@ -59,6 +59,9 @@ export async function handleAnalyzeFood(
     const status = (e as { status?: unknown }).status;
     const type = (e as { error?: { error?: { type?: unknown } } }).error?.error?.type;
     console.error("Claude call failed:", status ?? "-", type ?? "-", e instanceof Error ? e.message : String(e));
+    if (status === 503 || status === 429) {  // overloaded or rate-limited: temporary, so say so
+      return json({ error: "The food AI is busy right now. Wait a minute and try again, or scan the barcode instead." }, 503);
+    }
     const detail = typeof status === "number" ? ` (${status}${typeof type === "string" ? " " + type : ""})` : "";
     return json({ error: "AI analysis failed" + detail }, 502);
   }
