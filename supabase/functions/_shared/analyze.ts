@@ -5,7 +5,47 @@ import type { FetchFn } from "./fdc.ts";
 import type { ClaudeFood } from "./claude.ts";
 import type { ClaimScan } from "./quota.ts";
 
-export type CallClaude = (imageB64: string, mediaType: string) => Promise<ClaudeFood>;
+/** Asks one vision model about the photo. `signal` aborts when the model's time is up. */
+export type CallClaude = (imageB64: string, mediaType: string, signal?: AbortSignal) => Promise<ClaudeFood>;
+
+/** Thrown when a model, or all of them together, ran out of time; the handler treats it like "busy". */
+const timedOut = (ms: number) => Object.assign(new Error(`vision model timed out after ${ms} ms`), { status: 504 });
+
+/** Settles with `p`, or rejects as soon as `signal` aborts, even if `p` ignores the signal and never settles. */
+function untilAborted<T>(p: Promise<T>, signal: AbortSignal, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(timedOut(ms));
+    if (signal.aborted) return onAbort();
+    signal.addEventListener("abort", onAbort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+/** Tries each vision model in order (Claude, then Gemini) and returns the first answer. Each model gets at most
+ *  `perCallMs` and all of them `totalMs`: an overloaded model can hang without answering, and the scan should move
+ *  on, not wait until the function is shut down (the app then shows "Analyzing…" forever). Each failure is logged;
+ *  if all fail, the last error is thrown so the app shows the most relevant reason (status 504 when time ran out). */
+export function firstSuccessful(callers: CallClaude[], limits = { perCallMs: 25_000, totalMs: 45_000 }): CallClaude {
+  return async (imageB64, mediaType) => {
+    if (callers.length === 0) throw new Error("No AI key configured (set ANTHROPIC_API_KEY or GEMINI_API_KEY)");
+    const deadline = Date.now() + limits.totalMs;
+    let last: unknown = timedOut(limits.totalMs);
+    for (const [i, call] of callers.entries()) {
+      const ms = Math.min(limits.perCallMs, deadline - Date.now());
+      if (ms <= 0) break;
+      const signal = AbortSignal.timeout(ms);
+      try {
+        return await untilAborted(call(imageB64, mediaType, signal), signal, ms);
+      } catch (e) {
+        last = e;
+        if (i < callers.length - 1) {
+          console.warn("vision model failed, trying the next one:", e instanceof Error ? e.message : String(e));
+        }
+      }
+    }
+    throw last;
+  };
+}
 export type AnalyzedItem = {
   name: string; grams: number; confidence: "high" | "medium" | "low";
   source: "usda" | "ai_estimate"; source_ref?: string; nutrients: Nutrients;
@@ -33,7 +73,18 @@ export async function handleAnalyzeFood(
   }
 
   let food: ClaudeFood;
-  try { food = await deps.callClaude(img, mt); } catch { return json({ error: "AI analysis failed" }, 502); }
+  try { food = await deps.callClaude(img, mt); } catch (e) {
+    // Log and surface the API's status and error type (never the key) so a bad key, an empty balance or an
+    // unsupported parameter shows up in the function logs and in the app instead of a bare "failed".
+    const status = (e as { status?: unknown }).status;
+    const type = (e as { error?: { error?: { type?: unknown } } }).error?.error?.type;
+    console.error("Claude call failed:", status ?? "-", type ?? "-", e instanceof Error ? e.message : String(e));
+    if (status === 503 || status === 429 || status === 504) {  // overloaded, rate-limited or timed out: temporary
+      return json({ error: "The food AI is busy right now. Wait a minute and try again, or scan the barcode instead." }, 503);
+    }
+    const detail = typeof status === "number" ? ` (${status}${typeof type === "string" ? " " + type : ""})` : "";
+    return json({ error: "AI analysis failed" + detail }, 502);
+  }
   if (!food.is_food) return json({ is_food: false, items: [], totals: ZERO, notes: food.notes });
 
   const items: AnalyzedItem[] = await Promise.all(food.items.map(async (it): Promise<AnalyzedItem> => {
