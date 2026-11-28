@@ -94,3 +94,28 @@ test("geminiCallers: the main model first, then backups, so one model's demand s
   // A GEMINI_MODEL override goes first and isn't asked twice.
   assert.equal(geminiCallers("k", fetchFn, "gemini-3.6-flash").length, 2);
 });
+
+test("firstSuccessful: a model that hangs is cut off at its time limit and the next one answers", async () => {
+  const ok: ClaudeFood = { is_food: false, notes: "", package: null, items: [] };
+  // Hangs until aborted, like a fetch to an overloaded model.
+  const hang = (_img: string, _mt: string, signal?: AbortSignal) =>
+    new Promise<ClaudeFood>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+  const started = Date.now();
+  assert.equal(await firstSuccessful([hang, async () => ok], { perCallMs: 50, totalMs: 1000 })("A", "image/jpeg"), ok);
+  assert.ok(Date.now() - started < 500);
+
+  // When the whole budget runs out, it stops with a timeout instead of waiting on the rest.
+  await assert.rejects(firstSuccessful([hang, hang, hang], { perCallMs: 60, totalMs: 100 })("A", "image/jpeg"),
+    (e: unknown) => (e as { status?: number }).status === 504);
+});
+
+test("gemini: passes the time limit to fetch", async () => {
+  let seen: AbortSignal | undefined;
+  const fetchFn = (async (_u: string | URL | Request, init?: RequestInit) => {
+    seen = init?.signal ?? undefined;
+    return new Response(JSON.stringify(interaction(JSON.stringify(answer))));
+  }) as typeof fetch;
+  const signal = AbortSignal.timeout(5000);
+  await geminiCaller("k", fetchFn)("QUJD", "image/jpeg", signal);
+  assert.equal(seen, signal);
+});

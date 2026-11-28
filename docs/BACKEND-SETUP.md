@@ -118,7 +118,8 @@ All use the password `demo1234`.
 
 | Symptom | Fix |
 |---|---|
-| "AI analysis failed (400 invalid_request_error)" | Anthropic account has no credit: add credit, or add a free `GEMINI_API_KEY` |
+| "AI analysis failed (400 invalid_request_error)", or logs say "credit balance is too low" | The Anthropic key's Console organization has no credit. Claimed Max/Team plan credits go to the one organization you linked when claiming: create the key in that organization (platform.claude.com > Settings > API keys) and rerun `scripts/set-api-keys.sh`, which now checks the key's credit before saving |
+| Stuck on "Analyzing…" | Fixed: each model gets 25 s and all of them 45 s, then the app hears "The food AI is busy…". Logs show "timed out" for the model that hung |
 | "The food AI is busy right now…" | Every model answered 503 (high demand) or 429 (rate limit). The function already tries Gemini 3.8 Flash, then 3.6 Flash, then 3.5 Flash-Lite; wait a minute. Logs show which one failed |
 | "Food database unavailable" | The USDA demo key is rate-limited. Add `FDC_API_KEY` |
 | A new doctor "waiting for license verification" | Expected. Verify them with `supabase/admin/verify_doctor.sql` |

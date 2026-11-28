@@ -45,9 +45,10 @@ export function geminiCallers(apiKey: string, fetchFn: FetchFn, model = GEMINI_M
 }
 
 export function geminiCaller(apiKey: string, fetchFn: FetchFn, model = GEMINI_MODEL): CallClaude {
-  return async (imageB64, mediaType) => {
+  return async (imageB64, mediaType, signal) => {
     const res = await fetchFn(ENDPOINT, {
       method: "POST",
+      signal,  // firstSuccessful's time limit: a stuck request is cancelled, not left open
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         model,

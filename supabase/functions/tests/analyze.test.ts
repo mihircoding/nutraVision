@@ -87,7 +87,7 @@ test("an Anthropic API error says which one, so a bad key or empty balance is vi
 });
 
 test("an overloaded or rate-limited model says the AI is busy (503), not a bare failure", async () => {
-  for (const status of [503, 429]) {
+  for (const status of [503, 429, 504]) {  // 504: every model timed out
     const busy = Object.assign(new Error(`Gemini ${status}: high demand`), { status, error: { error: { type: "UNAVAILABLE" } } });
     const res = await call(async () => { throw busy; }, []);
     assert.equal(res.status, 503);

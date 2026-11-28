@@ -6,7 +6,7 @@ import { claimScanVia } from "../_shared/quota.ts";
 
 function claudeCaller(apiKey: string): CallClaude {
   const client = new Anthropic({ apiKey });
-  return async (data, mediaType) => {
+  return async (data, mediaType, signal) => {
     const res = await client.beta.messages.create({
       model: MODEL, max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
@@ -16,7 +16,7 @@ function claudeCaller(apiKey: string): CallClaude {
         { type: "image", source: { type: "base64", media_type: mediaType, data } },
         { type: "text", text: "Identify the food in this photo." },
       ] }],
-    });
+    }, { signal });  // firstSuccessful's time limit
     if (res.stop_reason === "refusal") throw new Error("refused");
     const text = res.content.find((b) => b.type === "text");
     return parseClaudeFood(text && "text" in text ? text.text : "");
