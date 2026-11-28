@@ -31,6 +31,8 @@ final class GlassesSession: CameraSource {
     private var streamWasUp = false
     /// The last session or stream error the SDK reported, in words; explains a stop it doesn't otherwise explain.
     private var lastError: String? = nil
+    /// The session reported that the glasses' Meta app needs an update (a one-shot error event).
+    private var updateRequired = false
     private var visionBusy = false
     private var lastVisionAt = Date.distantPast
     private var barcodes = BarcodeDebounce()
@@ -64,25 +66,32 @@ final class GlassesSession: CameraSource {
         } catch .noEligibleDevice, .dwaUnavailable {
             throw CameraSourceError.glassesNotConnected
         } catch .datAppOnTheGlassesUpdateRequired {
-            throw CameraSourceError.glassesSessionFailed(GlassesErrorText.reason(.datAppOnTheGlassesUpdateRequired))
+            throw CameraSourceError.glassesAppUpdateRequired
         } catch {
             throw CameraSourceError.glassesSessionFailed(String(describing: error))
         }
         session = newSession
         lastError = nil
+        updateRequired = false
         // Subscribe before start() so no transition is missed. The errors explain a stop that the state alone doesn't.
         newSession.statePublisher.listen { [weak self] state in
             Task { @MainActor in self?.sessionStateChanged(state) }
         }.store(in: tokens)
         newSession.errorPublisher.listen { [weak self] error in
             guard error != .dwaOutOfStuRange else { return }  // a nonblocking compatibility warning, not a failure
-            Task { @MainActor in self?.lastError = GlassesErrorText.reason(error) }
+            Task { @MainActor in
+                if error == .datAppOnTheGlassesUpdateRequired { self?.updateRequired = true }
+                self?.lastError = GlassesErrorText.reason(error)
+            }
         }.store(in: tokens)
         do {
             try newSession.start()
+        } catch .datAppOnTheGlassesUpdateRequired {
+            stop()
+            throw CameraSourceError.glassesAppUpdateRequired
         } catch {
             stop()
-            throw CameraSourceError.glassesSessionFailed(String(describing: error))
+            throw CameraSourceError.glassesSessionFailed(GlassesErrorText.reason(error))
         }
 
         // addCamera needs a started session; a failed start ends in .stopped.
@@ -93,6 +102,7 @@ final class GlassesSession: CameraSource {
         guard ticket == generation else { throw CancellationError() }  // stop() already ended newSession
         let config = StreamConfiguration(videoCodec: .raw, resolution: .low, frameRate: 15)
         guard newSession.state == .started else {
+            if updateRequired { stop(); throw CameraSourceError.glassesAppUpdateRequired }
             let reason = lastError ?? (newSession.state == .stopped
                 ? "the glasses ended the session. Close other apps using your glasses, then try again."
                 : "the glasses didn't respond in 15 seconds. Try again.")

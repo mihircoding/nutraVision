@@ -88,6 +88,19 @@ final class WearablesViewModel {
         cameraPermission = try? await wearables.checkPermissionStatus(.camera)
     }
 
+    /// Opens Meta AI on the update for the app on the glasses, which a session start can report as required.
+    /// Returns what went wrong, or nil once Meta AI is open.
+    func openGlassesAppUpdate() async -> String? {
+        do {
+            try await wearables.openDATGlassesAppUpdate()
+            return nil
+        } catch .metaAINotInstalled {
+            return "The Meta AI app isn't installed. Install it from the App Store, then try again."
+        } catch {
+            return "Couldn't open the update (\(error.description)). Open Meta AI, go to your glasses' settings and install any update there, then try again."
+        }
+    }
+
     /// What to do about a failed approval, in the user's terms.
     static func message(for error: RegistrationError) -> String {
         switch error {

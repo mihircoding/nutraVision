@@ -19,6 +19,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var reply = ""
     /// A start-up problem (permissions, camera, glasses), shown until the next start.
     private(set) var error: String?
+    /// The camera's start-up failure, when that's what `error` describes; the screen offers its fix.
+    private(set) var cameraError: CameraSourceError?
     private(set) var isRunning = false
     /// The scan waiting for "add it" or "skip". ScanResultCard edits its grams through a binding.
     var pending: [AnalyzedItem] = []
@@ -58,6 +60,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         guard !isRunning else { return }
         isRunning = true
         error = nil
+        cameraError = nil
         reply = ""
         source.onBarcode = { [weak self] code in self?.barcodeSeen(code) }
         (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
@@ -82,6 +85,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         } catch {
             guard isRunning else { return }
             self.error = error.localizedDescription
+            cameraError = error as? CameraSourceError
             let notConnected = (error as? CameraSourceError) == .glassesNotConnected
             halt(saying: notConnected ? SpokenText.glassesDisconnected : nil)
         }
@@ -153,7 +157,11 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     private func captureAndAnalyze() async {
         let image = await source.capturePhoto()
         guard !Task.isCancelled, state == .analyzing else { return }
-        guard let image, let jpeg = ImagePrep.jpegForUpload(image) else {
+        guard let image else {
+            failed(SpokenText.cameraNotReady)  // still starting, or it never started: say so, not "couldn't analyze"
+            return
+        }
+        guard let jpeg = ImagePrep.jpegForUpload(image) else {
             failed(SpokenText.analyzeFailed)
             return
         }

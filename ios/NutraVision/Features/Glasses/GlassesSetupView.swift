@@ -76,6 +76,19 @@ struct GlassesSetupView: View {
                 }
             }
 
+            Section {
+                Button {
+                    Task { if let problem = await wearables.openGlassesAppUpdate() { wearables.presentError(problem) } }
+                } label: {
+                    Label("Update the app on your glasses", systemImage: "arrow.down.circle")
+                }
+                .disabled(!approved)
+            } header: {
+                Text("Glasses software")
+            } footer: {
+                Text("If Glasses Mode says your glasses need an update, this opens it in Meta AI.")
+            }
+
             if !wearables.devices.isEmpty {
                 Section("Your glasses") {
                     ForEach(wearables.devices, id: \.self) { id in

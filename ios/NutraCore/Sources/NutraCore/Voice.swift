@@ -56,6 +56,7 @@ public enum SpokenText {
     public static let skipped = "Skipped."
     public static let glassesDisconnected = "Glasses disconnected."
     public static let glassesCameraStopped = "The glasses camera stopped. Check your phone."
+    public static let cameraNotReady = "The camera isn't on yet. Wait for the picture, then try again."
 
     private static func n(_ x: Double) -> Int { Int(x.rounded()) }
 

@@ -25,6 +25,8 @@ enum CameraSourceError: LocalizedError, Equatable {
     /// Approved, but Meta AI can't reach the glasses (in the case, folded, off, or out of range).
     case glassesNotConnected
     case glassesCameraDenied
+    /// The glasses' own Meta app is too old for this SDK; `WearablesViewModel.openGlassesAppUpdate()` opens the fix.
+    case glassesAppUpdateRequired
     /// The glasses were reached but their camera session didn't start; carries the reason and what to do.
     case glassesSessionFailed(String)
     case phoneCameraDenied
@@ -38,6 +40,8 @@ enum CameraSourceError: LocalizedError, Equatable {
             return "Meta AI can't reach your glasses right now. Take them out of the case, unfold them, check Meta AI shows them as connected, then try again."
         case .glassesCameraDenied:
             return "The glasses camera isn't allowed for NutraVision yet. Tap Glasses setup to allow it in Meta AI."
+        case .glassesAppUpdateRequired:
+            return "Your glasses need an update from Meta AI before NutraVision can use their camera. Tap Update glasses, install it in Meta AI, then come back and tap Try again."
         case .glassesSessionFailed(let reason):
             return "Couldn't start the glasses camera: \(reason)"
         case .phoneCameraDenied: return "Camera access is off — allow it for NutraVision in Settings."

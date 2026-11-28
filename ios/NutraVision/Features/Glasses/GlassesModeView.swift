@@ -68,7 +68,9 @@ struct GlassesModeView: View {
 private struct GlassesModeScreen: View {
     @Bindable var loop: VoiceLoop
     let useGlasses: Bool
+    @Environment(WearablesViewModel.self) private var wearables
     @State private var showSetup = false
+    @State private var updateProblem: String?
 
     var body: some View {
         VStack(spacing: 12) {
@@ -95,13 +97,25 @@ private struct GlassesModeScreen: View {
                 if let error = loop.error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
                 if useGlasses && !loop.isRunning && loop.error != nil {
                     HStack {
-                        Button { showSetup = true } label: { Label("Glasses setup", systemImage: "eyeglasses") }
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        if loop.cameraError == .glassesAppUpdateRequired {
+                            Button {
+                                Task { updateProblem = await wearables.openGlassesAppUpdate() }
+                            } label: { Label("Update glasses", systemImage: "arrow.down.circle") }
+                                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        } else {
+                            Button { showSetup = true } label: { Label("Glasses setup", systemImage: "eyeglasses") }
+                                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        }
                         Button("Try again") { Task { await loop.start() } }.buttonStyle(.bordered)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .alert("Glasses update", isPresented: Binding(get: { updateProblem != nil }, set: { if !$0 { updateProblem = nil } })) {
+                Button("OK") { updateProblem = nil }
+            } message: {
+                Text(updateProblem ?? "")
+            }
             .sheet(isPresented: $showSetup) {
                 NavigationStack {
                     GlassesSetupView(finishTitle: "Back to Glasses Mode", onFinish: {

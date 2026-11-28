@@ -139,6 +139,9 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   appears. Deny Local Network instead. **Expect:** "…couldn't join the glasses' Wi-Fi. Turn on Local Network…", not
   "the glasses ended the session". *(Before this fix the app lacked the Bluetooth LE and Wi-Fi settings the glasses
   need, and every start ended with "the glasses ended the session".)*
+- [ ] **G1c (P1) Glasses update.** If Glasses Mode says "Your glasses need an update from Meta AI…", tap **Update
+  glasses**. **Expect:** Meta AI opens on the update for your glasses; install it, come back, tap **Try again**, and
+  the live picture appears. (Also under More › Glasses › Update the app on your glasses.)
 - [ ] **G1b (P1) Clear errors.** With the glasses folded or in the case, start Glasses Mode. **Expect:** "Meta AI
   can't reach your glasses…", with **Glasses setup** and **Try again** buttons. It should never say "not connected"
   when the real problem is approval.
