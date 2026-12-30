@@ -7,6 +7,8 @@ struct MacroCard: View {
     let target: Double
     let unit: String
     var warnOver = false
+    /// Show "–" while today's food is still loading.
+    var loaded = true
 
     private var fraction: Double { target > 0 ? value / target : 0 }
     private var over: Bool { warnOver && fraction > 1 }
@@ -14,7 +16,7 @@ struct MacroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text("\(Int(value.rounded())) \(unit)")
+            Text(loaded ? "\(Int(value.rounded())) \(unit)" : "–")
                 .font(.headline)
                 .foregroundStyle(over ? Theme.bad : Color.primary)
             ProgressView(value: min(fraction, 1)).tint(over ? Theme.bad : Theme.accent)

@@ -116,10 +116,11 @@ private struct PatientBodyList: View {
     /// Oldest first.
     @State private var vitals: [VitalLogRow] = []
     @State private var fluidDays: [FluidDay] = []
-    /// Oldest first. Nil when the server has no symptom diary (before migration 0007).
-    @State private var symptoms: [SymptomLogRow]?
+    /// Oldest first.
+    @State private var symptoms: [SymptomLogRow] = []
     @State private var triggers = SymptomTriggers.Result.empty
     @State private var error: String?
+    @State private var loaded = false
 
     private struct FluidDay: Identifiable {
         let day: Date
@@ -136,34 +137,32 @@ private struct PatientBodyList: View {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
             Section("Blood pressure") {
-                if bloodPressure.isEmpty { Text("No readings").foregroundStyle(.secondary) }
+                if bloodPressure.isEmpty { EmptyNote("No readings", loaded: loaded, failed: error != nil) }
                 if bloodPressure.count >= 2 { BloodPressureChart(readings: bloodPressure) }
                 ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
             }
             Section("Blood sugar") {
-                if glucose.isEmpty { Text("No readings").foregroundStyle(.secondary) }
+                if glucose.isEmpty { EmptyNote("No readings", loaded: loaded, failed: error != nil) }
                 if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit) }
                 ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
             }
-            if let symptoms {
-                Section {
-                    if symptoms.isEmpty { Text("No symptoms logged").foregroundStyle(.secondary) }
-                    if !symptoms.isEmpty { SymptomChart(rows: symptoms) }
-                    if !triggers.candidates.isEmpty {
-                        Text("Often followed by symptoms").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-                        TriggerRows(result: triggers)
-                    }
-                    ForEach(symptoms.reversed().prefix(20)) { SymptomRowView(row: $0) }
-                } header: {
-                    Text("Symptoms, last 30 days")
-                } footer: {
-                    if !triggers.candidates.isEmpty {
-                        Text("Foods logged in the 6 hours before symptoms, compared with the patient's other meals. A pattern to discuss, not a diagnosis.")
-                    }
+            Section {
+                if symptoms.isEmpty { EmptyNote("No symptoms logged", loaded: loaded, failed: error != nil) }
+                if !symptoms.isEmpty { SymptomChart(rows: symptoms) }
+                if !triggers.candidates.isEmpty {
+                    Text("Often followed by symptoms").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                    TriggerRows(result: triggers)
+                }
+                ForEach(symptoms.reversed().prefix(20)) { SymptomRowView(row: $0) }
+            } header: {
+                Text("Symptoms, last 30 days")
+            } footer: {
+                if !triggers.candidates.isEmpty {
+                    Text("Foods logged in the 6 hours before symptoms, compared with the patient's other meals. A pattern to discuss, not a diagnosis.")
                 }
             }
             Section {
-                if fluidDays.isEmpty { Text("No drinks logged").foregroundStyle(.secondary) }
+                if fluidDays.isEmpty { EmptyNote("No drinks logged", loaded: loaded, failed: error != nil) }
                 ForEach(fluidDays) { entry in
                     let over = patient.fluidLimitMl.map { entry.ml > $0 } ?? false
                     HStack {
@@ -180,7 +179,7 @@ private struct PatientBodyList: View {
                 if let limit = patient.fluidLimitMl { Text("Patient's limit: \(Int(limit)) ml a day.") }
             }
             Section("Weight") {
-                if weights.isEmpty { Text("No weigh-ins").foregroundStyle(.secondary) }
+                if weights.isEmpty { EmptyNote("No weigh-ins", loaded: loaded, failed: error != nil) }
                 ForEach(weights.reversed()) { w in
                     HStack {
                         Text(w.measuredAt, format: .dateTime.month().day().year())
@@ -191,7 +190,7 @@ private struct PatientBodyList: View {
                 }
             }
             Section("Workouts") {
-                if workouts.isEmpty { Text("No workouts").foregroundStyle(.secondary) }
+                if workouts.isEmpty { EmptyNote("No workouts", loaded: loaded, failed: error != nil) }
                 ForEach(workouts.reversed()) { w in
                     HStack {
                         VStack(alignment: .leading) {
@@ -224,14 +223,14 @@ private struct PatientBodyList: View {
             let byDay = Dictionary(grouping: drinks) { Calendar.current.startOfDay(for: $0.loggedAt) }
             fluidDays = byDay.map { day, rows in FluidDay(day: day, ml: rows.reduce(0) { $0 + $1.ml }) }
                 .sorted { $0.day > $1.day }
-            // Best effort, so the tab still works on a backend without migration 0007.
             let symptomsFrom = Calendar.current.date(byAdding: .day, value: -30, to: end) ?? end
-            symptoms = try? await Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
-            if let symptoms, !symptoms.isEmpty,
+            symptoms = try await Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
+            if !symptoms.isEmpty,
                let logs = try? await Backend.shared.foodLogs(userId: userId, from: symptomsFrom, to: end) {
                 triggers = SymptomTriggers.analyze(meals: logs.map { (name: $0.name, time: $0.loggedAt) },
                                                    symptoms: symptoms.map(\.entry), asOf: Date())
             }
+            loaded = true
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -247,6 +246,7 @@ private struct PatientPlanHistory: View {
     @State private var plan: DietPlanRow?
     @State private var sent: [RecommendationRow] = []
     @State private var error: String?
+    @State private var loaded = false
 
     var body: some View {
         List {
@@ -264,11 +264,11 @@ private struct PatientPlanHistory: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 } else {
-                    Text("No active plan").foregroundStyle(.secondary)
+                    EmptyNote("No active plan", loaded: loaded, failed: error != nil)
                 }
             }
             Section("Recommendations sent") {
-                if sent.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                if sent.isEmpty { EmptyNote("None yet", loaded: loaded, failed: error != nil) }
                 ForEach(sent) { rec in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
@@ -308,6 +308,7 @@ private struct PatientPlanHistory: View {
             let all = try await Backend.shared.recommendations()
             plan = plans.first { $0.isActive }
             sent = all.filter { $0.patientId == userId }
+            loaded = true
             error = nil
         } catch {
             if Task.isCancelled { return }

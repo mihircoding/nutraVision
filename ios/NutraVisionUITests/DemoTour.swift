@@ -25,7 +25,11 @@ final class DemoTour: XCTestCase {
         app.swipeUp()
         pause(3)
         let weightChart = app.staticTexts["Weight, last 30 days"].firstMatch
-        if weightChart.exists {
+        if weightChart.exists && !weightChart.isHittable {  // still under the tab bar
+            app.swipeUp()
+            pause(1)
+        }
+        if weightChart.exists && weightChart.isHittable {
             weightChart.tap()  // weight history
             pause(3)
             app.navigationBars.buttons.element(boundBy: 0).tap()

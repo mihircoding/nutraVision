@@ -39,7 +39,7 @@ struct ClinicalNotesView: View {
                 Section { InlineError(message: error) { Task { if saveFailed { await save() } else { await load() } } } }
             }
             Section("Notes") {
-                if loaded && notes.isEmpty { Text("No notes yet").foregroundStyle(.secondary) }
+                if notes.isEmpty { EmptyNote("No notes yet", loaded: loaded, failed: error != nil) }
                 ForEach(notes) { note in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(note.createdAt, format: .dateTime.month(.abbreviated).day().year().hour().minute())
@@ -67,12 +67,12 @@ struct ClinicalNotesView: View {
     private func load() async {
         do {
             notes = try await Backend.shared.clinicalNotes(patientId: patient.id)
+            loaded = true
             if !saveFailed { error = nil }
         } catch {
             if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
-        loaded = true
     }
 
     private func save() async {

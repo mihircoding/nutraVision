@@ -56,12 +56,12 @@ struct DiaryView: View {
             Section {
                 dateStepper
                 equation
-                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }
+                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }.disabled(!day.loaded)
             }
             ForEach(Meal.allCases, id: \.self) { meal in mealSection(meal) }
             Section("Exercise") {
                 if day.workouts.isEmpty {
-                    Text("No exercise logged").foregroundStyle(.secondary)
+                    EmptyNote("No exercise logged", loaded: day.loaded, failed: error != nil)
                 }
                 ForEach(day.workouts) { w in
                     HStack {
@@ -122,19 +122,19 @@ struct DiaryView: View {
         HStack {
             term(targets.kcal, "Goal")
             Text("−")
-            term(day.consumed.kcal, "Food")
+            term(day.loaded ? day.consumed.kcal : nil, "Food")
             Text("+")
-            term(AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day), "Exercise")
+            term(day.loaded ? AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day) : nil, "Exercise")
             Text("=")
-            term(remaining, "Remaining", color: remaining < 0 ? Theme.bad : Theme.accent)
+            term(day.loaded ? remaining : nil, "Remaining", color: remaining < 0 ? Theme.bad : Theme.accent)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
-    private func term(_ value: Double, _ label: String, color: Color = .primary) -> some View {
+    private func term(_ value: Double?, _ label: String, color: Color = .primary) -> some View {
         VStack(spacing: 2) {
-            Text("\(Int(value.rounded()))").font(.headline).foregroundStyle(color)
+            Text(value.map { "\(Int($0.rounded()))" } ?? "–").font(.headline).foregroundStyle(color)
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -159,7 +159,7 @@ struct DiaryView: View {
             }
             if !readOnly {
                 Button("Add Food") { addTarget = AddTarget(meal: meal) }
-                if rows.isEmpty {
+                if day.loaded && rows.isEmpty {
                     Button {
                         Task { await copyFromPreviousDay(meal) }
                     } label: {
@@ -169,7 +169,7 @@ struct DiaryView: View {
                 }
             }
         } header: {
-            HStack { Text(meal.title); Spacer(); Text("\(Int(kcal.rounded())) kcal") }
+            HStack { Text(meal.title); Spacer(); Text(day.loaded ? "\(Int(kcal.rounded())) kcal" : "–") }
         }
     }
 
@@ -208,6 +208,7 @@ struct DiaryView: View {
         if !Calendar.current.isDate(own.date, inSameDayAs: date) {
             own.logs = []  // never show another day's food under this date, not even while loading
             own.workouts = []
+            own.loaded = false
         }
         own.date = date
         do {

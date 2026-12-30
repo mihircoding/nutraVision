@@ -13,6 +13,7 @@ struct TrendCharts: View {
     @State private var days: [DayPoint] = []
     @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
     @State private var error: String?
+    @State private var loaded = false
 
     private struct DayPoint: Identifiable {
         let date: Date
@@ -42,7 +43,7 @@ struct TrendCharts: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Weight (\(unit.rawValue)), last 90 days").font(.headline)
             if weights.isEmpty {
-                Text("No weigh-ins yet").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("No weigh-ins yet", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(weights) { w in
@@ -77,7 +78,7 @@ struct TrendCharts: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Calories, last 30 days").font(.headline)
             if days.isEmpty {
-                Text("Nothing logged in the last 30 days").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("Nothing logged in the last 30 days", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(days) { d in
@@ -100,7 +101,7 @@ struct TrendCharts: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
             if days.isEmpty {
-                Text("Nothing logged in the last 30 days").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("Nothing logged in the last 30 days", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(days) { d in
@@ -136,6 +137,7 @@ struct TrendCharts: View {
             days = Dictionary(grouping: logs, by: { cal.startOfDay(for: $0.loggedAt) })
                 .map { DayPoint(date: $0.key, total: $0.value.map(\.total).sum()) }
                 .sorted { $0.date < $1.date }
+            loaded = true
             error = nil
         } catch {
             if Task.isCancelled { return }

@@ -35,6 +35,8 @@ struct DashboardView: View {
         LoggingStreak.days(logged: earlierLogTimes + (app.today?.logs.map(\.loggedAt) ?? []), today: Date())
     }
 
+    /// Today's food and exercise have arrived; before that a 0 would be a guess.
+    private var loaded: Bool { app.today?.loaded == true }
     private var consumed: Nutrients { app.today?.consumed ?? .zero }
     private var exercise: Double { app.today?.exerciseKcal ?? 0 }
     private var goal: Double { app.goalKcal(for: app.today) }
@@ -64,18 +66,18 @@ struct DashboardView: View {
                         .tint(Theme.accent)
                         .controlSize(.large)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g")
-                        MacroCard(title: "Carbs", value: consumed.carbsG, target: app.targets.carbsG, unit: "g")
-                        MacroCard(title: "Fat", value: consumed.fatG, target: app.targets.fatG, unit: "g")
-                        MacroCard(title: "Sat fat", value: consumed.satFatG, target: app.targets.satFatG, unit: "g", warnOver: true)
-                        MacroCard(title: "Sodium", value: consumed.sodiumMg, target: app.targets.sodiumMg, unit: "mg", warnOver: true)
+                        MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g", loaded: loaded)
+                        MacroCard(title: "Carbs", value: consumed.carbsG, target: app.targets.carbsG, unit: "g", loaded: loaded)
+                        MacroCard(title: "Fat", value: consumed.fatG, target: app.targets.fatG, unit: "g", loaded: loaded)
+                        MacroCard(title: "Sat fat", value: consumed.satFatG, target: app.targets.satFatG, unit: "g", warnOver: true, loaded: loaded)
+                        MacroCard(title: "Sodium", value: consumed.sodiumMg, target: app.targets.sodiumMg, unit: "mg", warnOver: true, loaded: loaded)
                         exerciseTile
                         if HealthSync.shared.isAuthorized {
                             healthTile("Steps", steps.map { $0.formatted() } ?? "–", "today")
                             healthTile("Active energy", activeKcal.map { "\(Int($0.rounded())) kcal" } ?? "–", "Apple Health")
                         }
                     }
-                    if streak >= 2 { streakCard }
+                    if loaded && streak >= 2 { streakCard }
                     if showsVitals { vitalsCard }
                     if showsSymptoms { symptomCard }
                     FluidCard()
@@ -236,7 +238,7 @@ struct DashboardView: View {
     private var exerciseTile: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Exercise").font(.footnote).foregroundStyle(.secondary)
-            Text("\(Int(exercise.rounded())) kcal").font(.headline)
+            Text(loaded ? "\(Int(exercise.rounded())) kcal" : "–").font(.headline)
             Text("burned today").font(.caption2).foregroundStyle(.secondary)
         }
         .padding(12)
@@ -267,11 +269,11 @@ struct DashboardView: View {
         return ZStack {
             Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 16)
             Circle().trim(from: 0, to: fraction)
-                .stroke(remaining < 0 ? Theme.bad : Theme.accent, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                .stroke(loaded && remaining < 0 ? Theme.bad : Theme.accent, style: StrokeStyle(lineWidth: 16, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack {
-                Text("\(Int(abs(remaining).rounded()))").font(.system(size: 40, weight: .bold))
-                Text(remaining < 0 ? "kcal over" : "kcal remaining").font(.footnote).foregroundStyle(.secondary)
+                Text(loaded ? "\(Int(abs(remaining).rounded()))" : "–").font(.system(size: 40, weight: .bold))
+                Text(loaded && remaining < 0 ? "kcal over" : "kcal remaining").font(.footnote).foregroundStyle(.secondary)
             }
         }
         .frame(width: 180, height: 180)

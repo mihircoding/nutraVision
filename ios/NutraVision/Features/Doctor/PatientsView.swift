@@ -55,11 +55,10 @@ final class PatientsModel {
                     group.addTask {
                         let week = PatientWeek(
                             logs: try await Backend.shared.foodLogs(userId: id, from: from, to: end),
-                            // Best effort, so the list still works on a backend without migration 0006.
-                            vitals: (try? await Backend.shared.vitals(userId: id, from: from, to: end)) ?? [],
-                            fluids: (try? await Backend.shared.fluids(userId: id, from: from, to: end)) ?? [],
-                            // and without 0007
-                            symptoms: (try? await Backend.shared.symptoms(userId: id, from: from, to: end)) ?? [])
+                            // Not best effort: a list without these would silently miss warnings like "Low glucose".
+                            vitals: try await Backend.shared.vitals(userId: id, from: from, to: end),
+                            fluids: try await Backend.shared.fluids(userId: id, from: from, to: end),
+                            symptoms: try await Backend.shared.symptoms(userId: id, from: from, to: end))
                         return (id, week)
                     }
                 }

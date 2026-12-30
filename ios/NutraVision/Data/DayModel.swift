@@ -10,6 +10,8 @@ final class DayModel {
     var date: Date
     var logs: [FoodLogRow] = []
     var workouts: [WorkoutRow] = []
+    /// False until this day's rows arrive: until then a total of 0 means "unknown", so show "–".
+    var loaded = false
 
     var consumed: Nutrients { logs.map(\.total).sum() }
     var exerciseKcal: Double { workouts.reduce(0) { $0 + $1.kcal } }
@@ -27,6 +29,7 @@ final class DayModel {
         guard Backend.dayInterval(date) == day else { return }
         self.logs = logs
         self.workouts = workouts
+        loaded = true
     }
 }
 

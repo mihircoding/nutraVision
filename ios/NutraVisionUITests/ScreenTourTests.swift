@@ -234,6 +234,7 @@ final class ScreenTourTests: XCTestCase {
         if maria.waitForExistence(timeout: 5) {
             maria.tap()
             sleep(4)
+            checkShown("Greek yogurt with almonds", orNever: "No exercise logged")  // she logged yoga too
             let whose = app.navigationBars.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS 'Maria Lopez' AND label CONTAINS 'Born'")).firstMatch
             XCTAssertTrue(whose.exists, "the patient's page doesn't say whose it is")
@@ -243,6 +244,7 @@ final class ScreenTourTests: XCTestCase {
             snap("32-doctor-patient-detail-lower")
             app.buttons["Body"].tap()
             sleep(4)
+            checkShown("mg/dL", orNever: "No weigh-ins")
             snap("34-doctor-patient-vitals")
             app.buttons["Notes"].tap()
             sleep(2)
@@ -255,6 +257,7 @@ final class ScreenTourTests: XCTestCase {
             sleep(3)
             app.buttons["Body"].tap()
             sleep(4)
+            checkShown("mmHg", orNever: "No weigh-ins")
             snap("36-doctor-patient-blood-pressure")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
@@ -278,6 +281,18 @@ final class ScreenTourTests: XCTestCase {
     }
 
     // MARK: - helpers
+
+    /// Waits for the patient's data. CI's simulator can stall a request, so slow data is only logged, but the page
+    /// must never state that there is none (`empty`) while it hasn't arrived: a doctor would take that as a fact.
+    private func checkShown(_ data: String, orNever empty: String) {
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", data)).firstMatch
+        let deadline = Date().addingTimeInterval(75)
+        while !shown.exists && Date() < deadline {
+            XCTAssertFalse(app.staticTexts[empty].exists && !shown.exists, "says \"\(empty)\" before the data arrived")
+            usleep(500_000)
+        }
+        if !shown.exists { print("SLOW-DEBUG \"\(data)\" not shown after 75s") }
+    }
 
     private func requireBackend() throws {
         guard ProcessInfo.processInfo.environment["DEMO_BACKEND"] == "1" else {

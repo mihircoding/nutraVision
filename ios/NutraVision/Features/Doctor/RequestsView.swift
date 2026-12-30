@@ -7,12 +7,14 @@ final class RequestsModel {
     var links: [CareLinkRow] = []
     var names: [UUID: String] = [:]
     var error: String?
+    var loaded = false
 
     func load() async {
         do {
             let links = try await Backend.shared.careLinks()
             let profiles = try await Backend.shared.profiles(ids: links.map(\.patientId))
             self.links = links
+            loaded = true
             names = Dictionary(profiles.map { ($0.id, $0.fullName) }, uniquingKeysWith: { first, _ in first })
             error = nil
         } catch {
@@ -55,7 +57,7 @@ struct RequestsView: View {
                     Section { InlineError(message: error) { Task { await model.load() } } }
                 }
                 Section("Requests") {
-                    if model.links.isEmpty { Text("No requests yet").foregroundStyle(.secondary) }
+                    if model.links.isEmpty { EmptyNote("No requests yet", loaded: model.loaded, failed: model.error != nil) }
                     ForEach(model.links) { link in
                         linkRow(link)
                     }
