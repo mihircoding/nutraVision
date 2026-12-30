@@ -50,7 +50,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Hear voice commands like 'scan this' and 'add it'.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Understand voice commands on your device.</string>
+	<string>Understand voice commands like 'scan this'. If your iPhone can't do this itself, the audio is sent to Apple.</string>
 
 	<key>NSCameraUsageDescription</key>
 	<string>Scan food and barcodes with your phone camera.</string>

@@ -4,31 +4,68 @@ Everything App Store Connect asks for that isn't code. Fill in the `[brackets]`.
 
 ## Before you submit
 
-- [ ] Apple Developer Program membership ($99/year). Use an organization account if you can; Apple prefers one for apps that handle medical data.
+Account and build:
+
+- [ ] Apple Developer Program membership ($99/year), as an **organization**. Guideline 5.1.1(ix) says healthcare apps should be submitted by the legal entity that provides the service, not by an individual developer.
 - [ ] Set your Team ID and a bundle ID you own (for example `com.[yourcompany].nutravision`) in the git-ignored `ios/Config.local.xcconfig`: `scripts/configure-ios.sh --team <TEAM_ID> --bundle-id <id>`.
-- [ ] Meta: register the app in the Wearables Developer Center and put its ID in `Info.plist › MWDAT › MetaAppID`.
-- [ ] Supabase:
-  - Run migrations `0003`, `0004` and `0005`, then redeploy `analyze-food`.
-  - Add custom SMTP, the reset redirect URL and the `ANTHROPIC_API_KEY` secret (see PR #3).
-  - Upgrade to a paid plan before launch. Free projects pause after a week without traffic, and then the app can't sign anyone in.
-- [ ] Host `docs/app-store/privacy-policy.md` at a public URL (GitHub Pages works). Also host a support page or email.
-- [ ] Verify the demo doctor stays verified after `0004`. It's grandfathered, so this should hold.
-- [ ] Take screenshots on a 6.9" iPhone (1320 × 2868). The CI screen tour images are a starting point, but they come from a 6.3" simulator.
+- [ ] Build with Xcode 26 or later (the iOS 26 SDK). App Store Connect rejects older builds.
+
+Server (commands are in `docs/BACKEND-SETUP.md`):
+
+- [ ] Restore the Supabase project if it's paused, and move it to a paid plan. Free projects pause after a week without traffic, and then nobody can sign in.
+- [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
+- [ ] Redeploy `food-search` and `analyze-food`, and remove the old Gemini secrets. Until then the server can still send photos to Google, which the consent screen and privacy policy don't mention.
+- [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
+- [ ] Change the demo accounts' password. The current one is in this public repo. In the Supabase SQL editor:
+
+  ```sql
+  update auth.users
+     set encrypted_password = extensions.crypt('<new password>', extensions.gen_salt('bf'))
+   where email like '%@nutravision.demo';
+  ```
+
+  Don't commit the new one. Put it only in App Store Connect's review information. The UI tests that sign in to the demo accounts use the old password and will fail until they get the new one from a secret.
+
+Website (privacy policy and support page, in `site/`):
+
+- [ ] Replace these three tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
+  - `[CONTACT_EMAIL]`: an address you read, ideally not a personal one. It will be public.
+  - `[EFFECTIVE_DATE]`: the day you publish.
+  - `[BACKUP_WINDOW]`: how long your Supabase plan keeps backups, for example "7 days" on Pro. Check your plan.
+- [ ] Turn on GitHub Pages: repo **Settings > Pages > Source: GitHub Actions**.
+- [ ] Merge to `main`, or run **Actions > Publish website** by hand. It stops with an error if a token is left.
+- [ ] In the app, open More > Privacy & data and tap both links. They must load before you submit.
+
+App Store Connect:
+
+- [ ] Declare the regulated medical device status: your app > **App Compliance** > **Declare Regulated Medical Device**. Health & Fitness and Medical apps must answer in the EU, UK and US. "No" is right only if NutraVision isn't cleared, registered or self-certified as a medical device anywhere, and doesn't need to be. If you're not sure, ask a regulatory adviser: the app comments on blood pressure and blood sugar readings.
+- [ ] Answer the age rating questions (below).
+- [ ] Take screenshots on a 6.9" iPhone (1320 × 2868). The app is iPhone only, so no iPad screenshots. The CI screen tour images are a starting point, but they come from a 6.3" simulator.
+- [ ] Run `supabase/demo_refresh.sql` on the day you submit, and check that the demo doctor is still verified.
 
 ## Listing
 
 **Name:** NutraVision
 **Subtitle (30):** Food log for health conditions
 **Category:** Health & Fitness (secondary: Medical)
-**Age rating:** 4+. Answer "No" to every content question; there's no user-generated content visible to other users.
+**Devices:** iPhone only
+**Age rating:** answer the questionnaire as the app is, and let Apple work out the rating. It won't be 4+.
+
+| Question | Answer | Why |
+|---|---|---|
+| Health or Wellness Topics | Yes | Calorie tracking and diet advice. Apple rates this 9+ or higher |
+| Medical or Treatment Information | Frequent (suggested) | Guidance for each condition, and what to do about a dangerous blood pressure or blood sugar reading. Apple rates "Infrequent" 13+ and "Frequent" 16+ |
+| Messaging and Chat | Yes (suggested) | Doctors can send a patient a written recommendation; patients can't reply |
+| User-Generated Content | No | Nothing is shared publicly. Only doctors a patient accepts see their entries |
+| Advertising, Unrestricted Web Access, Social Media | No | |
 
 **Promotional text (170):**
 Log food by photo, barcode or search, see whether each food fits your condition, and share your diary with your doctor.
 
 **Description:**
-NutraVision is a food diary built around health conditions. Tell it about type 2 diabetes, high blood pressure, kidney disease, IBS, celiac disease or any of 16 conditions, and every food you log is checked against the limits for that condition.
+NutraVision is a food diary built around health conditions. Tell it about type 2 diabetes, high blood pressure, kidney disease, IBS, celiac disease or any of 16 conditions and goals, and every food you log is checked against the limits for that condition.
 
-- Log food by snapping a photo, scanning a barcode, searching the USDA database, or saying "scan this" through Meta AI glasses.
+- Log food by snapping a photo, scanning a barcode, searching the USDA database, or saying "scan this" in a hands-free scan.
 - See calories, protein, carbs, fat, saturated fat, sodium and fiber against daily targets made for your body and conditions.
 - Know why a food doesn't fit: too much sodium for DASH, too many carbs for diabetes, gluten for celiac.
 - Log blood pressure, blood sugar and drinks against a fluid limit, with clear advice when a reading is in a dangerous range.
@@ -43,8 +80,8 @@ NutraVision is not medical advice. Talk to your doctor before changing your diet
 
 **Keywords (100):** diabetes,DASH,sodium,kidney,celiac,calorie counter,food diary,macros,barcode,dietitian,doctor
 
-**Support URL:** [your support page]
-**Privacy Policy URL:** [where you host privacy-policy.md]
+**Support URL:** https://mihircoding.github.io/nutraVision/support.html
+**Privacy Policy URL:** https://mihircoding.github.io/nutraVision/privacy.html
 
 ## App Review information
 
@@ -52,7 +89,7 @@ NutraVision is not medical advice. Talk to your doctor before changing your diet
 
 | Role | Email | Password |
 |---|---|---|
-| Patient | maria@nutravision.demo | [demo password from seed.sql] |
+| Patient | maria@nutravision.demo | [the new demo password; don't write it here] |
 | Doctor | doctor@nutravision.demo | [same] |
 
 Before each submission, run `supabase/demo_refresh.sql` so the demo diaries reach the current date.
@@ -63,8 +100,10 @@ Before each submission, run `supabase/demo_refresh.sql` so the demo diaries reac
 >
 > - Patient account (Maria): Dashboard, Diary, the + button (search "banana", or Quick add), and More › Conditions. Each condition lists its medical sources.
 > - Doctor account: Patients, then tap a patient. Doctors can see a patient only after the patient accepts a request. New doctor accounts start unverified, and can't add patients until we check their license number.
-> - AI photo scan: the app explains, before the first scan, that the photo goes to Anthropic's Claude to identify the food. Photos aren't stored.
-> - Meta AI glasses are optional. Without glasses, the Glasses screen shows the pairing state; every feature also works from the phone camera. The `bluetooth-peripheral` and `external-accessory` background modes are required by Meta's Wearables SDK to keep the glasses connected.
+> - AI photo scan: the app explains, before the first scan, that the photo goes to Anthropic's Claude to identify the food. Photos aren't stored on our server.
+> - Hands-free scan (Dashboard, or the + button) uses the phone's camera and microphone. Say "scan this", then "add it" or "skip". The on-screen buttons do the same if you don't allow the microphone. The app listens only while that screen is open, and doesn't keep audio.
+> - Apple Health is optional: More › Apple Health. The app reads workouts, weight, steps and active energy, and writes the food and weight the user logs.
+> - Privacy policy and support: More › Privacy & data. It's also linked from sign-up.
 > - Account deletion: More › Delete account.
 > - The app does not diagnose or treat anything. It shows nutrition against targets and says "not medical advice" at sign-up, in More and on every condition screen.
 
@@ -76,10 +115,14 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 |---|---|---|
 | Contact Info › Name | Yes | Account name |
 | Contact Info › Email Address | Yes | Sign-in |
-| Health & Fitness › Health | Yes | Conditions, diary, weight |
+| Health & Fitness › Health | Yes | Conditions, diary, readings, symptoms, weight |
 | Health & Fitness › Fitness | Yes | Workouts |
-| User Content › Photos or Videos | Yes | Food photos, sent for analysis and not stored |
-| Identifiers, Usage Data, Diagnostics, Location, Financial | No | |
+| User Content › Photos or Videos | Yes | Food photos, sent to Anthropic for analysis and not stored by us |
+| Identifiers › User ID | Yes | The account ID stored with every entry |
+| Sensitive Info | Yes | Pregnancy is one of the conditions, and Apple lists it here |
+| User Content › Other User Content | Yes | Free-text notes, custom foods and doctors' notes |
+| Other Data › Other Data Types | Yes | Birth date, sex, and doctors' specialty and license number |
+| Device ID, Usage Data, Diagnostics, Location, Financial | No | |
 
 ## Export compliance
 
@@ -87,7 +130,10 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 
 ## Likely review questions
 
-- **1.4.1 (medical):** sources are cited in the app, and there's no diagnosis or dosing advice. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
-- **5.1.1(v) (account deletion):** More › Delete account removes the account and all of its data immediately.
-- **5.1.2 (data shared with AI):** there's a consent screen before the first AI scan, and the privacy screen explains it.
-- **2.1 (completeness):** make sure the backend is on a paid plan and the demo data is fresh on the day you submit.
+- **1.4.1 (medical):** sources are cited in the app, and it doesn't diagnose or suggest medicine doses. It does say what to do when a blood pressure or blood sugar reading is dangerous, including when to call 911. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
+- **5.1.1(i) (privacy policy):** linked in App Store Connect and in the app, under More › Privacy & data and on the sign-up screen.
+- **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Backups age out later, as the privacy policy says.
+- **5.1.1(ix) (healthcare apps):** submit from an organization account, in the name of the legal entity that runs NutraVision.
+- **5.1.2 (data shared with AI):** a consent screen before the first AI scan names Anthropic's Claude, and photos go to no other AI. The privacy screen and policy say the same.
+- **5.1.3 (health data):** Apple Health data isn't used for advertising, sold, or sent to the AI. Doctors see it only after the patient accepts them.
+- **2.1 (completeness):** the backend is on a paid plan, the Anthropic key has credit, the demo data is fresh, and the demo password in the review information works.

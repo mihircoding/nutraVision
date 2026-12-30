@@ -36,6 +36,15 @@ enum MealReminders {
         try? await center.add(request)
     }
 
+    /// Turns every reminder off, for when the account is deleted.
+    static func removeAll() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: meals.map(id))
+        for meal in meals {
+            UserDefaults.standard.removeObject(forKey: enabledKey(meal))
+            UserDefaults.standard.removeObject(forKey: minutesKey(meal))
+        }
+    }
+
     /// Asks once; later calls just report the current answer.
     static func requestPermission() async -> Bool {
         let center = UNUserNotificationCenter.current()

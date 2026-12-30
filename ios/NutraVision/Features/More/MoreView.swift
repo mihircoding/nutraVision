@@ -108,6 +108,7 @@ struct MoreView: View {
         Task {
             do {
                 try await Backend.shared.deleteAccount()  // the auth listener then shows the welcome screen
+                MealReminders.removeAll()
             } catch {
                 self.error = error.localizedDescription
             }

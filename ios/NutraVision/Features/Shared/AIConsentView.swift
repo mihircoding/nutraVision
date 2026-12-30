@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Whether the user has agreed to food photos being sent to a third-party AI (App Review 5.1.2).
-/// Asked once, before the first photo or glasses scan.
+/// Asked before the first scan after signing in; signing out forgets the answer.
 enum AIConsent {
     static let key = "consent.aiFoodPhotos"
 }

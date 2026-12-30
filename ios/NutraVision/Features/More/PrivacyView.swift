@@ -7,27 +7,33 @@ struct PrivacyView: View {
         List {
             Section("What NutraVision stores") {
                 item("person.crop.circle", "Your account",
-                     "Name, email and whether you're a patient or a doctor.")
-                item("fork.knife", "Your diary",
-                     "Foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
+                     "Name, email and whether you're a patient or a doctor. Doctors also give a specialty and license number.")
+                item("fork.knife", "Your profile and diary",
+                     "Birth date, sex, height, foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
                 item("externaldrive", "Where it's kept",
-                     "In NutraVision's database (hosted by Supabase), protected so each account can read only its own data.")
+                     "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
             }
             Section("Who can see it") {
                 item("person.2", "Doctors you accept",
                      "A doctor sees your diary, progress, weight, readings and symptoms only after you accept their request. They can also keep private notes about your care. Revoke access anytime in Care Team.")
-                item("eye.slash", "Nobody else",
-                     "No ads, no tracking and no analytics. The Meta glasses SDK's usage analytics are turned off.")
+                item("eye.slash", "No ads or tracking",
+                     "NutraVision has no ads, no tracking and no third-party analytics.")
             }
             Section("When data leaves the app") {
                 item("sparkles", "Food photos",
-                     "Photo and glasses scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo.")
+                     "Photo scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo.")
+                item("mic", "Voice commands",
+                     "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",
-                     "Only if you connect it: workouts, weight and steps come in; food and weight go out.")
+                     "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
             }
             Section("Your choices") {
                 item("trash", "Delete your account",
                      "More › Delete account permanently removes your account and everything in it.")
+            }
+            Section("More information") {
+                webLink("Privacy policy", AppLinks.privacyPolicy)
+                webLink("Support", AppLinks.support)
             }
             Section {
                 Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
@@ -35,6 +41,17 @@ struct PrivacyView: View {
             }
         }
         .navigationTitle("Privacy & data")
+    }
+
+    private func webLink(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Text(title).foregroundStyle(Color.primary)
+                Spacer()
+                Image(systemName: "arrow.up.right.square").foregroundStyle(Color.secondary).accessibilityHidden(true)
+            }
+        }
+        .accessibilityHint("Opens in Safari")
     }
 
     private func item(_ symbol: String, _ title: String, _ detail: String) -> some View {
