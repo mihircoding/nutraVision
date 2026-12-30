@@ -185,7 +185,7 @@ final class ScreenTourTests: XCTestCase {
         let delete = app.buttons["Delete"].firstMatch
         XCTAssertTrue(delete.waitForExistence(timeout: 3))
         delete.tap()
-        XCTAssertTrue(row.waitForNonExistence(withTimeout: 15), "the deleted weight is still listed")
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the deleted weight is still listed")
     }
 
     func testDoctorScreens() throws {
