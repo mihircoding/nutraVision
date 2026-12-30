@@ -149,3 +149,13 @@ test("claimScanVia maps PostgREST statuses and fails open on other errors", asyn
   const err = console.error; console.error = () => {};
   try { assert.equal(await via(404), "ok"); } finally { console.error = err; }
 });
+
+test("a USDA lookup that hangs is cut off by its time limit", async (t) => {
+  // Stand in for the 8 s limit with one that is already up; the fetch only ends when its signal does.
+  t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort(new Error("timed out")));
+  const { searchFdc } = await import("../_shared/fdc.ts");
+  const hang = ((_url: string, init?: RequestInit) => new Promise((_, reject) => {
+    if (init?.signal?.aborted) reject(init.signal.reason);
+  })) as unknown as typeof fetch;
+  await assert.rejects(searchFdc("rice", ["Foundation"], "KEY", hang), /timed out/);
+});

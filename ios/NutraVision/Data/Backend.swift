@@ -90,6 +90,7 @@ final class Backend {
     /// telling it about the sign-out is expected and ignored.
     func deleteAccount() async throws {
         try await run { try await client.rpc("delete_my_account").execute() }
+        MealReminders.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
 

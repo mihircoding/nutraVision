@@ -2,6 +2,9 @@ import type { FdcFood, OffProduct } from "./nutrients.ts";
 
 export type FetchFn = typeof fetch;
 
+/** A food database that hangs must not hold the search, or a finished photo scan, open. */
+const TIMEOUT_MS = 8_000;
+
 export async function searchFdc(
   query: string, dataTypes: string[], apiKey: string, fetchFn: FetchFn, pageSize = 25,
 ): Promise<FdcFood[]> {
@@ -9,6 +12,7 @@ export async function searchFdc(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ query, dataType: dataTypes, pageSize }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`fdc ${res.status}`);
   const body = await res.json();
@@ -18,7 +22,7 @@ export async function searchFdc(
 export async function fetchOffProduct(code: string, fetchFn: FetchFn): Promise<OffProduct | null> {
   const res = await fetchFn(
     `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments`,
-    { headers: { "User-Agent": "NutraVision/1.0 (demo app)" } },
+    { headers: { "User-Agent": "NutraVision/1.0" }, signal: AbortSignal.timeout(TIMEOUT_MS) },
   );
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`off ${res.status}`);
