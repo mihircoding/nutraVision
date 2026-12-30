@@ -152,6 +152,39 @@ final class ScreenTourTests: XCTestCase {
         }
     }
 
+    /// The app's main job: finds a food, adds it to today's breakfast, sees it in the diary, then deletes it.
+    func testLogFood() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["Diary"].tap()
+        let addFood = app.buttons["Add Food"].firstMatch  // Breakfast's
+        XCTAssertTrue(addFood.waitForExistence(timeout: 10))
+        let banana = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bananas, raw'")).firstMatch
+        XCTAssertFalse(banana.exists, "the diary already has a banana")
+        addFood.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("banana\n")
+        XCTAssertTrue(banana.waitForExistence(timeout: 15), "the search didn't find a banana")
+        banana.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))
+        snap("43-food-detail")
+        // The form's button; a plain "Add" also matches the tab behind the sheet.
+        let add = app.collectionViews.buttons["Add"].firstMatch
+        for _ in 0..<3 where !(add.exists && add.isHittable) { app.swipeUp() }
+        add.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForNonExistence(timeout: 15), "Add didn't close the food")
+        XCTAssertTrue(app.navigationBars["Diary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(banana.waitForExistence(timeout: 10), "the banana isn't in the diary")
+        snap("44-diary-with-banana")
+        banana.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(banana.waitForNonExistence(timeout: 15), "the deleted banana is still in the diary")
+    }
+
     /// Logs a weight in pounds (the simulator's region is the US), sees it in pounds, then deletes it.
     func testWeightInPounds() throws {
         try requireBackend()

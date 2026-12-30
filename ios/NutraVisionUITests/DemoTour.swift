@@ -81,7 +81,7 @@ final class DemoTour: XCTestCase {
             pause(4)
             app.swipeUp()
             pause(3)
-            for tab in ["Progress", "Plan & history"] where app.buttons[tab].exists {
+            for tab in ["Progress", "Body", "Plan"] where app.buttons[tab].exists {
                 app.buttons[tab].tap()
                 pause(3)
             }
@@ -114,9 +114,11 @@ final class DemoTour: XCTestCase {
         pause(3)  // nutrition label and "Fit for you" verdict
         app.swipeUp()
         pause(2)
-        let add = app.buttons["Add"].firstMatch
+        // The form's button; a plain "Add" also matches the tab behind the sheet.
+        let add = app.collectionViews.buttons["Add"].firstMatch
         guard add.waitForExistence(timeout: 5) else { cancelSheet(); return }
         add.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForNonExistence(timeout: 15), "Add didn't close the food")
         pause(3)  // back on the diary with the banana logged
 
         let logged = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'banana'")).firstMatch

@@ -244,7 +244,7 @@ struct HeightField: View {
                 Text("cm").tag(HeightUnit.cm)
                 Text("ft/in").tag(HeightUnit.ftIn)
             }
-            .pickerStyle(.menu).labelsHidden()
+            .pickerStyle(.menu).labelsHidden().fixedSize()  // or "ft/in" wraps
         }
         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
         .onAppear { split() }

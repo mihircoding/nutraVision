@@ -14,7 +14,10 @@ begin
   end if;
   update food_logs set logged_at = logged_at + make_interval(days => shift) where user_id = any(demo);
   update workouts set started_at = started_at + make_interval(days => shift) where user_id = any(demo);
-  update weight_logs set measured_at = measured_at + make_interval(days => shift) where user_id = any(demo);
+  -- The newest weigh-in is a day ahead of the newest food entry in the seed, so it needs a smaller move: never past today.
+  update weight_logs set measured_at = measured_at + make_interval(days => least(shift,
+      (select current_date - max(w.measured_at)::date from weight_logs w where w.user_id = any(demo))))
+    where user_id = any(demo);
   -- vital_logs and fluid_logs exist from migration 0006 on
   if to_regclass('public.vital_logs') is not null then
     update vital_logs set measured_at = measured_at + make_interval(days => shift) where user_id = any(demo);

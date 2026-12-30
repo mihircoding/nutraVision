@@ -104,6 +104,7 @@ test('demo seed', async () => {
   assert.equal(await one(demoMax), true, 'demo food logs reach today');
   assert.equal(Number(await one(`select count(distinct (logged_at at time zone 'UTC')::date) from food_logs f join profiles p on p.id = f.user_id where p.email = 'maria@nutravision.demo'`)), 30);
   await db.exec(sql('../demo_refresh.sql'));  // re-running is a no-op
+  assert.equal(Number(await one(`select max(measured_at)::date - current_date from weight_logs w join profiles p on p.id = w.user_id where p.email = 'maria@nutravision.demo'`)), 0, 'the newest weigh-in is today, not tomorrow');
   assert.equal(await one(demoMax), true);
   const ex = "'e0000000-0000-4000-8000-000000000001'";
   for (const [tbl, col] of [['food_logs', 'user_id'], ['workouts', 'user_id'], ['weight_logs', 'user_id'], ['care_links', 'patient_id'], ['auth.identities', 'user_id']]) {
