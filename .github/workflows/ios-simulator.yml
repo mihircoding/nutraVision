@@ -52,11 +52,12 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
+      # Builds the UI tests too, so a mistake in them shows here first.
       - name: Build for simulator
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
             -sdk iphonesimulator \
@@ -209,7 +210,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project NutraVision.xcodeproj -scheme NutraVision \
             -destination "id=$SIM_UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | tee demo-build.log | tail -5
+            2>&1 | tee demo-build.log | grep -E "error:|\*\* TEST BUILD"
       - name: Record demo video
         working-directory: ios
         run: |
