@@ -152,6 +152,42 @@ final class ScreenTourTests: XCTestCase {
         }
     }
 
+    /// Logs a weight in pounds (the simulator's region is the US), sees it in pounds, then deletes it.
+    func testWeightInPounds() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["More"].tap()
+        let profile = app.buttons["Profile & Goals"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.tap()
+        XCTAssertTrue(app.textFields["Height, feet"].waitForExistence(timeout: 5), "height isn't in feet and inches")
+        XCTAssertTrue(app.textFields["Weight in pounds"].exists, "weight isn't in pounds")
+        snap("40-profile-goals")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Weight history"].firstMatch.tap()
+        let logWeight = app.navigationBars["Weight"].buttons["Log weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 5))
+        logWeight.tap()
+        let field = app.textFields["Weight"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let current = field.value as? String ?? ""
+        XCTAssertGreaterThan(Double(current) ?? 0, 0, "the current weight isn't filled in: \(current)")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()  // cursor after the last digit
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "185")
+        snap("41-log-weight")
+        app.navigationBars["Log weight"].buttons["Save"].tap()
+
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "185.0 lb")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the logged weight isn't listed as 185.0 lb")
+        snap("42-weight-history")
+        row.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(row.waitForNonExistence(withTimeout: 15), "the deleted weight is still listed")
+    }
+
     func testDoctorScreens() throws {
         try requireBackend()
         signIn("doctor@nutravision.demo")
