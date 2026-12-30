@@ -161,11 +161,12 @@ final class Backend {
     // MARK: Custom foods
 
     /// The signed-in user's own foods (row-level security) whose name contains `query`.
+    /// Matched here, not on the server: a filter would put the search words in the URL, and so in the server's logs.
     func customFoods(matching query: String) async throws -> [CustomFoodRow] {
-        try await run {
-            try await client.from("custom_foods").select().ilike("name", pattern: "%\(query)%")
-                .order("name").execute().value
+        let foods: [CustomFoodRow] = try await run {
+            try await client.from("custom_foods").select().order("name").execute().value
         }
+        return query.isEmpty ? foods : foods.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
     func insertCustomFood(_ food: CustomFoodRow) async throws {

@@ -22,10 +22,11 @@ struct AIConsentView: View {
                 Label("Your photo is sent to Claude, an AI model made by Anthropic, to identify the food and estimate nutrition.",
                       systemImage: "paperplane")
                 Label("Only the photo is sent: not your name, diary or health details.", systemImage: "lock")
-                Label("Photos aren't saved by NutraVision after the scan.", systemImage: "trash")
+                Label("NutraVision doesn't keep the photo. Anthropic normally deletes it within 30 days.", systemImage: "trash")
                 Label("Estimates can be wrong. Check them before you log.", systemImage: "exclamationmark.triangle")
             }
             .font(.subheadline)
+            Link("Privacy policy", destination: AppLinks.privacyPolicy).font(.subheadline)
             Spacer()
             Button {
                 onContinue()

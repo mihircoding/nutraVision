@@ -9,7 +9,7 @@ struct PrivacyView: View {
                 item("person.crop.circle", "Your account",
                      "Name, email and whether you're a patient or a doctor. Doctors also give a specialty and license number.")
                 item("fork.knife", "Your profile and diary",
-                     "Birth date, sex, height, foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
+                     "Birth date, sex, height, activity level, goal weight, foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
                 item("externaldrive", "Where it's kept",
                      "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
             }
@@ -21,7 +21,9 @@ struct PrivacyView: View {
             }
             Section("When data leaves the app") {
                 item("sparkles", "Food photos",
-                     "Photo scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo.")
+                     "Photo scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo, and Anthropic normally deletes it within 30 days.")
+                item("magnifyingglass", "Food search and barcodes",
+                     "The words or barcode go through our server to USDA FoodData Central and Open Food Facts, without your name or account.")
                 item("mic", "Voice commands",
                      "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",
@@ -29,7 +31,7 @@ struct PrivacyView: View {
             }
             Section("Your choices") {
                 item("trash", "Delete your account",
-                     "More › Delete account permanently removes your account and everything in it.")
+                     "More › Delete account permanently removes your account and its data. Backups and logs expire later; see the privacy policy.")
             }
             Section("More information") {
                 webLink("Privacy policy", AppLinks.privacyPolicy)

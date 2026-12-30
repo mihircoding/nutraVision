@@ -55,7 +55,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Scan food and barcodes with your phone camera.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Import workouts, steps and weight from Apple Health.</string>
+	<string>Import your workouts and weight, and show today's steps and active energy. Doctors you accept can see imported workouts and weight.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Save the food and weight you log to Apple Health.</string>
 </dict>

@@ -31,7 +31,7 @@ struct ClinicalNotesView: View {
             } header: {
                 Text("New note")
             } footer: {
-                Text("Only you can see your notes. The patient and other doctors can't.")
+                Text("Patients and other doctors can't see your notes.")
             }
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }

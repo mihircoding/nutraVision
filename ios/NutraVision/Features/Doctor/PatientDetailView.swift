@@ -12,8 +12,10 @@ struct PatientDetailView: View {
 
     @State private var segment = Segment.diary
     @State private var sending = false
-    /// The last 30 days as a CSV file, prepared when the screen opens so the share button works at once.
-    @State private var export: URL?
+    /// The last 30 days as a CSV file, made only when the doctor asks and removed when they leave the patient.
+    @State private var export: ExportFile?
+    @State private var exporting = false
+    @State private var exportError: String?
     @State private var sentCount = 0
 
     var body: some View {
@@ -43,17 +45,50 @@ struct PatientDetailView: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Send recommendation") { sending = true }
             }
-            if let export {
-                ToolbarItem(placement: .secondaryAction) {
-                    ShareLink(item: export) {
-                        Label("Export last \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
-                    }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    Task { await exportDiary() }
+                } label: {
+                    Label("Export last \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
                 }
+                .disabled(exporting)
             }
         }
         .sheet(isPresented: $sending, onDismiss: { sentCount += 1 }) { SendRecommendationView(patient: patient) }
-        .task { export = try? await DiaryExport.file(for: patient) }  // no button if it fails
+        .sheet(item: $export) { ShareSheet(url: $0.url) }
+        .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+            Button("OK") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
+        }
+        .onDisappear { DiaryExport.removeFiles() }
     }
+
+    private func exportDiary() async {
+        exporting = true
+        do {
+            export = ExportFile(url: try await DiaryExport.file(for: patient))
+        } catch {
+            exportError = error.localizedDescription
+        }
+        exporting = false
+    }
+}
+
+private struct ExportFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+/// The system share sheet. A ShareLink would need the file, a copy of the patient's log, before anyone asks for it.
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// Last 90 days of blood pressure, blood sugar, weigh-ins and workouts, 30 days of symptoms and

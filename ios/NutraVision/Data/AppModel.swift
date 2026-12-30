@@ -84,6 +84,7 @@ final class AppModel {
                 choosingNewPassword = false  // the sheet can't save without a session
                 pendingDoctorCredentials = nil
                 UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
+                DiaryExport.removeFiles()
                 phase = .signedOut
             }
         }

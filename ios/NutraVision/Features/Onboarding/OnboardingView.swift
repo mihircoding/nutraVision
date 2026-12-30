@@ -7,6 +7,7 @@ struct OnboardingView: View {
     @State private var step = 0
     @State private var saving = false
     @State private var error: String?
+    @State private var confirmingDelete = false
 
     var body: some View {
         NavigationStack {
@@ -35,15 +36,18 @@ struct OnboardingView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
+                    // The account exists from sign-up on, so it can be deleted before setup is finished too.
+                    Section {
+                        Button("Delete account", role: .destructive) { confirmingDelete = true }.disabled(saving)
+                    }
+                    .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                        Button("Delete account and all data", role: .destructive) { Task { await deleteAccount() } }
+                    } message: {
+                        Text("This can't be undone.")
+                    }
                 }
                 .navigationTitle("Step \(step + 1) of 3")
                 .keyboardDoneButton()
-                .toolbar {
-                    // Signed up with the wrong email or role: without this the only way out is to finish setup.
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Sign out") { Task { try? await Backend.shared.signOut() } }
-                    }
-                }
                 .onChange(of: draft) { _, _ in draft?.recomputeTargets() }
                 .toolbar {
                     // Otherwise a new account (or someone who signed in to the wrong one) has no way out.
@@ -72,6 +76,14 @@ struct OnboardingView: View {
 
     private func bodyComplete(_ p: ProfileRow) -> Bool {
         (p.heightCm ?? 0) > 0 && (p.weightKg ?? 0) > 0 && p.birthDate != nil
+    }
+
+    private func deleteAccount() async {
+        saving = true
+        error = nil
+        // On success the auth listener shows the welcome screen.
+        do { try await Backend.shared.deleteAccount() } catch { self.error = error.localizedDescription }
+        saving = false
     }
 
     private func finish(_ profile: ProfileRow) async {

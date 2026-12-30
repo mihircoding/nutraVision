@@ -76,7 +76,7 @@ struct MoreView: View {
                     }
                     .disabled(deleting)
                 } footer: {
-                    Text("Permanently deletes your account and everything in it: your diary, workouts, weights, foods, plans and care team links.")
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations and care team links.")
                 }
                 .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete account and all data", role: .destructive) { deleteAccount() }

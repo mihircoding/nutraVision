@@ -16,7 +16,7 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 - [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
 - [ ] Redeploy `food-search` and `analyze-food`, and remove the old Gemini secrets. Until then the server can still send photos to Google, which the consent screen and privacy policy don't mention.
 - [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
-- [ ] Change the demo accounts' password. The current one is in this public repo. In the Supabase SQL editor:
+- [ ] Change the demo accounts' password **now**, not on submission day. The current one is in this public repo, and the demo doctor counts as verified, so anyone could use it to send requests to real patients. Also check that no other doctor was verified automatically by migration `0004` (`select email from profiles where role = 'doctor' and verified_at is not null`). In the Supabase SQL editor:
 
   ```sql
   update auth.users
@@ -28,18 +28,20 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 
 Website (privacy policy and support page, in `site/`):
 
-- [ ] Replace these two tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
+- [ ] Replace these three tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
   - `[EFFECTIVE_DATE]`: the day you publish.
   - `[BACKUP_WINDOW]`: how long your Supabase plan keeps backups, for example "7 days" on Pro. Check your plan.
+  - `[CONFIRM_DATA_AGREEMENTS]`: delete it once the sentence before it is true. Accept Supabase's data processing agreement, and check that Anthropic's commercial terms cover your account.
+- [ ] Turn off **Supabase > Authentication > Audit Logs > Write audit logs to the database**, and clear `auth.audit_log_entries`. It keeps names and emails of deleted accounts. Then drop the policy's "Sign-in records" sentences.
 - [ ] Turn on GitHub Pages: repo **Settings > Pages > Source: GitHub Actions**.
-- [ ] Merge to `main`, or run **Actions > Publish website** by hand. It stops with an error if a token is left.
+- [ ] Merge to `main`. After that you can also run **Actions > Publish website** by hand. It stops with an error if a token is left.
 - [ ] In the app, open More > Privacy & data and tap both links. They must load before you submit.
 
 App Store Connect:
 
 - [ ] Declare the regulated medical device status: your app > **App Compliance** > **Declare Regulated Medical Device**. Health & Fitness and Medical apps must answer in the EU, UK and US. "No" is right only if NutraVision isn't cleared, registered or self-certified as a medical device anywhere, and doesn't need to be. If you're not sure, ask a regulatory adviser: the app comments on blood pressure and blood sugar readings.
 - [ ] Answer the age rating questions (below).
-- [ ] Take screenshots on a 6.9" iPhone (1320 × 2868). The app is iPhone only, so no iPad screenshots. The CI screen tour images are a starting point, but they come from a 6.3" simulator.
+- [ ] Take screenshots at a size App Store Connect lists for iPhone, for example 6.3" (1206 × 2622) or 6.9" (1320 × 2868). The app is iPhone only, so no iPad screenshots. The CI screen tour images come from a 6.3" simulator and can be used if they are exactly that size.
 - [ ] Run `supabase/demo_refresh.sql` on the day you submit, and check that the demo doctor is still verified.
 
 ## Listing
@@ -71,7 +73,7 @@ NutraVision is a food diary built around health conditions. Tell it about type 2
 - Keep a symptom diary for IBS, IBD, celiac disease or EoE, and see which foods were often followed by symptoms. Each digestive condition comes with recipe ideas from the GI Nutrition Foundation.
 - Track weight, workouts and your logging streak. Connect Apple Health to bring in workouts and steps.
 - Share with your doctor. Accept a doctor's request and they can follow your diary, send new targets or a diet plan, and you choose whether to accept.
-- For doctors: a patient list sorted by who needs attention, with each patient's week at a glance and CSV export.
+- For doctors: a patient list you can sort by who needs attention, with each patient's week at a glance and CSV export.
 
 Condition guidance follows published guidelines from the NIH, the American Heart Association, the USDA and the FDA. Each condition lists its sources in the app.
 
@@ -121,7 +123,8 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 | Sensitive Info | Yes | Pregnancy is one of the conditions, and Apple lists it here |
 | User Content › Other User Content | Yes | Free-text notes, custom foods and doctors' notes |
 | Other Data › Other Data Types | Yes | Birth date, sex, and doctors' specialty and license number |
-| Device ID, Usage Data, Diagnostics, Location, Financial | No | |
+| Usage Data › Other Usage Data | Yes | Daily count of AI scans, to apply a limit |
+| Device ID, Diagnostics, Location, Financial | No | |
 
 ## Export compliance
 

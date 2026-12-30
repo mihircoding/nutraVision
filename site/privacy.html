@@ -24,7 +24,8 @@
       <li><strong>Care team:</strong> requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.</li>
       <li><strong>Food photos:</strong> only when you scan food with the camera. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.</li>
       <li><strong>Apple Health:</strong> only if you connect it. See "Apple Health" below.</li>
-      <li><strong>Technical records:</strong> Supabase, which runs our servers, logs requests from the app. These logs can include your IP address, the approximate location it suggests, and the type of device or app making the request.</li>
+      <li><strong>Technical records:</strong> Supabase, which runs our servers, logs requests from the app. These logs can include your account ID, what the app requested, your IP address, the approximate location it suggests, and the type of device or app making the request.</li>
+      <li><strong>Messages to us:</strong> if you email us, we keep your message to answer it. Our website is hosted by GitHub, which logs visitors' IP addresses.</li>
     </ul>
     <p>The app doesn't ask for your location, contacts or photo library, and doesn't use advertising identifiers. It has no ads, no tracking and no third-party analytics.</p>
 
@@ -34,6 +35,10 @@
       <li>to show your diary and your progress against your targets</li>
       <li>to calculate recommended targets from your birth date, sex, height, weight, activity level, goal and conditions</li>
       <li>to check foods against your conditions</li>
+      <li>to identify the food in your photos</li>
+      <li>to look for foods that were often followed by symptoms</li>
+      <li>to point out readings and patterns to you and the doctors you've accepted</li>
+      <li>to send account emails, such as password resets</li>
       <li>to share your data with doctors you've accepted</li>
       <li>to check doctors' license numbers</li>
       <li>to keep the service working and secure</li>
@@ -43,8 +48,8 @@
     <h2>Who can see it</h2>
     <ul>
       <li><strong>You.</strong> Other patients can't see your data.</li>
-      <li><strong>Doctors you accept.</strong> A doctor whose license number we've checked can send you a request by entering your account's email address. Until you accept, they learn only that a patient account with that email exists and whether you've answered. After you accept, they can see your profile (including birth date and conditions), diary, readings, symptoms, workouts, weight and plans, including workouts and weight imported from Apple Health. They can also save the last 30 days of your food log as a file, which is then in their hands.</li>
-      <li><strong>After you revoke access.</strong> You can revoke a doctor's access at any time in Care Team, and they stop seeing your data immediately. They can still see that they were linked to you and the recommendations they sent. Their private notes about you are hidden from them while access is off.</li>
+      <li><strong>Doctors you accept.</strong> Doctors can send requests only after we verify their account. They do it by entering your account's email address. Until you accept, they learn only that a patient account with that email exists, and whether and when you answered. Decline requests from doctors you don't know. After you accept, they can see your profile (including birth date and conditions), diary, readings, symptoms, workouts, weight, custom foods and plans, including workouts and weight imported from Apple Health. They can also export the last 30 days of your food log as a file, which is then in their hands.</li>
+      <li><strong>After you revoke access.</strong> You can revoke a doctor's access at any time in Care Team, and they stop seeing your data immediately. They can still see your email address, that they were linked to you, and the recommendations they sent with your answers. They can send a new request, which you can decline. Their private notes about you are hidden from them while access is off.</li>
       <li><strong>Us.</strong> We run the database, so we can access what's in it, for example to check a doctor's license number.</li>
       <li><strong>Service providers</strong> that process data for us:
         <ul>
@@ -55,10 +60,11 @@
       </li>
     </ul>
     <p>If you're a doctor, patients you send a request to can see your name, email address, specialty and license number.</p>
+    <p>Supabase and Anthropic process your data under agreements that require them to protect it at least as well as this policy does. [CONFIRM_DATA_AGREEMENTS] The food databases receive nothing that identifies you.</p>
 
     <h2>AI food recognition</h2>
     <p>When you scan food with the camera, a reduced copy of the photo goes through our server to Claude, an AI model made by Anthropic, to identify the food and estimate portions. The copy carries no location or other camera details, and your name, diary and health details aren't sent with it. We don't store the photo.</p>
-    <p>Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy or the law requires keeping them.</p>
+    <p>Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.</p>
     <p>The app asks for your consent before your first scan after you sign in. You can say no, or stop scanning at any time, and log food by search or barcode instead.</p>
 
     <h2>Camera, microphone and speech</h2>
@@ -75,28 +81,36 @@
       <li><strong>We read but don't store</strong> today's steps and active energy, which are shown on your dashboard.</li>
       <li><strong>We write</strong> the food (name and nutrition) and weight you log.</li>
     </ul>
-    <p>Apple Health data is never used for advertising, sold, or sent to Anthropic. You can turn access off in the Health app under Sharing.</p>
+    <p>Apple Health data is never used for advertising, sold, or sent to Anthropic. You can turn access off in the Health app under Sharing. That stops new imports and exports. Workouts and weights already imported stay in your account until you delete them, and deletions in Apple Health reach us only while it's connected.</p>
 
     <h2>Reminders</h2>
     <p>Meal reminders are optional. They're scheduled on your iPhone, and we don't receive your reminder times.</p>
 
+    <h2>Withdrawing consent</h2>
+    <ul>
+      <li><strong>AI photo scans:</strong> stop scanning. Signing out also clears your consent, so the app asks again.</li>
+      <li><strong>Apple Health:</strong> turn access off in the Health app under Sharing.</li>
+      <li><strong>A doctor's access:</strong> revoke it in Care Team.</li>
+      <li><strong>Everything:</strong> delete your account in the app. If you can't sign in, email us and we'll delete it.</li>
+    </ul>
+
     <h2>Retention and deletion</h2>
-    <p>We keep your data while your account exists. You can delete entries in the app at any time.</p>
+    <p>We keep your data while your account exists. In the app you can delete food, workouts, saved foods and inactive plans, symptoms from the last 30 days, readings from the last 90 days, weigh-ins from the last year, and today's latest drink. To delete anything else, email us or delete your account.</p>
     <p><strong>More › Delete account</strong> permanently deletes your account and everything in it: profile, diary, readings, symptoms, workouts, weights, foods, plans, care team links, recommendations and doctors' notes about you. If you're a doctor, diet plans a patient has accepted from you stay with that patient, but are no longer linked to you.</p>
     <p>Some things are outside your account, so deleting it doesn't remove them:</p>
     <ul>
       <li><strong>Backups</strong> of the database are kept for [BACKUP_WINDOW], so deleted data can remain in them for that long.</li>
       <li><strong>Apple Health</strong> keeps what the app wrote there. You can delete it in the Health app.</li>
-      <li><strong>Your iPhone</strong> keeps a few app settings until you delete the app.</li>
+      <li><strong>Your iPhone</strong> keeps a few app settings, including Apple Health sync markers labeled with your account ID, until you delete the app.</li>
       <li><strong>Files a doctor saved</strong> while they had access stay with that doctor.</li>
-      <li><strong>Technical records</strong> are kept until Supabase's logs expire.</li>
+      <li><strong>Technical records</strong> are kept until Supabase's logs expire. Sign-in records, which can include your name and email address, may stay in our database after that. Email us to have yours removed.</li>
     </ul>
 
     <h2>Security</h2>
     <p>Data is encrypted in transit (HTTPS). Database rules limit each patient's data to that patient and the doctors they've accepted.</p>
 
     <h2>Children</h2>
-    <p>NutraVision isn't directed to children under 13, and we don't knowingly collect their data.</p>
+    <p>NutraVision isn't for children under 13, and the app doesn't accept a birth date under that age. If you think a child has given us data, email us and we'll delete it.</p>
 
     <h2>Not medical advice</h2>
     <p>NutraVision shows nutrition information against targets based on published guidelines. It doesn't diagnose or treat any condition. Talk to your doctor before changing your diet.</p>

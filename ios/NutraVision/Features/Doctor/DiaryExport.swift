@@ -15,9 +15,20 @@ enum DiaryExport {
         let name = (patient.fullName.isEmpty ? "patient" : patient.fullName)
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(name)-food-log-\(DayKey.key(for: Date())).csv")
+            .appendingPathComponent("\(name)\(marker)\(DayKey.key(for: Date())).csv")
         try csv.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    private static let marker = "-food-log-"
+
+    /// Deletes exported files, so patients' logs don't stay on the doctor's phone.
+    static func removeFiles() {
+        let folder = FileManager.default.temporaryDirectory
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "csv" && file.lastPathComponent.contains(marker) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     private static let header = ["date", "time", "meal", "food", "brand", "serving", "servings",

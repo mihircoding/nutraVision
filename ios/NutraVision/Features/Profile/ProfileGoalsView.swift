@@ -32,17 +32,24 @@ struct BodySection: View {
             set: { draft.birthDate = dayFormatter.string(from: $0) })
     }
 
+    /// NutraVision is for people 13 and older (privacy policy, "Children").
+    private var latestBirth: Date { Calendar.current.date(byAdding: .year, value: -13, to: Date()) ?? Date() }
+
     var body: some View {
-        Section("About you") {
+        Section {
             Picker("Sex", selection: $draft.sex) {
                 ForEach(Sex.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }
-            DatePicker("Birth date", selection: birth, in: ...Date(), displayedComponents: .date)
+            DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)
             HeightField(cm: $draft.heightCm)
             WeightField(title: "Weight", kg: $draft.weightKg)
             Picker("Activity", selection: $draft.activity) {
                 ForEach(Activity.allCases, id: \.self) { Text($0.title).tag($0) }
             }
+        } header: {
+            Text("About you")
+        } footer: {
+            Text("NutraVision is for people 13 and older.")
         }
     }
 }

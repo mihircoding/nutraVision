@@ -27,8 +27,8 @@ jobs:
       - name: Check that the placeholders are filled in
         run: |
           test -f site/privacy.html
-          if grep -rnE '\[(CONTACT_EMAIL|EFFECTIVE_DATE|BACKUP_WINDOW)\]' site/; then
-            echo "::error::site/ still has the placeholders listed above. Fill them in (docs/app-store/submission.md), then run this again."
+          if grep -rniE '(CONTACT|EFFECTIVE|BACKUP|CONFIRM)_(EMAIL|DATE|WINDOW|DATA)|mailto:"' site/ docs/app-store/privacy-policy.md; then
+            echo "::error::The pages still have the placeholders listed above. Fill them in (docs/app-store/submission.md), then run this again."
             exit 1
           fi
 
