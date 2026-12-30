@@ -14,23 +14,13 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 
 - [ ] Keep the Supabase project running. On the Free plan it pauses after about a week with little database activity, and then nobody can sign in. The **Keep Supabase awake** workflow prevents that once it's on `main` and the repo has the `SUPABASE_URL` and `SUPABASE_ANON_KEY` secrets. Check that it's green on the day you submit.
 - [ ] Know the Free plan's limits: 500 MB of database, and **no automatic backups**, so lost data can't be recovered. The privacy policy therefore doesn't mention backups; if you start making them, say in "Retention and deletion" how long you keep them.
-- [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
+- [x] Add the `ANTHROPIC_API_KEY` secret. Check that its account still has credit: photo scans don't work without it.
 - [x] Redeploy `food-search` and `analyze-food` (done 2026-12-30: photos go only to Anthropic).
-- [ ] Remove the old Gemini secrets. Nothing uses them any more; `scripts/secure-backend.ps1` does it.
+- [x] Remove the old Gemini secrets (done 2026-12-30).
 - [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
-- [ ] Give the demo accounts a password you know. The old one was public in this repo, so on 2026-12-30 they were locked with a random one and signed out. `scripts/secure-backend.ps1` sets a new one. Also check that no other doctor was verified automatically by migration `0004` (`select email from profiles where role = 'doctor' and verified_at is not null`). To do it by hand instead, in the Supabase SQL editor:
-
-  ```sql
-  update auth.users
-     set encrypted_password = extensions.crypt('<new password>', extensions.gen_salt('bf'))
-   where email like '%@nutravision.demo';
-
-  -- Sign out anyone who got in with the old password.
-  delete from auth.sessions
-   where user_id in (select id from auth.users where email like '%@nutravision.demo');
-  ```
-
-  Don't commit the new one. Put it only in App Store Connect's review information. The UI tests don't need it: they use a local backend.
+- [x] Give the demo accounts a password you know (done 2026-12-30 with `scripts/secure-backend.ps1`, which can change it again).
+  Don't commit the demo password. Put it only in App Store Connect's review information. The UI tests don't need it: they use a local backend.
+- [ ] Check that no other doctor was verified automatically by migration `0004`: `select email from profiles where role = 'doctor' and verified_at is not null`.
 
 Website (privacy policy and support page, in `site/`):
 

@@ -4,13 +4,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
 ## First, about 15 minutes
 
-1. **Set a new demo password.** The old one was public in this repo, so the four demo accounts are now locked with a random password that nobody knows. Apple's reviewers need to sign in, so choose a new one and keep it somewhere safe:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\secure-backend.ps1
-   ```
-
-   The same script removes the unused Gemini key from Supabase and saves two GitHub secrets that item 2 needs.
+1. ~~Set a new demo password.~~ **Done 30 December.** Keep it somewhere safe: Apple's reviewers need it. The unused Gemini key is gone and the GitHub secrets are saved.
 
 2. **Merge [the pull request](https://github.com/mihircoding/nutraVision/pull/1) into `main`.** Supabase's Free plan pauses a project after about a week of little use, and then nobody can sign in. The check that prevents this only runs from `main`.
 
@@ -24,7 +18,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 6. **Turn on the website:** repo Settings > Pages > Source: GitHub Actions. Apple requires the privacy and support links to load.
 7. **Supabase settings:** turn off *Write audit logs to the database* (it keeps the emails of deleted accounts), add an email provider (custom SMTP), and add `nutravision://auth/reset` to the redirect URLs. Password reset doesn't work without that last one.
 8. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
-9. **Try it on a real iPhone:** camera, microphone, barcode and Apple Health don't work in a simulator. The steps are in [MANUAL-TESTS.md](MANUAL-TESTS.md).
+9. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera, voice and Apple Health don't work in a simulator.
 10. **Upload the app from a Mac** with Xcode 26 or later.
 
 ## Decide

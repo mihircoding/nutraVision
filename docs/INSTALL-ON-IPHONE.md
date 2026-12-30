@@ -4,8 +4,9 @@ What the Mac needs: Xcode 26, an Apple Developer account signed in to Xcode, Xco
 (`brew install xcodegen`, or a copy at `~/.local/xcodegen-dl`) and this repo. The git-ignored
 `ios/Config.local.xcconfig` holds your team, bundle id and Supabase project (`scripts/configure-ios.sh` writes it).
 
-**Backend:** already connected to your Supabase project. For photo scanning and full-speed food search, add
-the two API keys first ([BACKEND-SETUP.md](BACKEND-SETUP.md)). The iPhone needs **iOS 17.2 or later**.
+**What to test once it's installed:** [TEST-ON-MAC.md](TEST-ON-MAC.md).
+
+**Backend:** already connected to your Supabase project. For full-speed food search, add the USDA key first ([BACKEND-SETUP.md](BACKEND-SETUP.md)). The iPhone needs **iOS 17.2 or later**.
 
 On the paid Developer Program the installed app keeps working for a year. (Free Apple IDs expire after 7 days,
 and may not be able to sign the HealthKit capability.)
@@ -61,7 +62,7 @@ may still find the old glasses SDK. (The install script in Option A does this fo
 
 ## First launch on the phone
 
-- **Sign in** with a demo account (`maria@nutravision.demo` / `demo1234`) or create your own.
+- **Sign in** with a demo account (`maria@nutravision.demo`, with the password you set with `scripts\secure-backend.ps1`) or create your own.
 - The app asks for permissions only when a feature needs them: **Camera** (barcode and photo scan),
   **Microphone + Speech** (Hands-free scan), **Health** (More > Apple Health).
   If you tap "Don't Allow" by mistake: **Settings > NutraVision** turns it back on. Health permissions are under

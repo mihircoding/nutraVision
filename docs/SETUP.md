@@ -36,7 +36,7 @@ cd ios && xcodegen generate && xcodebuild -project NutraVision.xcodeproj -scheme
 
 ## Demo accounts
 
-All use password `demo1234`.
+On a new project they use `demo1234` (from `supabase/seed.sql`). On the live project they use the demo password you set with `scripts\secure-backend.ps1`.
 
 | Account | Role |
 |---|---|

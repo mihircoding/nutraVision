@@ -355,17 +355,17 @@ final class ScreenTourTests: XCTestCase {
     }
 
     /// iOS offers to save the password after a sign-in; the prompt covers the screen until dismissed.
-    private func dismissSavePasswordPrompt() {
+    private func dismissSavePasswordPrompt(within seconds: TimeInterval = 8) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let deadline = Date().addingTimeInterval(8)
-        while Date() < deadline {
+        let deadline = Date().addingTimeInterval(seconds)
+        repeat {
             for owner in [app, springboard] where owner.buttons["Not Now"].exists {
                 owner.buttons["Not Now"].tap()
-                sleep(1)
-                return
+                // A tap during the sheet's animation can miss: go round again until it's gone.
+                if owner.buttons["Not Now"].waitForNonExistence(timeout: 3) { return }
             }
             usleep(250_000)
-        }
+        } while Date() < deadline
     }
 
     /// The Supabase session survives relaunches, so a previous test may leave the app signed in.
@@ -396,6 +396,8 @@ final class ScreenTourTests: XCTestCase {
     }
 
     private func snap(_ name: String) {
+        // The "Save Password?" sheet can come up long after the sign-in and cover whatever is tapped next.
+        dismissSavePasswordPrompt(within: 0)
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name

@@ -1,6 +1,6 @@
 # Backend setup
 
-## Where things stand (27 Nov 2026)
+## Where things stand (30 Dec 2026)
 
 The app uses the Supabase project named in your git-ignored `ios/Config.local.xcconfig` (`SUPABASE_HOST`).
 As of this date it is up to date:
@@ -11,7 +11,8 @@ As of this date it is up to date:
 | Demo data | 4 demo accounts, vitals and the symptom diary loaded, history moved up to today |
 | Server functions | `food-search` and `analyze-food` deployed from this branch (with the daily AI-scan quota) |
 | App | `ios/Config.local.xcconfig` points at it (git-ignored) |
-| **API keys** | **Missing: you add them (below)** |
+| Anthropic key | Set. Photo scans need credit on that account |
+| USDA key | **Missing: you add it (below)** |
 
 Commands below use `$REF`, your project ref. Set it once per Terminal window; it's read from the local config:
 
@@ -19,7 +20,7 @@ Commands below use `$REF`, your project ref. Set it once per Terminal window; it
 REF=$(sed -n 's/^SUPABASE_HOST *= *\([a-z0-9]*\)\..*/\1/p' ~/Desktop/NutraVision/ios/Config.local.xcconfig); echo $REF
 ```
 
-## The one thing left: API keys
+## API keys
 
 Without them:
 - **Photo scanning fails** (no Anthropic key).
@@ -41,23 +42,6 @@ app's consent screen and privacy policy name.
 ```
 
 The functions pick up new secrets immediately, with no redeploy needed.
-
-### Remove the old Gemini fallback (once)
-
-Earlier versions of `analyze-food` could send photos to Google's Gemini. The version on the server keeps doing that
-until you redeploy, so do both steps, from `~/Desktop/NutraVision`:
-
-1. Redeploy both functions:
-
-```bash
-~/.local/supabase-cli/supabase functions deploy food-search analyze-food --remote="$REF" --use-api
-```
-
-2. Remove the old secrets from the server:
-
-```bash
-~/.local/supabase-cli/supabase secrets unset GEMINI_API_KEY GEMINI_MODEL --remote="$REF" --yes
-```
 
 ## Password reset (2 minutes, dashboard)
 
@@ -120,7 +104,7 @@ Never use the `service_role` or `secret` key in the app.
 
 ## Demo accounts
 
-All use the password `demo1234`.
+On a new project they use `demo1234` (from `supabase/seed.sql`). On the live project they use the demo password you set with `scripts\secure-backend.ps1`.
 
 | Email | Who |
 |---|---|

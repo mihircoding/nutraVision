@@ -4,8 +4,9 @@ Automated tests cover the logic. These cover what only a real phone, camera or s
 can check. Each test says **why** it might break, so you know what to look for.
 
 **Setup:** the app installed on your iPhone ([INSTALL-ON-IPHONE.md](INSTALL-ON-IPHONE.md)). The backend is your
-live Supabase project, already set up. Add the API keys ([BACKEND-SETUP.md](BACKEND-SETUP.md)) before the photo
-scan and search tests. Demo accounts use the password `demo1234`.
+live Supabase project, already set up. The demo accounts use the demo password you set with `scripts\secure-backend.ps1`.
+
+**Short on time?** Do [TEST-ON-MAC.md](TEST-ON-MAC.md) first: it has the Mac setup and the 10 tests that matter most.
 
 > **Heads up:** these run against your **live** project. Test accounts you create stay there. Delete them in the
 > app (More > Delete account), which test I1 covers anyway.
@@ -20,7 +21,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 ## A. Sign-up, sign-in, onboarding
 
 - [ ] **A1 (P1) New patient end to end.** Create account > Patient > a new email > password `test1234` >
-  Create account. Finish all 3 onboarding steps (pick Type 2 diabetes + Hypertension, goal −0.5 kg/week).
+  Create account. Choose a birth date, enter height and weight, and finish all 3 steps (pick Type 2 diabetes + Hypertension, goal −0.5 kg/week).
   **Expect:** the Dashboard shows calorie and macro targets, not zeros. *Why:* the profile row is created by a
   database trigger. If email confirmation wasn't turned off (BACKEND-SETUP step 2), this stalls.
 - [ ] **A2 (P1) Wrong password.** Sign in as `maria@nutravision.demo` with `wrong`. **Expect:** a readable error,
@@ -107,7 +108,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 - [ ] **E4b (P2) Revoke with a recommendation still pending.** Doctor sends a recommendation, patient revokes
   the doctor *without* answering it. **Expect:** it shows as Declined and can't be accepted any more.
 - [ ] **E4c (P3) Double-tap Accept** on a care request. **Expect:** no red "Request not found".
-- [ ] **E4d (P3) Doctor's sent list.** On a patient's "Plan & history" tab, send a recommendation. **Expect:**
+- [ ] **E4d (P3) Doctor's sent list.** On a patient's **Plan** tab, send a recommendation. **Expect:**
   it appears in "Recommendations sent" right after the sheet closes.
 - [ ] **E5 (P2) Request to an unknown email.** **Expect:** "No patient with that email".
 - [ ] **E6 (P3) No live updates.** There are no push notifications. The other side's change shows after pull
