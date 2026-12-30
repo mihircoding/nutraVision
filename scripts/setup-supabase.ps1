@@ -6,7 +6,8 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
-function Sb { & npx -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args -join ' ') failed" } }
+# npx.cmd, not npx: npm's npx.ps1 loses the arguments when it's called with @args from a script.
+function Sb { & npx.cmd -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args -join ' ') failed" } }
 function Plain($secure) {
     $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }

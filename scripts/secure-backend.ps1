@@ -18,13 +18,35 @@ $ErrorActionPreference = "Stop"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
-function Sb { & npx -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args[0]) $($args[1]) failed" } }
+# npx.cmd, not npx: npm's npx.ps1 loses the arguments when it's called with @args from a script.
+function Sb { & npx.cmd -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args[0]) $($args[1]) failed" } }
+function Test-Login { & cmd.exe /c "npx.cmd -y supabase whoami >nul 2>nul"; $LASTEXITCODE -eq 0 }
 function Plain($secure) {
     $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
 }
 
-Step "1/5  Choose a new password for the demo accounts"
+Step "1/5  Log in to Supabase"
+if (Test-Login) {
+    Write-Host "Already logged in."
+} else {
+    Write-Host "A browser tab opens. If it shows a code, paste it here."
+    Sb login
+    if (-not (Test-Login)) { throw "The Supabase login didn't work" }
+}
+
+# Read everything that's needed before changing anything.
+# The list also holds the secret service key, so it's never printed; only the public one is used.
+$keys = (Sb projects api-keys "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
+$anon = @($keys | Where-Object { $_.name -eq "anon" })[0].api_key
+if (-not $anon) { throw "Couldn't find the project's anon key" }
+$secrets = (Sb secrets list "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
+$gemini = @($secrets | Where-Object { $_.name -like "GEMINI_*" } | ForEach-Object { $_.name })
+& gh secret list --repo $Repo | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "Can't reach the GitHub repo's secrets (try: gh auth login)" }
+Write-Host "Supabase and GitHub are ready."
+
+Step "2/5  Choose a new password for the demo accounts"
 Write-Host "At least 10 letters and digits. Keep it: Apple's reviewers need it to sign in."
 while ($true) {
     $password = Plain (Read-Host "New demo password" -AsSecureString)
@@ -32,9 +54,6 @@ while ($true) {
     if ($password -ceq (Plain (Read-Host "Type it again" -AsSecureString))) { break }
     Write-Host "Those didn't match. Try again." -ForegroundColor Yellow
 }
-
-Step "2/5  Log in to Supabase (a browser tab opens)"
-Sb login
 
 $temp = Join-Path ([IO.Path]::GetTempPath()) ("nutravision-" + [Guid]::NewGuid())
 New-Item -ItemType Directory $temp | Out-Null
@@ -56,15 +75,9 @@ select count(*) as demo_accounts_changed from changed;
 
     Step "4/5  Deploy the food functions and remove the Gemini keys"
     Sb functions deploy food-search analyze-food "--remote=$Ref" --use-api --yes
-    $secrets = (Sb secrets list "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
-    $gemini = @($secrets | Where-Object { $_.name -like "GEMINI_*" } | ForEach-Object { $_.name })
     if ($gemini) { Sb secrets unset @gemini "--remote=$Ref" --yes }
 
     Step "5/5  Save the secrets for the GitHub tests"
-    # The list also holds the secret service key, so it's never printed; only the public one is used.
-    $keys = (Sb projects api-keys "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
-    $anon = @($keys | Where-Object { $_.name -eq "anon" })[0].api_key
-    if (-not $anon) { throw "Couldn't find the project's anon key" }
     $envFile = Join-Path $temp "github.env"
     [IO.File]::WriteAllText($envFile, "SUPABASE_URL=https://$Ref.supabase.co`nSUPABASE_ANON_KEY=$anon`nDEMO_PASSWORD=$password`n")
     & gh secret set --repo $Repo --env-file $envFile
