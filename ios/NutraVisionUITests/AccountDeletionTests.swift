@@ -1,7 +1,7 @@
 import XCTest
 
 /// Signs up a throwaway account, deletes it from More, and checks it can no longer sign in.
-/// Runs against the real demo backend (DEMO_BACKEND=1), so it exercises `delete_my_account` too.
+/// Runs against a backend with the real migrations (DEMO_BACKEND=1), so it exercises `delete_my_account` too.
 /// A doctor account is used because it lands straight on the tabs, with no onboarding.
 final class AccountDeletionTests: XCTestCase {
     private let app = XCUIApplication()

@@ -29,7 +29,7 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
    where user_id in (select id from auth.users where email like '%@nutravision.demo');
   ```
 
-  Don't commit the new one. Put it only in App Store Connect's review information. For the UI tests, also save it as the `DEMO_PASSWORD` Actions secret in the GitHub repo; use only letters and digits. CI blanks it out of the logs it publishes.
+  Don't commit the new one. Put it only in App Store Connect's review information. The UI tests don't need it: they use a local backend.
 
 Website (privacy policy and support page, in `site/`):
 

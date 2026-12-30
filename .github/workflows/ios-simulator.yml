@@ -5,9 +5,9 @@ name: iOS simulator build
 on:
   push:
     branches: [main, "ci/**"]
-    paths: ["ios/**", ".github/workflows/ios-simulator.yml"]
+    paths: ["ios/**", "supabase/**", ".github/workflows/ios-simulator.yml"]
   pull_request:
-    paths: ["ios/**", ".github/workflows/ios-simulator.yml"]
+    paths: ["ios/**", "supabase/**", ".github/workflows/ios-simulator.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -26,18 +26,15 @@ jobs:
       # project isn't hard-coded in the public repo. Unset -> app builds with placeholders.
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      # The demo accounts' password (letters and digits). A real secret, and anyone can download the test logs,
-      # so the test steps blank it out in case Xcode ever writes it there.
-      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
+      # For the Appetize build only; the UI tests below use a local backend.
       - name: Point the app at Supabase
         if: env.SUPABASE_URL != ''
         working-directory: ios
         run: |
           ../scripts/configure-ios.sh --supabase-url "$SUPABASE_URL" --anon-key "$SUPABASE_ANON_KEY" > /dev/null
-          echo "DEMO_BACKEND=1" >> "$GITHUB_ENV"
 
       - name: Show Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
@@ -128,6 +125,28 @@ jobs:
             echo "::error::NutraVision is not running (it crashed or exited)."; exit 1
           fi
 
+      # The signed-in tests run against supabase/local/server.mjs: the real migrations, security rules, demo data
+      # and function handlers on this machine, so they need no secrets and never touch the live project.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Start the local backend
+        run: |
+          npm ci
+          DIR="$RUNNER_TEMP/tls"; mkdir -p "$DIR"
+          # The app only talks HTTPS: make a throwaway certificate authority the simulator trusts.
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=NutraVision CI" -keyout "$DIR/ca.key" -out "$DIR/ca.pem"
+          openssl req -newkey rsa:2048 -nodes -subj "/CN=localhost" -keyout "$DIR/key.pem" -out "$DIR/cert.csr"
+          printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' > "$DIR/ext.cnf"
+          openssl x509 -req -in "$DIR/cert.csr" -CA "$DIR/ca.pem" -CAkey "$DIR/ca.key" -CAcreateserial -days 30 -extfile "$DIR/ext.cnf" -out "$DIR/cert.pem"
+          xcrun simctl keychain "$SIM_UDID" add-root-cert "$DIR/ca.pem"
+          nohup node supabase/local/server.mjs --port 54321 --cert "$DIR/cert.pem" --key "$DIR/key.pem" > screenshots/backend.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf --cacert "$DIR/ca.pem" https://localhost:54321/health && break; sleep 1; done
+          curl -sf --cacert "$DIR/ca.pem" https://localhost:54321/health || { cat screenshots/backend.log; exit 1; }
+          scripts/configure-ios.sh --supabase-url https://localhost:54321 --anon-key "$(node supabase/local/server.mjs --print-anon-key)"
+          echo "DEMO_BACKEND=1" >> "$GITHUB_ENV"
+
       - name: UI screen tour
         working-directory: ios
         run: |
@@ -138,7 +157,6 @@ jobs:
             --predicate 'subsystem == "com.nutravision.app"' > ../screenshots/app-log.txt 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots" \
-          TEST_RUNNER_DEMO_PASSWORD="$DEMO_PASSWORD" \
           TEST_RUNNER_DEMO_BACKEND="${DEMO_BACKEND:-0}" xcodebuild test \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
@@ -147,7 +165,7 @@ jobs:
             -only-testing:NutraVisionUITests \
             -skip-testing:NutraVisionUITests/DemoTour \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | perl -pe 'BEGIN { $| = 1; $p = $ENV{DEMO_PASSWORD} // "" } s/\Q$p\E/***/g if length $p' | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
+            2>&1 | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
 
       # A screen recording of DemoTour, a paced walk through the patient and doctor screens.
       # Best effort: a failed recording doesn't fail the build.
@@ -161,7 +179,6 @@ jobs:
           xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force ../demo/nutravision-demo.mp4 &
           REC=$!
           sleep 3
-          TEST_RUNNER_DEMO_PASSWORD="$DEMO_PASSWORD" \
           TEST_RUNNER_DEMO_BACKEND=1 xcodebuild test \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
@@ -169,7 +186,7 @@ jobs:
             -derivedDataPath build \
             -only-testing:NutraVisionUITests/DemoTour \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | perl -pe 'BEGIN { $| = 1; $p = $ENV{DEMO_PASSWORD} // "" } s/\Q$p\E/***/g if length $p' | tee demo.log | grep -E "error:|Test Case|\*\* TEST" || true
+            2>&1 | tee demo.log | grep -E "error:|Test Case|\*\* TEST" || true
           kill -INT $REC
           wait $REC || true
           ls -lh ../demo

@@ -4,10 +4,10 @@
 #
 # 1. Gives the demo accounts a new password (the one in supabase/seed.sql is public) and signs out old sessions.
 # 2. Deploys the current food-search and analyze-food functions and removes the old Gemini keys.
-# 3. Saves the secrets that the GitHub tests need to sign in.
+# 3. Saves the project URL and public key as GitHub secrets, for the "Keep Supabase awake" check and Appetize builds.
 #
-# You type the password at a hidden prompt. It goes only to Supabase and to GitHub's encrypted secrets, through
-# a temporary file that is deleted at the end. Running it again is safe.
+# You type the password at a hidden prompt. It goes only to Supabase, through a temporary file that is deleted
+# at the end. Running it again is safe.
 
 param(
     [string]$Ref = "fhuqvjediuhpjzflskgo",
@@ -77,14 +77,14 @@ select count(*) as demo_accounts_changed from changed;
     if ($gemini) { Sb secrets unset @gemini "--remote=$Ref" --yes }
 
     # Last, so that a GitHub problem can't hold up securing the server.
-    Step "5/5  Save the secrets for the GitHub tests"
+    Step "5/5  Save the project URL and public key for GitHub"
     if (-not (Test-GitHub)) {
         Write-Host "The server is secured. GitHub needs a login too: copy the code it shows, press Enter, and paste it in the browser."
         & gh auth login --hostname github.com --git-protocol https --web
         if (-not (Test-GitHub)) { throw "The GitHub login didn't work. The server is already secured; only the GitHub secrets are missing" }
     }
     $envFile = Join-Path $temp "github.env"
-    [IO.File]::WriteAllText($envFile, "SUPABASE_URL=https://$Ref.supabase.co`nSUPABASE_ANON_KEY=$anon`nDEMO_PASSWORD=$password`n")
+    [IO.File]::WriteAllText($envFile, "SUPABASE_URL=https://$Ref.supabase.co`nSUPABASE_ANON_KEY=$anon`n")
     & gh secret set --repo $Repo --env-file $envFile
     if ($LASTEXITCODE -ne 0) { throw "gh secret set failed" }
 } finally {
