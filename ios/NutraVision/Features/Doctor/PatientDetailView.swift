@@ -215,23 +215,29 @@ private struct PatientBodyList: View {
         let end = Backend.dayInterval(Date()).end
         let from = Calendar.current.date(byAdding: .day, value: -90, to: end) ?? end
         let fluidsFrom = Calendar.current.date(byAdding: .day, value: -14, to: end) ?? end
+        let symptomsFrom = Calendar.current.date(byAdding: .day, value: -30, to: end) ?? end
         do {
-            weights = try await Backend.shared.weights(userId: userId, from: from, to: end)
-            workouts = try await Backend.shared.workouts(userId: userId, from: from, to: end)
-            vitals = try await Backend.shared.vitals(userId: userId, from: from, to: end)
-            let drinks = try await Backend.shared.fluids(userId: userId, from: fluidsFrom, to: end)
-            let byDay = Dictionary(grouping: drinks) { Calendar.current.startOfDay(for: $0.loggedAt) }
-            fluidDays = byDay.map { day, rows in FluidDay(day: day, ml: rows.reduce(0) { $0 + $1.ml }) }
+            // All at once, so a doctor doesn't wait for five requests in a row.
+            async let weightRows = Backend.shared.weights(userId: userId, from: from, to: end)
+            async let workoutRows = Backend.shared.workouts(userId: userId, from: from, to: end)
+            async let vitalRows = Backend.shared.vitals(userId: userId, from: from, to: end)
+            async let drinkRows = Backend.shared.fluids(userId: userId, from: fluidsFrom, to: end)
+            async let symptomRows = Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
+            let rows = try await (weightRows, workoutRows, vitalRows, drinkRows, symptomRows)
+            weights = rows.0
+            workouts = rows.1
+            vitals = rows.2
+            let byDay = Dictionary(grouping: rows.3) { Calendar.current.startOfDay(for: $0.loggedAt) }
+            fluidDays = byDay.map { day, drinks in FluidDay(day: day, ml: drinks.reduce(0) { $0 + $1.ml }) }
                 .sorted { $0.day > $1.day }
-            let symptomsFrom = Calendar.current.date(byAdding: .day, value: -30, to: end) ?? end
-            symptoms = try await Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
+            symptoms = rows.4
+            loaded = true
+            error = nil
             if !symptoms.isEmpty,
                let logs = try? await Backend.shared.foodLogs(userId: userId, from: symptomsFrom, to: end) {
                 triggers = SymptomTriggers.analyze(meals: logs.map { (name: $0.name, time: $0.loggedAt) },
                                                    symptoms: symptoms.map(\.entry), asOf: Date())
             }
-            loaded = true
-            error = nil
         } catch {
             if Task.isCancelled { return }
             self.error = error.localizedDescription
