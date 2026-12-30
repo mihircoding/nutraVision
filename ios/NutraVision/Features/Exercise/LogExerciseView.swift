@@ -11,7 +11,7 @@ struct LogExerciseView: View {
     @State private var startedAt: Date
     @State private var minutes = "30"
     @State private var distance = ""
-    @State private var useMiles = false
+    @State private var useMiles = Locale.current.measurementSystem != .metric  // US and UK roads
     @State private var notes = ""
     @State private var kcalText = ""
     @State private var kcalEdited = false
@@ -22,7 +22,8 @@ struct LogExerciseView: View {
 
     init(date: Date, onSaved: @escaping () async -> Void) {
         self.onSaved = onSaved
-        _startedAt = State(initialValue: date)
+        // The diary's date is from when it was opened, which can be hours ago.
+        _startedAt = State(initialValue: Calendar.current.isDateInToday(date) ? Date() : date)
     }
 
     private var minutesValue: Double? { NumberInput.parse(minutes, in: NumberInput.minutes) }

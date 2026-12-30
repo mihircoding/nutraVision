@@ -9,18 +9,25 @@ struct LogWeightView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var date = Date()
     @State private var text = ""
-    @State private var useLb = false
+    @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
+    /// The current weight the field starts with; switching units converts it until something else is typed.
+    @State private var prefill = ""
     @State private var error: String?
     @State private var saving = false
     /// The weigh-in row is stored; a retry after a profile-save failure must not insert it again.
     @State private var inserted = false
     @State private var newest = false
 
-    private static let kgPerLb = 0.45359237
-
     private var kg: Double? {
-        guard let v = NumberInput.parse(text, in: 1...1_000) else { return nil }  // kg or lb
-        return useLb ? v * Self.kgPerLb : v
+        guard let kg = NumberInput.parse(text, in: 1...2_000).map(unit.kg(from:)),
+              NumberInput.bodyWeightKg.contains(kg) else { return nil }
+        return kg
+    }
+
+    private func prefillCurrentWeight() {
+        guard text == prefill, let w = app.profile?.weightKg else { return }
+        prefill = unit.value(fromKg: w).formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+        text = prefill
     }
 
     var body: some View {
@@ -34,11 +41,7 @@ struct LogWeightView: View {
                         TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                             .accessibilityLabel("Weight")
                             .frame(width: 90)
-                        Picker("Unit", selection: $useLb) {
-                            Text("kg").tag(false)
-                            Text("lb").tag(true)
-                        }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 90)
+                        WeightUnitPicker(unit: $unit).pickerStyle(.segmented).frame(width: 90)
                     }
                 }
                 if let error {
@@ -54,11 +57,8 @@ struct LogWeightView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving || kg == nil) }
             }
-            .onAppear {
-                if text.isEmpty, let w = app.profile?.weightKg {
-                    text = w.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
-                }
-            }
+            .onAppear { prefillCurrentWeight() }
+            .onChange(of: unit) { prefillCurrentWeight() }
         }
         .presentationDetents([.medium])
     }

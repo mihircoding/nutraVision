@@ -110,14 +110,27 @@ final class AppModel {
         // Best-effort: a failed import keeps its anchors and is retried on the next refresh.
         if profile?.role == .patient, HealthSync.shared.isAuthorized {
             do {
-                try await HealthSync.shared.importNew(userId: userId)
+                let weighIn = try await HealthSync.shared.importNew(userId: userId)
                 try await reloadToday()
+                if let weighIn { try await adoptImported(weighIn) }
             } catch {
                 #if DEBUG
                 print("Health import skipped: \(error)")
                 #endif
             }
         }
+    }
+
+    /// A weigh-in from a smart scale counts like one typed here: the charts reload, and a recent one that is
+    /// the newest on record becomes the profile weight, which recomputes automatic targets.
+    func adoptImported(_ weighIn: WeightLogRow) async throws {
+        weightsVersion += 1
+        guard weighIn.measuredAt > Date().addingTimeInterval(-7 * 86_400),
+              NumberInput.bodyWeightKg.contains(weighIn.weightKg),
+              try await Backend.shared.latestWeight(userId: weighIn.userId)?.healthkitUuid == weighIn.healthkitUuid,
+              var profile, profile.id == weighIn.userId, profile.weightKg != weighIn.weightKg else { return }
+        profile.weightKg = weighIn.weightKg
+        try await saveProfile(profile)
     }
 
     /// Starts a new `today` when the date has rolled over (the app stayed open past midnight).

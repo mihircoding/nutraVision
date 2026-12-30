@@ -1,9 +1,6 @@
 import NutraCore
 import SwiftUI
 
-private let kgPerLb = 0.45359237
-private let cmPerInch = 2.54
-
 private let dayFormatter: DateFormatter = {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
@@ -17,6 +14,25 @@ extension ProfileRow {
         guard targetsSource == .auto else { return }
         let fresh = TargetCalculator.targets(stats: bodyStats, conditionIds: conditions, weeklyRateKg: weeklyRateKg)
         if fresh != targets { targets = fresh }
+    }
+
+    /// Height and weight are filled in and could belong to a person.
+    var hasUsableBody: Bool { heightCm != nil && weightKg != nil && bodyWarning == nil && goalWarning == nil }
+
+    /// A number that is almost certainly a slip (wrong unit, missing digit); it would set absurd targets.
+    var bodyWarning: String? {
+        if let heightCm, !NumberInput.heightCm.contains(heightCm) {
+            return "That height doesn't look right. Check the number and the unit."
+        }
+        if let weightKg, !NumberInput.bodyWeightKg.contains(weightKg) {
+            return "That weight doesn't look right. Check the number and the unit."
+        }
+        return nil
+    }
+
+    var goalWarning: String? {
+        guard let goalWeightKg, !NumberInput.bodyWeightKg.contains(goalWeightKg) else { return nil }
+        return "That goal weight doesn't look right. Check the number and the unit."
     }
 }
 
@@ -49,7 +65,10 @@ struct BodySection: View {
         } header: {
             Text("About you")
         } footer: {
-            Text("NutraVision is for people 13 and older.")
+            VStack(alignment: .leading, spacing: 4) {
+                if let warning = draft.bodyWarning { Text(warning).foregroundStyle(Theme.bad) }
+                Text("NutraVision is for people 13 and older.")
+            }
         }
     }
 }
@@ -87,19 +106,44 @@ struct ConditionsSection: View {
 /// Goal weight and weekly pace (-1...+1 kg/week).
 struct GoalSection: View {
     @Binding var draft: ProfileRow
+    @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
 
     private var paceLabel: String {
-        let kg = draft.weeklyRateKg
-        let lb = kg / kgPerLb
-        return String(format: "%+.2f kg/week (%+.2f lb/week)", kg, lb)
+        let rate = unit.value(fromKg: draft.weeklyRateKg)
+        if rate == 0 { return "Keep my weight" }
+        return "\(rate < 0 ? "Lose" : "Gain") \(abs(rate).formatted(.number.precision(.fractionLength(0...2)))) \(unit.rawValue) a week"
+    }
+
+    private var advice: String? {
+        if draft.weeklyRateKg < 0,
+           !TargetCalculator.allowsWeightLoss(stats: draft.bodyStats, conditionIds: draft.conditions) {
+            return "NutraVision doesn't set weight-loss targets during pregnancy or under 18. Talk to your doctor first."
+        }
+        guard let weight = draft.weightKg, let goal = draft.goalWeightKg else { return nil }
+        switch GoalForecast(weightKg: weight, goalKg: goal, weeklyRateKg: draft.weeklyRateKg) {
+        case .atGoal: return nil
+        case .holding: return "Your targets will keep your weight the same. Move the slider to work toward your goal."
+        case .wrongWay: return "This pace moves away from your goal weight. Move the slider the other way."
+        case .weeks(let n): return "At this pace you'd reach your goal in about \(n) week\(n == 1 ? "" : "s")."
+        }
     }
 
     var body: some View {
-        Section("Goal") {
+        Section {
             WeightField(title: "Goal weight", kg: $draft.goalWeightKg)
             VStack(alignment: .leading) {
                 Text(paceLabel).font(.subheadline)
                 Slider(value: $draft.weeklyRateKg, in: -1...1, step: 0.25)
+                    .accessibilityLabel("Weekly pace")
+                    .accessibilityValue(paceLabel)
+            }
+        } header: {
+            Text("Goal")
+        } footer: {
+            if let warning = draft.goalWarning {
+                Text(warning).foregroundStyle(Theme.bad)
+            } else if let advice {
+                Text(advice)
             }
         }
     }
@@ -160,70 +204,95 @@ struct TargetsSection: View {
     }
 }
 
-// MARK: - Unit fields (cm/kg are stored; ft-in and lb are input conveniences)
+// MARK: - Unit fields (cm/kg are stored; the chosen unit is remembered and used on every screen)
 
 struct HeightField: View {
     @Binding var cm: Double?
-    @State private var imperial = false
+    @AppStorage(HeightUnit.storageKey) private var unit = HeightUnit.localDefault
+    // Held here, not derived from `cm`: feet alone must not fill in "0" inches under the user's fingers.
+    @State private var feet: Double?
+    @State private var inches: Double?
 
-    private var feet: Binding<Double?> {
-        Binding(get: { cm.map { ($0 / cmPerInch / 12).rounded(.down) } },
-                set: { cm = (($0 ?? 0) * 12 + (inches.wrappedValue ?? 0)) * cmPerInch })
-    }
-    private var inches: Binding<Double?> {
-        Binding(get: { cm.map { ($0 / cmPerInch).truncatingRemainder(dividingBy: 12) } },
-                set: { cm = ((feet.wrappedValue ?? 0) * 12 + ($0 ?? 0)) * cmPerInch })
-    }
+    private var typedCm: Double? { feet.map { HeightUnit.cm(feet: $0, inches: inches ?? 0) } }
 
     var body: some View {
         HStack {
             Text("Height")
             Spacer()
-            if imperial {
-                TextField("ft", value: feet, format: .number.precision(.fractionLength(0))).frame(width: 40)
+            switch unit {
+            case .ftIn:
+                TextField("ft", value: $feet, format: .number.precision(.fractionLength(0))).frame(width: 40)
                     .accessibilityLabel("Height, feet")
                 Text("ft")
-                TextField("in", value: inches, format: .number.precision(.fractionLength(0...1))).frame(width: 50)
+                TextField("in", value: $inches, format: .number.precision(.fractionLength(0...1))).frame(width: 50)
                     .accessibilityLabel("Height, inches")
                 Text("in")
-            } else {
+            case .cm:
                 TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1))).frame(width: 70)
                     .accessibilityLabel("Height in centimeters")
                 Text("cm")
             }
-            Picker("Unit", selection: $imperial) {
-                Text("cm").tag(false)
-                Text("ft/in").tag(true)
+            Picker("Unit", selection: $unit) {
+                Text("cm").tag(HeightUnit.cm)
+                Text("ft/in").tag(HeightUnit.ftIn)
             }
             .pickerStyle(.menu).labelsHidden()
         }
         .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+        .onAppear { split() }
+        .onChange(of: cm) { split() }
+        .onChange(of: feet) { cmFromTyped() }
+        .onChange(of: inches) { cmFromTyped() }
+    }
+
+    /// Shows a height that came from elsewhere (the profile, the cm field); what was typed here already matches.
+    private func split() {
+        guard let cm else {
+            if feet != nil { feet = nil; inches = nil }
+            return
+        }
+        if let typedCm, abs(typedCm - cm) < 0.2 { return }
+        let parts = HeightUnit.feetAndInches(cm: cm)
+        feet = parts.feet
+        inches = parts.inches
+    }
+
+    private func cmFromTyped() {
+        guard let typedCm else { cm = nil; return }
+        if let cm, abs(typedCm - cm) < 0.2 { return }  // the same height, rounded for display
+        cm = typedCm
     }
 }
 
 struct WeightField: View {
     let title: String
     @Binding var kg: Double?
-    @State private var pounds = false
+    @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
 
     private var shown: Binding<Double?> {
-        Binding(get: { pounds ? kg.map { $0 / kgPerLb } : kg },
-                set: { kg = pounds ? $0.map { $0 * kgPerLb } : $0 })
+        Binding(get: { kg.map(unit.value(fromKg:)) }, set: { kg = $0.map(unit.kg(from:)) })
     }
 
     var body: some View {
         HStack {
             Text(title)
             Spacer()
-            TextField(pounds ? "lb" : "kg", value: shown, format: .number.precision(.fractionLength(0...1)))
+            TextField(unit.rawValue, value: shown, format: .number.precision(.fractionLength(0...1)))
                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
-                .accessibilityLabel(pounds ? "\(title) in pounds" : "\(title) in kilograms")
-            Picker("Unit", selection: $pounds) {
-                Text("kg").tag(false)
-                Text("lb").tag(true)
-            }
-            .pickerStyle(.menu).labelsHidden()
+                .accessibilityLabel("\(title) in \(unit.spokenName)")
+            WeightUnitPicker(unit: $unit).pickerStyle(.menu)
         }
+    }
+}
+
+struct WeightUnitPicker: View {
+    @Binding var unit: WeightUnit
+
+    var body: some View {
+        Picker("Unit", selection: $unit) {
+            ForEach(WeightUnit.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }
+        .labelsHidden()
     }
 }
 
@@ -235,6 +304,7 @@ struct ProfileGoalsView: View {
     @State private var draft: ProfileRow
     @State private var saving = false
     @State private var error: String?
+    @State private var saved = false
 
     init(profile: ProfileRow) {
         var start = profile
@@ -252,19 +322,34 @@ struct ProfileGoalsView: View {
             Button {
                 Task { await save() }
             } label: {
-                if saving { ProgressView() } else { Text("Save") }
+                if saving {
+                    ProgressView()
+                } else if saved {
+                    Label("Saved", systemImage: "checkmark")
+                } else {
+                    Text("Save")
+                }
             }
-            .disabled(saving || draft.heightCm == nil || draft.weightKg == nil)
+            .disabled(saving || saved || !draft.hasUsableBody)
         }
         .navigationTitle("Profile & Goals")
         .keyboardDoneButton()
-        .onChange(of: draft) { _, _ in draft.recomputeTargets() }
+        .onChange(of: draft) { _, _ in
+            saved = false
+            draft.recomputeTargets()
+        }
     }
 
     private func save() async {
+        let sent = draft
         saving = true
         error = nil
-        do { try await app.saveProfile(draft) } catch { self.error = error.localizedDescription }
+        do {
+            try await app.saveProfile(sent)
+            saved = draft == sent  // something typed while it was saving still needs saving
+        } catch {
+            self.error = error.localizedDescription
+        }
         saving = false
     }
 }

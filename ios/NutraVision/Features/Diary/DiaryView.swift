@@ -87,6 +87,10 @@ struct DiaryView: View {
         .navigationTitle("Diary")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: date) { await reload() }
+        // Left open past midnight: follow today, or breakfast would be logged to yesterday.
+        .onChange(of: app.today?.date) { old, new in
+            if !readOnly, let old, let new, Calendar.current.isDate(date, inSameDayAs: old) { date = new }
+        }
         .refreshable { await reload() }
         .sheet(item: $addTarget, onDismiss: { Task { await reload() } }) { target in
             AddFoodView(meal: target.meal, date: date)
@@ -201,6 +205,10 @@ struct DiaryView: View {
     }
 
     private func reload() async {
+        if !Calendar.current.isDate(own.date, inSameDayAs: date) {
+            own.logs = []  // never show another day's food under this date, not even while loading
+            own.workouts = []
+        }
         own.date = date
         do {
             try await day.load()

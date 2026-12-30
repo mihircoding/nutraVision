@@ -23,6 +23,8 @@ struct AddFoodView: View {
     @State private var segment = Segment.search
     @State private var query = ""
     @State private var entries: [Entry] = []
+    /// The segment `entries` belongs to.
+    @State private var shownSegment = Segment.search
     @State private var loading = false
     @State private var error: String?
     @State private var retryTick = 0
@@ -152,6 +154,10 @@ struct AddFoodView: View {
         lastCode = nil
         customFailed = false
         barcodeNotFound = false
+        if shownSegment != segment {
+            entries = []
+            shownSegment = segment
+        }
         let q = query.trimmingCharacters(in: .whitespaces)
         do {
             switch segment {
@@ -167,6 +173,8 @@ struct AddFoodView: View {
                     if Task.isCancelled { return }  // stale search, not a failure
                     customFailed = true  // still show USDA/OFF results, with a Retry note
                 }
+                // Shown before the online search, and kept if it fails: the user's own foods don't depend on it.
+                entries = custom.map(Self.entry(custom:))
                 let found = try await Backend.shared.searchFoods(query: q)
                 entries = custom.map(Self.entry(custom:)) + found.map { Entry(item: $0, source: .search) }
             case .recent:

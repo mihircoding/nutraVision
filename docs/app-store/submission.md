@@ -15,9 +15,10 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 - [ ] Keep the Supabase project running. On the Free plan it pauses after about a week with little database activity, and then nobody can sign in. The **Keep Supabase awake** workflow prevents that once it's on `main` and the repo has the `SUPABASE_URL` and `SUPABASE_ANON_KEY` secrets. Check that it's green on the day you submit.
 - [ ] Know the Free plan's limits: 500 MB of database, and **no automatic backups**, so lost data can't be recovered. The privacy policy therefore doesn't mention backups; if you start making them, say in "Retention and deletion" how long you keep them.
 - [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
-- [ ] Redeploy `food-search` and `analyze-food`, and remove the old Gemini secrets. Until then the server can still send photos to Google, which the consent screen and privacy policy don't mention.
+- [x] Redeploy `food-search` and `analyze-food` (done 2026-12-30: photos go only to Anthropic).
+- [ ] Remove the old Gemini secrets. Nothing uses them any more; `scripts/secure-backend.ps1` does it.
 - [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
-- [ ] Change the demo accounts' password **now**, not on submission day. The current one is in this public repo, and the demo doctor counts as verified, so anyone could use it to send requests to real patients. Also check that no other doctor was verified automatically by migration `0004` (`select email from profiles where role = 'doctor' and verified_at is not null`). In the Supabase SQL editor:
+- [ ] Give the demo accounts a password you know. The old one was public in this repo, so on 2026-12-30 they were locked with a random one and signed out. `scripts/secure-backend.ps1` sets a new one. Also check that no other doctor was verified automatically by migration `0004` (`select email from profiles where role = 'doctor' and verified_at is not null`). To do it by hand instead, in the Supabase SQL editor:
 
   ```sql
   update auth.users

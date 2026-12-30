@@ -1,3 +1,4 @@
+import NutraCore
 import SwiftUI
 
 /// Patient setup: body, then conditions and goal, then editable targets.
@@ -25,7 +26,7 @@ struct OnboardingView: View {
                         if step > 0 { Button("Back") { step -= 1 } }
                         Spacer()
                         if step < 2 {
-                            Button("Next") { step += 1 }.disabled(step == 0 && !bodyComplete(binding.wrappedValue))
+                            Button("Next") { step += 1 }.disabled(!bodyComplete(binding.wrappedValue))
                         } else {
                             Button {
                                 Task { await finish(binding.wrappedValue) }
@@ -75,7 +76,7 @@ struct OnboardingView: View {
     }
 
     private func bodyComplete(_ p: ProfileRow) -> Bool {
-        (p.heightCm ?? 0) > 0 && (p.weightKg ?? 0) > 0 && p.birthDate != nil
+        p.hasUsableBody && p.birthDate != nil
     }
 
     private func deleteAccount() async {
@@ -89,7 +90,17 @@ struct OnboardingView: View {
     private func finish(_ profile: ProfileRow) async {
         saving = true
         error = nil
-        do { try await app.saveProfile(profile) } catch { self.error = error.localizedDescription }
+        do {
+            try await app.saveProfile(profile)
+            // The first weigh-in, so the weight chart starts from today. Best effort: setup is done either way.
+            if let kg = profile.weightKg,
+               (try? await Backend.shared.insertWeight(WeightLogRow(userId: profile.id, measuredAt: Date(), weightKg: kg,
+                                                                    source: .manual, healthkitUuid: nil))) != nil {
+                app.weightsVersion += 1
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
         saving = false
     }
 }

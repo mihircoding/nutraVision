@@ -79,10 +79,8 @@ public struct Targets: Codable, Equatable, Sendable {
 public enum TargetCalculator {
   /// Mifflin-St Jeor BMR; nil when height, weight or birth date is missing.
   public static func bmr(_ s: BodyStats, now: Date) -> Double? {
-    guard let h = s.heightCm, let w = s.weightKg, let birth = s.birthDate else { return nil }
-    var cal = Calendar(identifier: .gregorian)
-    cal.timeZone = TimeZone(identifier: "UTC") ?? TimeZone(secondsFromGMT: 0)!
-    let age = Double(cal.dateComponents([.year], from: birth, to: now).year ?? 0)
+    guard let h = s.heightCm, let w = s.weightKg, let years = Self.age(s, now: now) else { return nil }
+    let age = Double(years)
     let offset: Double
     switch s.sex {
     case .male: offset = 5
@@ -90,6 +88,18 @@ public enum TargetCalculator {
     case .unspecified: offset = -78
     }
     return 10 * w + 6.25 * h - 5 * age + offset
+  }
+
+  public static func age(_ s: BodyStats, now: Date = Date()) -> Int? {
+    guard let birth = s.birthDate else { return nil }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC") ?? TimeZone(secondsFromGMT: 0)!
+    return cal.dateComponents([.year], from: birth, to: now).year
+  }
+
+  /// Nobody pregnant or under 18 gets a calorie deficit from the app; that is for their doctor to decide.
+  public static func allowsWeightLoss(stats: BodyStats, conditionIds: [String], now: Date = Date()) -> Bool {
+    !conditionIds.contains("pregnancy") && (age(stats, now: now) ?? 18) >= 18
   }
 
   public static func targets(stats: BodyStats, conditionIds: [String], weeklyRateKg: Double,
@@ -102,7 +112,7 @@ public enum TargetCalculator {
     if let bmr = bmr(stats, now: now) {
       var rate = weeklyRateKg
       let pregnant = ids.contains("pregnancy")
-      if pregnant && rate < 0 { rate = 0 }
+      if rate < 0 && !allowsWeightLoss(stats: stats, conditionIds: ids, now: now) { rate = 0 }
       var kcal = bmr * stats.activity.multiplier + rate * 7700 / 7
       if pregnant { kcal += 300 }
       let floor: Double

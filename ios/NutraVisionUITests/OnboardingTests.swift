@@ -27,8 +27,10 @@ final class OnboardingTests: XCTestCase {
         // Step 1: body. The fields save on Done/focus loss, so Next stays disabled until then.
         XCTAssertTrue(app.navigationBars["Step 1 of 3"].waitForExistence(timeout: 90), "sign-up did not reach onboarding")
         dismissSavePassword()
-        type("168", into: app.textFields["Height in centimeters"])
-        type("72", into: app.textFields["Weight in kilograms"])
+        // The simulator's region is the US, so feet, inches and pounds are what a new user sees.
+        type("5", into: app.textFields["Height, feet"])
+        type("6", into: app.textFields["Height, inches"])
+        type("159", into: app.textFields["Weight in pounds"])
         let done = app.toolbars.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 3), "no Done button above the number pad")
         done.tap()

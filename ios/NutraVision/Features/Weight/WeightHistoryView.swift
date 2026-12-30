@@ -1,9 +1,11 @@
+import NutraCore
 import SwiftUI
 
 /// Every weigh-in from the last year, newest first. Swipe to delete one logged by mistake.
 struct WeightHistoryView: View {
     @Environment(AppModel.self) private var app
     @State private var weights: [WeightLogRow] = []
+    @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
     @State private var loaded = false
     @State private var error: String?
     @State private var showLog = false
@@ -26,7 +28,7 @@ struct WeightHistoryView: View {
                         Text(w.measuredAt, format: .dateTime.day().month().year())
                         if w.source == .healthkit { HealthHeart() }
                         Spacer()
-                        Text("\(w.weightKg, format: .number.precision(.fractionLength(1))) kg")
+                        Text(unit.format(kg: w.weightKg))
                             .monospacedDigit().foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
@@ -72,8 +74,15 @@ struct WeightHistoryView: View {
     private func delete(_ weight: WeightLogRow) async {
         do {
             try await Backend.shared.deleteWeight(id: weight.id)
+            let wasNewest = weights.first?.id == weight.id
             weights.removeAll { $0.id == weight.id }
             app.weightsVersion += 1  // the dashboard sparkline and trend charts reload
+            // Logging it made it the profile weight, so a mistyped one must not go on setting the targets.
+            if wasNewest, let previous = weights.first, var profile = app.profile,
+               let current = profile.weightKg, abs(current - weight.weightKg) < 0.05 {
+                profile.weightKg = previous.weightKg
+                try await app.saveProfile(profile)
+            }
         } catch {
             self.error = error.localizedDescription
         }

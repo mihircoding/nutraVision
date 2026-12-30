@@ -21,4 +21,8 @@ public enum NumberInput {
     public static let milligrams: ClosedRange<Double> = 0...100_000
     public static let minutes: ClosedRange<Double> = 0...1_440
     public static let kilometers: ClosedRange<Double> = 0...1_000
+    // Wide enough for any teenager or adult, tight enough to catch the wrong unit or a missing digit,
+    // which would otherwise set absurd calorie targets.
+    public static let bodyWeightKg: ClosedRange<Double> = 20...500
+    public static let heightCm: ClosedRange<Double> = 90...250
 }

@@ -21,8 +21,12 @@ final class DayModel {
 
     func load() async throws {
         let day = Backend.dayInterval(date)
-        logs = try await Backend.shared.foodLogs(userId: userId, from: day.start, to: day.end)
-        workouts = try await Backend.shared.workouts(userId: userId, from: day.start, to: day.end)
+        let logs = try await Backend.shared.foodLogs(userId: userId, from: day.start, to: day.end)
+        let workouts = try await Backend.shared.workouts(userId: userId, from: day.start, to: day.end)
+        // The diary moved on to another day meanwhile: these belong to the old one.
+        guard Backend.dayInterval(date) == day else { return }
+        self.logs = logs
+        self.workouts = workouts
     }
 }
 

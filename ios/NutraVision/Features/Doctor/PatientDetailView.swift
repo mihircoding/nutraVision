@@ -98,6 +98,7 @@ private struct PatientBodyList: View {
     private var userId: UUID { patient.id }
 
     @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.mgDl
+    @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
     @State private var weights: [WeightLogRow] = []
     @State private var workouts: [WorkoutRow] = []
     /// Oldest first.
@@ -173,7 +174,7 @@ private struct PatientBodyList: View {
                         Text(w.measuredAt, format: .dateTime.month().day().year())
                         if w.source == .healthkit { HealthHeart() }
                         Spacer()
-                        Text("\(w.weightKg.formatted(.number.precision(.fractionLength(1)))) kg").foregroundStyle(.secondary)
+                        Text(weightUnit.format(kg: w.weightKg)).foregroundStyle(.secondary)
                     }
                 }
             }

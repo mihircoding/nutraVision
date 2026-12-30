@@ -6,6 +6,7 @@ struct DashboardView: View {
     @Environment(AppModel.self) private var app
     @State private var weights: [WeightLogRow] = []
     @State private var weightError: String?
+    @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
     @State private var glassesMode: GlassesSource?
     @State private var careTeam = CareTeamModel()
     @State private var steps: Int?
@@ -122,8 +123,7 @@ struct DashboardView: View {
     /// "From 84.1 kg to 82.0 kg", for VoiceOver.
     private var weightSummary: String {
         guard let first = weights.first, let last = weights.last else { return "" }
-        let f = { (kg: Double) in kg.formatted(.number.precision(.fractionLength(1))) }
-        return "From \(f(first.weightKg)) kg to \(f(last.weightKg)) kg"
+        return "From \(weightUnit.format(kg: first.weightKg)) to \(weightUnit.format(kg: last.weightKg))"
     }
 
     private var streakCard: some View {
@@ -292,10 +292,14 @@ struct DashboardView: View {
                     HStack {
                         Text("Weight, last 30 days").font(.footnote).foregroundStyle(.secondary)
                         Spacer()
+                        if let last = weights.last {
+                            Text(weightUnit.format(kg: last.weightKg)).font(.subheadline.weight(.semibold).monospacedDigit())
+                        }
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
                     }
                     Chart(weights) { w in
-                        LineMark(x: .value("Date", w.measuredAt), y: .value("kg", w.weightKg))
+                        LineMark(x: .value("Date", w.measuredAt),
+                                 y: .value(weightUnit.rawValue, weightUnit.value(fromKg: w.weightKg)))
                             .foregroundStyle(Theme.accent)
                     }
                     .chartYScale(domain: .automatic(includesZero: false))
