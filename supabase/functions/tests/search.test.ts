@@ -36,6 +36,29 @@ test("barcode falls back to Open Food Facts", async () => {
   assert.equal((await res.json()).items[0].source, "off");
 });
 
+test("barcode still uses Open Food Facts when USDA is down or over its limit", async () => {
+  const res = await call(post({ barcode: "3017620422003" }), [
+    { match: "api.nal.usda.gov", body: {}, status: 429 },
+    { match: "openfoodfacts", body: offFx },
+  ]);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).items[0].source, "off");
+});
+
+test("a barcode isn't called unknown when a database couldn't be asked", async () => {
+  const res = await call(post({ barcode: "3017620422003" }), [
+    { match: "api.nal.usda.gov", body: {}, status: 500 },
+    { match: "openfoodfacts", body: { status: 0 } },
+  ]);
+  assert.equal(res.status, 502);
+});
+
+test("over the USDA limit says to try again later", async () => {
+  const res = await call(post({ query: "rice" }), [{ match: "api.nal.usda.gov", body: {}, status: 429 }]);
+  assert.equal(res.status, 503);
+  assert.match((await res.json()).error, /busy/i);
+});
+
 test("barcode found nowhere returns empty items", async () => {
   const res = await call(post({ barcode: "3017620422003" }), [
     { match: "api.nal.usda.gov", body: { foods: [] } },

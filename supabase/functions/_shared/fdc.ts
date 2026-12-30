@@ -5,6 +5,9 @@ export type FetchFn = typeof fetch;
 /** A food database that hangs must not hold the search, or a finished photo scan, open. */
 const TIMEOUT_MS = 8_000;
 
+/** USDA refused because this key has used up its searches for the hour. */
+export class FdcLimitError extends Error {}
+
 export async function searchFdc(
   query: string, dataTypes: string[], apiKey: string, fetchFn: FetchFn, pageSize = 25,
 ): Promise<FdcFood[]> {
@@ -14,6 +17,7 @@ export async function searchFdc(
     body: JSON.stringify({ query, dataType: dataTypes, pageSize }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  if (res.status === 429) throw new FdcLimitError("fdc 429");
   if (!res.ok) throw new Error(`fdc ${res.status}`);
   const body = await res.json();
   return (body.foods ?? []) as FdcFood[];
