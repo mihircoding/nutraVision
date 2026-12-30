@@ -1,20 +1,20 @@
 # NutraVision
 
-NutraVision is an iOS nutrition tracker for people whose diet is shaped by a health condition (diabetes, hypertension, kidney disease, ...) or a training goal (bodybuilding, endurance). It combines Cal AI-style AI food logging with a MyFitnessPal-style diary, condition-aware verdicts on every food, a hands-free Meta Ray-Ban glasses voice loop ("scan this", "add it"), doctor-to-patient linking with consent, and Apple Health integration. Built as a demo / portfolio project.
+NutraVision is an iOS nutrition tracker for people whose diet is shaped by a health condition (diabetes, hypertension, kidney disease, ...) or a training goal (bodybuilding, endurance). It combines Cal AI-style AI food logging with a MyFitnessPal-style diary, condition-aware verdicts on every food, hands-free voice scanning with the phone camera ("scan this", "add it"), doctor-to-patient linking with consent, and Apple Health integration. Built as a demo / portfolio project.
 
 ## Features
 
 - AI photo and barcode logging; text search over USDA FoodData Central (Open Food Facts as barcode fallback)
 - Diary, dashboard, and progress views (month calendar, 12-month heatmap)
 - Condition-aware verdicts from deterministic on-device rules
-- Glasses Mode: look, say "scan this", hear name, calories and verdict, say "add it"
+- Hands-free scan: point the phone, say "scan this", hear name, calories and verdict, say "add it"
 - Doctors link to patients (patient accepts), read logs, and send recommendations
 - Diet plans with sample plans and food swaps
 - Apple Health: import workouts, write nutrition
 
 ## Tech stack
 
-SwiftUI (iOS 17.2+), Swift Charts, HealthKit, Meta Wearables DAT SDK, XcodeGen; Supabase (Auth, Postgres with RLS, Edge Functions); Anthropic Claude for vision; USDA FoodData Central.
+SwiftUI (iOS 17.2+), Swift Charts, HealthKit, XcodeGen; Supabase (Auth, Postgres with RLS, Edge Functions); Anthropic Claude for vision; USDA FoodData Central.
 
 ## Repo layout
 
@@ -27,6 +27,7 @@ SwiftUI (iOS 17.2+), Swift Charts, HealthKit, Meta Wearables DAT SDK, XcodeGen; 
 ## Docs
 
 - [Setup guide](docs/SETUP.md) (setup, demo accounts, walkthrough, device checks)
+- [Meta glasses](docs/GLASSES.md) (built, but left out of version 1; how to turn them back on)
 - [Design spec](docs/superpowers/specs/2026-11-04-nutravision-design.md)
 - [Implementation plan](docs/superpowers/plans/2026-11-04-nutravision.md)
 

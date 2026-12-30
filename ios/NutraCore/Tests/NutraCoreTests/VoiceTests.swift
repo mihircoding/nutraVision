@@ -5,7 +5,8 @@ final class VoiceTests: XCTestCase {
 func testParse() {
   let cases: [(String, VoiceCommand)] = [("Hey, scan this", .scan), ("What’s this?", .scan), ("what am I eating", .scan),
     ("add it to dinner", .add(.dinner)), ("log it", .add(nil)), ("yeah", .add(nil)), ("no thanks", .skip), ("cancel", .skip),
-    ("I know that", .none), ("how am I doing?", .status), ("calories left", .status), ("stop glasses mode", .exit), ("", .none)]
+    ("I know that", .none), ("how am I doing?", .status), ("calories left", .status), ("stop glasses mode", .exit),
+    ("stop scanning", .exit), ("stop scan", .exit), ("Stop hands-free scan", .exit), ("", .none)]
   for (s, c) in cases { XCTAssertEqual(VoiceCommand.parse(s), c, s) }
 }
 func testFlow() {

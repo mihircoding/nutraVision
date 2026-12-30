@@ -63,7 +63,9 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         cameraError = nil
         reply = ""
         source.onBarcode = { [weak self] code in self?.barcodeSeen(code) }
+        #if canImport(MWDATCore)
         (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
+        #endif
         speech.onPartial = { [weak self] text in self?.transcript = text }
 
         let allowed = await SpeechRecognizer.requestAuthorization()
@@ -134,12 +136,14 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         work = Task { await lookUp(code) }
     }
 
+    #if canImport(MWDATCore)
     /// `reason` is the SDK's explanation when it gave one: the glasses may still be connected (e.g. no Wi-Fi to them).
     private func disconnected(_ reason: String?) {
         guard isRunning else { return }
         if let reason { error = "The glasses camera stopped: \(reason)" }
         halt(saying: reason == nil ? SpokenText.glassesDisconnected : SpokenText.glassesCameraStopped)  // `reply` shows it
     }
+    #endif
 
     /// Stops the camera and listening but lets `text` play out; the screen keeps showing the error.
     private func halt(saying text: String?) {
@@ -153,6 +157,15 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     // MARK: Effects
+
+    /// How a photo scan is logged: through the glasses, or (always, without the Meta SDK) the phone camera.
+    private var photoSource: FoodSource {
+        #if canImport(MWDATCore)
+        return source is GlassesSession ? .glassesAI : .photoAI
+        #else
+        return .photoAI
+        #endif
+    }
 
     private func captureAndAnalyze() async {
         let image = await source.capturePhoto()
@@ -169,7 +182,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             let result = try await Backend.shared.analyzePhoto(jpeg: jpeg)
             guard !Task.isCancelled, state == .analyzing else { return }
             if result.isFood && !result.items.isEmpty {
-                present(result.items, from: source is GlassesSession ? .glassesAI : .photoAI)
+                present(result.items, from: photoSource)
             } else {
                 failed(SpokenText.notFood)
             }
@@ -254,7 +267,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         } catch {
             guard isRunning else {
                 // Closed meanwhile, so nobody hears it: report it in the app-wide banner instead.
-                app.banner = "Couldn't save your Glasses Mode scan: \(error.localizedDescription)"
+                app.banner = "Couldn't save your hands-free scan: \(error.localizedDescription)"
                 return
             }
             if state == .idle && pending.isEmpty {  // nothing newer arrived: offer the same scan again

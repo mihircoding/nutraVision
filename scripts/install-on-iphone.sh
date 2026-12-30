@@ -56,6 +56,8 @@ fi
 # ---- build, sign, install, launch
 cd "$IOS"
 "$XCODEGEN" generate --quiet
+# A build from before the Meta glasses SDK was taken out left its frameworks here; canImport would still find them.
+grep -q "package: MWDAT" project.yml || rm -rf "$DD"/Build/Products/*/MWDAT*
 echo "Building (the first build takes a few minutes)..."
 LOG="$(mktemp)"
 if ! xcodebuild build -project NutraVision.xcodeproj -scheme NutraVision -configuration Debug \

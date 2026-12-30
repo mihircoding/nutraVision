@@ -2,6 +2,7 @@
 // DAT registration, device list, and wearable camera permission (required for devices to appear).
 //
 
+#if canImport(MWDATCore)
 import MWDATCore
 import Observation
 import SwiftUI
@@ -126,3 +127,4 @@ final class WearablesViewModel {
         isErrorPresented = false
     }
 }
+#endif

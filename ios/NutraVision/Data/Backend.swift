@@ -64,7 +64,7 @@ final class Backend {
 
     // MARK: Password reset
 
-    /// Where the reset email's link sends the user: back into the app (handled by `AppURLHandler`).
+    /// Where the reset email's link sends the user: back into the app (handled by `RegistrationView`).
     /// Must be listed under Authentication › URL Configuration › Redirect URLs in Supabase.
     static let passwordResetURL = URL(string: "nutravision://auth/reset")!
 

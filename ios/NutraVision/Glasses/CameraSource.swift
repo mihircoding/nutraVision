@@ -1,6 +1,6 @@
 //
 // What Glasses Mode needs from a camera: live frames, food barcodes and a full-size photo on demand.
-// Implemented by GlassesSession (Meta glasses) and PhoneCameraSession (phone back camera).
+// Implemented by GlassesSession (Meta glasses, only with the Meta SDK) and PhoneCameraSession (phone back camera).
 //
 
 import UIKit
@@ -19,6 +19,7 @@ protocol CameraSource: AnyObject {
     func capturePhoto() async -> UIImage?
 }
 
+/// The glasses cases are only thrown by GlassesSession, so never without the Meta SDK (docs/GLASSES.md).
 enum CameraSourceError: LocalizedError, Equatable {
     /// NutraVision hasn't been approved in Meta AI (Bluetooth pairing alone isn't enough).
     case glassesNotRegistered

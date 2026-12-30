@@ -1,18 +1,23 @@
 import Combine
+#if canImport(MWDATCore)
 import MWDATCore
+#endif
 import SwiftUI
 
 @main
 struct NutraVisionApp: App {
+    #if canImport(MWDATCore)
     @State private var wearablesVM: WearablesViewModel
+    #endif
     @State private var app = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         #if DEBUG
         MainThreadWatchdog.start()
-        startupLog.debug("init: configuring Wearables")
         #endif
+        #if canImport(MWDATCore)
+        startupLog.debug("init: configuring Wearables")
         let started = Date()
         do {
             try Wearables.configure()
@@ -21,12 +26,15 @@ struct NutraVisionApp: App {
         }
         startupLog.debug("init: Wearables configured in \(Date().timeIntervalSince(started), format: .fixed(precision: 2))s")
         _wearablesVM = State(wrappedValue: WearablesViewModel(wearables: Wearables.shared))
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if canImport(MWDATCore)
                 .environment(wearablesVM)
+                #endif
                 .environment(app)
                 .task { await app.start() }
                 .onChange(of: scenePhase) { _, phase in
@@ -37,7 +45,11 @@ struct NutraVisionApp: App {
                     Task { await app.refresh() }
                 }
                 .overlay {
+                    #if canImport(MWDATCore)
                     RegistrationView(viewModel: wearablesVM, app: app)
+                    #else
+                    RegistrationView(app: app)
+                    #endif
                 }
         }
     }

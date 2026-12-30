@@ -3,6 +3,7 @@
 // falls back to the latest frame after 3 s. SDK calls mirror Meta's CameraAccess sample (CameraViewModel.swift).
 //
 
+#if canImport(MWDATCore)
 import MWDATCamera
 import MWDATCore
 import Observation
@@ -264,3 +265,4 @@ private func detectBarcode(in image: CGImage) -> String? {
     try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
     return request.results?.lazy.compactMap(\.payloadStringValue).first(where: { !$0.isEmpty })
 }
+#endif

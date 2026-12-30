@@ -51,6 +51,9 @@ cd ~/Desktop/NutraVision/ios && ~/.local/xcodegen-dl/xcodegen/bin/xcodegen gener
    your team and "Automatically manage signing" is on.
 4. Press **⌘R**.
 
+If you last built a version with Meta glasses support, choose **Product > Clean Build Folder** once first, or Xcode
+may still find the old glasses SDK. (The install script in Option A does this for you.)
+
 **Wireless after the first time:** Xcode > Window > **Devices and Simulators** > pick the phone > check
 **Connect via network**. From then on the phone only needs to be on the same Wi-Fi.
 
@@ -60,17 +63,9 @@ cd ~/Desktop/NutraVision/ios && ~/.local/xcodegen-dl/xcodegen/bin/xcodegen gener
 
 - **Sign in** with a demo account (`maria@nutravision.demo` / `demo1234`) or create your own.
 - The app asks for permissions only when a feature needs them: **Camera** (barcode and photo scan),
-  **Microphone + Speech** (Glasses Mode), **Bluetooth** (glasses), **Health** (More > Apple Health).
+  **Microphone + Speech** (Hands-free scan), **Health** (More > Apple Health).
   If you tap "Don't Allow" by mistake: **Settings > NutraVision** turns it back on. Health permissions are under
   **Settings > Health > Data Access & Devices > NutraVision**.
-
-## Meta Ray-Ban glasses (optional)
-
-1. Pair the glasses in the **Meta AI** app as usual.
-2. Meta AI app > **Devices** > your glasses > **Developer Mode** > on. NutraVision isn't registered with Meta,
-   and Developer Mode is what lets it connect.
-3. In NutraVision: **More > Glasses** > **Connect**, approve in Meta AI, then start **Glasses Mode**.
-4. Keep the phone **unlocked** during Glasses Mode (iOS pauses the camera stream on a locked phone).
 
 ## Sharing it with someone else
 

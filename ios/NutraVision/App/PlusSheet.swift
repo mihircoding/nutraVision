@@ -38,12 +38,16 @@ struct PlusSheet: View {
                     }
                 }
                 if lookingUp { ProgressView().frame(maxWidth: .infinity) }
+                #if canImport(MWDATCore)
                 Menu {
                     Button("Meta glasses", systemImage: "eyeglasses") { glassesMode = .glasses }
                     Button("Phone camera", systemImage: "iphone") { glassesMode = .phone }
                 } label: {
                     Label("Glasses Mode", systemImage: "eyeglasses")
                 }
+                #else
+                Button { glassesMode = .phone } label: { Label("Hands-free scan", systemImage: "mic.fill") }
+                #endif
                 Button { showPhoto = true } label: { Label("Photo scan", systemImage: "camera") }
                 Button { showBarcode = true } label: { Label("Barcode", systemImage: "barcode.viewfinder") }
                 Button { showSearch = true } label: { Label("Search food", systemImage: "magnifyingglass") }

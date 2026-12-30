@@ -13,7 +13,7 @@ struct WelcomeView: View {
                     .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 14) {
                     feature("camera.viewfinder", "Log food in seconds",
-                            "Search, scan a barcode, snap a photo, or go hands-free with Meta glasses.")
+                            "Search, scan a barcode, snap a photo, or go hands-free with your voice.")
                     feature("heart.text.square", "Advice for your health",
                             "Every food is checked against your conditions and daily targets.")
                     feature("person.2", "Your doctor in the loop",

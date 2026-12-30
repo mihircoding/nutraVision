@@ -47,7 +47,9 @@ struct MoreView: View {
                             NavigationLink("Reminders") { RemindersView() }
                             NavigationLink("Conditions") { ConditionLibraryView() }
                             NavigationLink("Diet Plans") { DietPlansView() }
+                            #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
+                            #endif
                             NavigationLink("Apple Health") { AppleHealthView() }
                         }
                     }

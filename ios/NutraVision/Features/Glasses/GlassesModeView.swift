@@ -11,31 +11,42 @@ enum GlassesSource: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// Full-screen hands-free scanning through Meta glasses, or the phone camera when `useGlasses` is false: live
-/// picture, voice commands and spoken results. Buttons go through `VoiceLoop.handle`, the same path as voice.
+/// Full-screen hands-free scanning through Meta glasses, or the phone camera when `useGlasses` is false (always,
+/// without the Meta SDK; see docs/GLASSES.md): live picture, voice commands and spoken results. Buttons go through
+/// `VoiceLoop.handle`, the same path as voice.
 struct GlassesModeView: View {
     let useGlasses: Bool
     @Environment(AppModel.self) private var app
+    #if canImport(MWDATCore)
     @Environment(WearablesViewModel.self) private var wearables
+    #endif
     @Environment(\.dismiss) private var dismiss
     @State private var loop: VoiceLoop?
     @AppStorage(AIConsent.key) private var aiConsent = false
+    #if canImport(MWDATCore)
     /// Decided when the screen opens: glasses that NutraVision isn't approved for go through setup first.
     @State private var needsSetup: Bool?
+    #endif
 
     var body: some View {
         // Scans go to the analyze-food AI, so ask first; the scanner (and its camera) starts only after.
         if !aiConsent {
             AIConsentView(onContinue: { aiConsent = true }, onCancel: { dismiss() })
-        } else if needsSetup ?? (useGlasses && wearables.registrationState != .registered) {
-            NavigationStack {
-                GlassesSetupView(finishTitle: "Start Glasses Mode", onFinish: { needsSetup = false })
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            }
-            .onAppear { if needsSetup == nil { needsSetup = true } }
         } else {
+            #if canImport(MWDATCore)
+            if needsSetup ?? (useGlasses && wearables.registrationState != .registered) {
+                NavigationStack {
+                    GlassesSetupView(finishTitle: "Start Glasses Mode", onFinish: { needsSetup = false })
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+                }
+                .onAppear { if needsSetup == nil { needsSetup = true } }
+            } else {
+                scanner
+                    .onAppear { if needsSetup == nil { needsSetup = false } }  // don't flip back to setup mid-session
+            }
+            #else
             scanner
-                .onAppear { if needsSetup == nil { needsSetup = false } }  // don't flip back to setup mid-session
+            #endif
         }
     }
 
@@ -49,7 +60,11 @@ struct GlassesModeView: View {
                 current = loop
             } else {
                 let source: any CameraSource
+                #if canImport(MWDATCore)
                 if useGlasses { source = GlassesSession() } else { source = PhoneCameraSession() }
+                #else
+                source = PhoneCameraSession()
+                #endif
                 current = VoiceLoop(source: source, app: app)
                 let close = dismiss  // not self: the loop must not retain this view's state
                 current.onExit = { close() }
@@ -68,9 +83,11 @@ struct GlassesModeView: View {
 private struct GlassesModeScreen: View {
     @Bindable var loop: VoiceLoop
     let useGlasses: Bool
+    #if canImport(MWDATCore)
     @Environment(WearablesViewModel.self) private var wearables
     @State private var showSetup = false
     @State private var updateProblem: String?
+    #endif
 
     var body: some View {
         VStack(spacing: 12) {
@@ -95,6 +112,7 @@ private struct GlassesModeScreen: View {
                     .font(.title3)
                 if !loop.reply.isEmpty { Text(loop.reply).foregroundStyle(.secondary) }
                 if let error = loop.error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
+                #if canImport(MWDATCore)
                 if useGlasses && !loop.isRunning && loop.error != nil {
                     HStack {
                         if loop.cameraError == .glassesAppUpdateRequired {
@@ -109,8 +127,10 @@ private struct GlassesModeScreen: View {
                         Button("Try again") { Task { await loop.start() } }.buttonStyle(.bordered)
                     }
                 }
+                #endif
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if canImport(MWDATCore)
             .alert("Glasses update", isPresented: Binding(get: { updateProblem != nil }, set: { if !$0 { updateProblem = nil } })) {
                 Button("OK") { updateProblem = nil }
             } message: {
@@ -125,6 +145,7 @@ private struct GlassesModeScreen: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showSetup = false } } }
                 }
             }
+            #endif
 
             if !loop.pending.isEmpty {
                 ScrollView {

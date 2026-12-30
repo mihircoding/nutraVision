@@ -1,3 +1,4 @@
+#if canImport(MWDATCore)
 import MWDATCore
 import SwiftUI
 
@@ -148,3 +149,4 @@ struct GlassesSetupView: View {
         }
     }
 }
+#endif

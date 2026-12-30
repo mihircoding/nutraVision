@@ -58,15 +58,10 @@ struct DashboardView: View {
                         .buttonStyle(.plain)
                     }
                     ring
-                    Menu {
-                        Button("Meta glasses", systemImage: "eyeglasses") { glassesMode = .glasses }
-                        Button("Phone camera", systemImage: "iphone") { glassesMode = .phone }
-                    } label: {
-                        Label("Glasses Mode", systemImage: "eyeglasses").font(.headline).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
-                    .controlSize(.large)
+                    handsFreeButton
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                        .controlSize(.large)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g")
                         MacroCard(title: "Carbs", value: consumed.carbsG, target: app.targets.carbsG, unit: "g")
@@ -106,6 +101,22 @@ struct DashboardView: View {
             .onAppear { Task { await careTeam.load() } }  // reload when returning from Care Team
             .fullScreenCover(item: $glassesMode) { mode in GlassesModeView(useGlasses: mode == .glasses) }
         }
+    }
+
+    /// Without the Meta SDK (docs/GLASSES.md) there is nothing to choose: straight to the phone camera.
+    @ViewBuilder private var handsFreeButton: some View {
+        #if canImport(MWDATCore)
+        Menu {
+            Button("Meta glasses", systemImage: "eyeglasses") { glassesMode = .glasses }
+            Button("Phone camera", systemImage: "iphone") { glassesMode = .phone }
+        } label: {
+            Label("Glasses Mode", systemImage: "eyeglasses").font(.headline).frame(maxWidth: .infinity)
+        }
+        #else
+        Button { glassesMode = .phone } label: {
+            Label("Hands-free scan", systemImage: "mic.fill").font(.headline).frame(maxWidth: .infinity)
+        }
+        #endif
     }
 
     /// "From 84.1 kg to 82.0 kg", for VoiceOver.

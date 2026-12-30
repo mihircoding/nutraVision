@@ -24,6 +24,11 @@
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<!-- Portrait only: no screen has a landscape layout, and PhoneCameraSession assumes portrait. -->
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
 	<!-- Only standard HTTPS, which is exempt: skips the export-compliance question on every upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
@@ -42,26 +47,6 @@
 		</dict>
 	</array>
 
-	<!-- Meta glasses (DAT SDK): the session is set up over Bluetooth LE (bluetooth-central) and the camera streams
-	     over a Wi-Fi network the glasses host (Local Network + Bonjour here, Hotspot Configuration in the
-	     entitlements). Without these the glasses end the session right after it starts. No external-accessory /
-	     com.meta.ar.wearable: that's the optional Bluetooth Classic path, which App Review ties to MFi. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>bluetooth-central</string>
-		<string>bluetooth-peripheral</string>
-	</array>
-
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Needed to connect to Meta AI glasses.</string>
-	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Needed to connect to Meta AI glasses.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Lets your phone find and connect to your Meta glasses over Wi-Fi to see through their camera.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_bonjour._tcp</string>
-	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Hear voice commands like 'scan this' and 'add it'.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
@@ -73,21 +58,5 @@
 	<string>Import workouts, steps and weight from Apple Health.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Save the food and weight you log to Apple Health.</string>
-
-	<key>MWDAT</key>
-	<dict>
-		<key>AppLinkURLScheme</key>
-		<string>nutravision://</string>
-		<key>MetaAppID</key>
-		<string></string>
-		<key>TeamID</key>
-		<string>$(DEVELOPMENT_TEAM)</string>
-		<!-- A health app: don't let the SDK send Meta usage analytics. -->
-		<key>Analytics</key>
-		<dict>
-			<key>OptOut</key>
-			<true/>
-		</dict>
-	</dict>
 </dict>
 </plist>

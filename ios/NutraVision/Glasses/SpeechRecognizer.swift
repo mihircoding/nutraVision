@@ -113,7 +113,7 @@ final class SpeechRecognizer {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop glasses"]
+        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop scanning", "stop glasses"]
         // @Sendable: both closures run off the main thread, so they must not inherit main-actor isolation.
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable (buffer, _) in
             request.append(buffer)

@@ -1,6 +1,6 @@
 # Manual tests: the error-prone parts
 
-Automated tests cover the logic. These cover what only a real phone, camera, pair of glasses or second person
+Automated tests cover the logic. These cover what only a real phone, camera or second person
 can check. Each test says **why** it might break, so you know what to look for.
 
 **Setup:** the app installed on your iPhone ([INSTALL-ON-IPHONE.md](INSTALL-ON-IPHONE.md)). The backend is your
@@ -128,40 +128,29 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 - [ ] **F2 (P2)** More > Conditions: the active rules match your conditions, and the verdict on a high-sodium
   food mentions blood pressure for a hypertension profile.
 
-## G. Glasses Mode (Meta Ray-Ban, real hardware)
+## G. Hands-free scan (phone camera and voice)
 
-- [ ] **G1 (P1) Guided setup.** + > Glasses Mode > Meta glasses on a phone where NutraVision isn't approved yet.
-  **Expect:** the 4-step Glasses setup screen, not a "not connected" error. Follow it: Developer Mode in Meta AI
-  (Settings › App Info, tap App version 5 times) > **Open Meta AI to approve** > approve > you're back with step 3
-  ticked > **Allow camera in Meta AI** > Allow always > step 4 ticked > **Start Glasses Mode**.
-- [ ] **G1a (P1) First camera start.** After G1, the first Glasses Mode start. **Expect:** iOS asks to find devices
-  on your Local Network (tap **Allow**) and to join the glasses' Wi-Fi network (tap **Join**); then the live view
-  appears. Deny Local Network instead. **Expect:** "…couldn't join the glasses' Wi-Fi. Turn on Local Network…", not
-  "the glasses ended the session". *(Before this fix the app lacked the Bluetooth LE and Wi-Fi settings the glasses
-  need, and every start ended with "the glasses ended the session".)*
-- [ ] **G1c (P1) Glasses update.** If Glasses Mode says "Your glasses need an update from Meta AI…", tap **Update
-  glasses**. **Expect:** Meta AI opens on the update for your glasses; install it, come back, tap **Try again**, and
-  the live picture appears. (Also under More › Glasses › Update the app on your glasses.)
-- [ ] **G1b (P1) Clear errors.** With the glasses folded or in the case, start Glasses Mode. **Expect:** "Meta AI
-  can't reach your glasses…", with **Glasses setup** and **Try again** buttons. It should never say "not connected"
-  when the real problem is approval.
-- [ ] **G2 (P1) "Scan this".** Start Glasses Mode, look at a plate, and say "scan this". **Expect:** within about
-  8 s you hear the food's name, calories and a verdict.
+The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
+
+- [ ] **G1 (P1) Straight to the camera.** Dashboard > **Hands-free scan**, then + > **Hands-free scan**. **Expect:**
+  no glasses/phone menu and no mention of glasses. The first time, it explains the AI, then iOS asks for Speech
+  Recognition, Microphone and Camera; then the live picture appears.
+- [ ] **G2 (P1) "Scan this".** Point the phone at a plate and say "scan this". **Expect:** within about 8 s you hear
+  the food's name, calories and a verdict.
 - [ ] **G3 (P1) "Add it".** Say "add it". **Expect:** it's logged to the meal for the current time, and you
   hear the new daily total.
 - [ ] **G4 (P1) It doesn't hear itself.** While it's speaking, stay silent. **Expect:** it doesn't react to
   its own voice (for example by re-triggering "scan").
-- [ ] **G5 (P2) Barcode with no command.** Look at a packaged item's barcode. **Expect:** the result is spoken
+- [ ] **G5 (P2) Barcode with no command.** Point at a packaged item's barcode. **Expect:** the result is spoken
   without saying anything.
-- [ ] **G6 (P1) Take the glasses off / fold them.** **Expect:** Glasses Mode ends with "Glasses disconnected"
-  and doesn't hang.
-- [ ] **G7 (P2) Interruptions.** During Glasses Mode, trigger Siri, or have someone call you. **Expect:**
-  Glasses Mode pauses or ends cleanly, then works again when you restart it.
-- [ ] **G8 (P2) Phone camera instead.** In Glasses Mode switch the source to the Phone camera and scan.
-  It never gets stuck on "scanning".
-- [ ] **G9 (P2) Leave mid-scan.** Say "scan this" and immediately leave the Glasses Mode screen. **Expect:**
+- [ ] **G6 (P2) Stop by voice.** Say "stop scanning". **Expect:** the screen closes. "Exit" works too.
+- [ ] **G7 (P2) Interruptions.** During a hands-free scan, trigger Siri, or have someone call you. **Expect:**
+  it pauses or ends cleanly, then works again when you reopen it.
+- [ ] **G8 (P2) Camera denied.** Settings > NutraVision > Camera off, then open Hands-free scan. **Expect:** "Camera
+  access is off", not a black screen that never explains itself.
+- [ ] **G9 (P2) Leave mid-scan.** Say "scan this" and immediately leave the screen. **Expect:**
   no crash, and the mic indicator (orange dot) turns off.
-- [ ] **G10 (P3) Locked phone.** Lock the phone during Glasses Mode. Known limitation: the stream pauses. It
+- [ ] **G10 (P3) Locked phone.** Lock the phone during a hands-free scan. Known limitation: the camera pauses. It
   should resume or report clearly when unlocked.
 
 ## H. Time and resilience
@@ -176,6 +165,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   in. Anything that was saved is shown once, and nothing appears twice.
 - [ ] **H4 (P3) Dark mode and large text.** Settings > Display > Dark, and Text Size at the largest. Walk
   through Dashboard, Diary and Add. Nothing is unreadable or cut off so badly you can't use it.
+- [ ] **H5 (P3) Rotation.** Turn the phone sideways with rotation lock off. **Expect:** the app stays upright.
 
 ---
 
