@@ -15,33 +15,21 @@ final class AccountDeletionTests: XCTestCase {
         app.launch()
         signOutIfSignedIn()
 
-        let email = "ci-delete-\(UUID().uuidString.prefix(8).lowercased())@nutravision.test"
         let password = "delete-me-\(UUID().uuidString.prefix(6))"
-        app.buttons["Create account"].tap()
-        XCTAssertTrue(app.navigationBars["Create account"].waitForExistence(timeout: 5))
-        app.buttons["Doctor"].tap()
-        type(email: email, password: password)
-        let fullName = app.textFields["Full name"]
-        fullName.tap()
-        fullName.typeText("Deletion Test")
-        let specialty = app.textFields["Specialty"]
-        if specialty.exists { specialty.tap(); specialty.typeText("Testing") }
-        let license = app.textFields["License #"]
-        if license.exists { license.tap(); license.typeText("TEST123") }
-        // The form's own button (the welcome screen's "Create account" may still be in the hierarchy).
-        let submit = app.collectionViews.buttons["Create account"].firstMatch
-        XCTAssertTrue(submit.waitForExistence(timeout: 5), "no Create account button in the form")
-        if !submit.isEnabled {
-            snap("account-deletion-form-invalid")
-            print("DELETE-DEBUG form not valid:\n\(app.debugDescription)")
-        }
-        submit.tap()
-        dismissSavePassword()  // can appear before the tabs and cover them
-        if !app.tabBars.firstMatch.waitForExistence(timeout: 90) {
-            snap("account-deletion-signup-stuck")
-            print("DELETE-DEBUG sign-up did not finish:\n\(app.debugDescription)")
-            XCTFail("sign-up did not reach the doctor tabs")
-            return
+        var email = ""
+        // One retry: a request from CI's simulator sometimes stalls and never reaches the server.
+        for attempt in 1...2 {
+            email = "ci-delete-\(UUID().uuidString.prefix(8).lowercased())@nutravision.test"
+            signUpDoctor(email: email, password: password)
+            if app.tabBars.firstMatch.waitForExistence(timeout: 90) { break }
+            snap("account-deletion-signup-stuck-\(attempt)")
+            print("DELETE-DEBUG sign-up attempt \(attempt) did not finish:\n\(app.debugDescription)")
+            guard attempt == 1 else {
+                XCTFail("sign-up did not reach the doctor tabs")
+                return
+            }
+            app.launch()
+            signOutIfSignedIn()
         }
         dismissSavePassword()
 
@@ -65,6 +53,29 @@ final class AccountDeletionTests: XCTestCase {
         passwordField.typeText(password)
         app.buttons.matching(identifier: "Sign in").allElementsBoundByIndex.last?.tap()
         XCTAssertFalse(app.tabBars.firstMatch.waitForExistence(timeout: 20), "a deleted account could still sign in")
+    }
+
+    private func signUpDoctor(email: String, password: String) {
+        app.buttons["Create account"].tap()
+        XCTAssertTrue(app.navigationBars["Create account"].waitForExistence(timeout: 5))
+        app.buttons["Doctor"].tap()
+        type(email: email, password: password)
+        let fullName = app.textFields["Full name"]
+        fullName.tap()
+        fullName.typeText("Deletion Test")
+        let specialty = app.textFields["Specialty"]
+        if specialty.exists { specialty.tap(); specialty.typeText("Testing") }
+        let license = app.textFields["License #"]
+        if license.exists { license.tap(); license.typeText("TEST123") }
+        // The form's own button (the welcome screen's "Create account" may still be in the hierarchy).
+        let submit = app.collectionViews.buttons["Create account"].firstMatch
+        XCTAssertTrue(submit.waitForExistence(timeout: 5), "no Create account button in the form")
+        if !submit.isEnabled {
+            snap("account-deletion-form-invalid")
+            print("DELETE-DEBUG form not valid:\n\(app.debugDescription)")
+        }
+        submit.tap()
+        dismissSavePassword()  // can appear before the tabs and cover them
     }
 
     private func type(email: String, password: String) {

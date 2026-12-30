@@ -307,6 +307,9 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
   }
 
   const listener = async (incoming, outgoing) => {
+    const stuck = setTimeout(() => console.log(new Date().toISOString().slice(11, 23), incoming.method,
+      incoming.url.split('?')[0], 'still running after 5s'), 5000);
+    outgoing.on('close', () => clearTimeout(stuck));
     const chunks = [];
     for await (const chunk of incoming) chunks.push(chunk);
     const req = new Request(`${cert ? 'https' : 'http'}://localhost${incoming.url}`, {
@@ -320,6 +323,7 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     outgoing.end(Buffer.from(await res.arrayBuffer()));
   };
   const server = cert ? https.createServer({ cert, key }, listener) : http.createServer(listener);
+  server.on('tlsClientError', (error) => console.log(new Date().toISOString().slice(11, 23), 'TLS handshake failed:', error.code));
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   return {
     url: `${cert ? 'https' : 'http'}://localhost:${server.address().port}`,
