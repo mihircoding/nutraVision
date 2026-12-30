@@ -76,10 +76,8 @@ struct OnboardingView: View {
         .onAppear { if draft == nil { draft = app.profile.map(seed) } }
     }
 
-    /// Fresh patients have no body data; the date picker shows 1990-01-01, so store that as the starting value.
     private func seed(_ profile: ProfileRow) -> ProfileRow {
         var p = profile
-        if p.birthDate == nil { p.birthDate = "1990-01-01" }
         p.recomputeTargets()
         return p
     }

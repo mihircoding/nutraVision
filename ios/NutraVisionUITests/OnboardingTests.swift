@@ -27,6 +27,10 @@ final class OnboardingTests: XCTestCase {
         // Step 1: body. The fields save on Done/focus loss, so Next stays disabled until then.
         XCTAssertTrue(app.navigationBars["Step 1 of 3"].waitForExistence(timeout: 90), "sign-up did not reach onboarding")
         dismissSavePassword()
+        // The birth date is asked for, not assumed.
+        let next = app.buttons["Next"]
+        XCTAssertFalse(next.isEnabled, "Next is enabled before anything is entered")
+        app.buttons["Choose birth date"].tap()
         // The simulator's region is the US, so feet, inches and pounds are what a new user sees.
         type("5", into: app.textFields["Height, feet"])
         type("6", into: app.textFields["Height, inches"])
@@ -35,8 +39,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 3), "no Done button above the number pad")
         done.tap()
         snap("14-onboarding-body")
-        let next = app.buttons["Next"]
-        XCTAssertTrue(next.isEnabled, "Next stayed disabled after entering height and weight")
+        XCTAssertTrue(next.isEnabled, "Next stayed disabled after entering birth date, height and weight")
         next.tap()
 
         // Step 2: conditions and goal.
