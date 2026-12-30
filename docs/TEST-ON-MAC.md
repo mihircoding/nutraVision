@@ -15,7 +15,7 @@ notifications, and the real server.
 2. Update the food search on the server, so short barcodes such as those on soda cans are found:
 
    ```powershell
-   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api
+   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
 3. Bring with you:

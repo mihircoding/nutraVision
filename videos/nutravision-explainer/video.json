@@ -1,0 +1,12 @@
+{
+  "title": "NutraVision explained",
+  "theme": "studio",
+  "size": "reels",
+  "voice": "af_heart",
+  "pace": 1.08,
+  "music": true,
+  "captions": "bold",
+  "watermark": false,
+  "brand": { "accent": "#0D9488", "background": "#F2F8F6", "headline": "Inter" },
+  "defaults": "0.6"
+}
