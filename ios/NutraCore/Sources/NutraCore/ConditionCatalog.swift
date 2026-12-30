@@ -178,7 +178,7 @@ public enum ConditionCatalog {
 
   public static let all: [Condition] = [
     Condition(
-      id: "general", name: "No condition", icon: "checkmark.circle.fill",
+      id: "general", name: "No condition", icon: "fork.knife",
       proteinPct: 20, carbsPct: 50, fatPct: 30, sodiumMg: 2300, satFatPctMax: 10, fiberG: 28,
       summary: "Follow a balanced diet with whole foods, lean proteins, complex carbohydrates, and healthy fats.",
       recommend: [
