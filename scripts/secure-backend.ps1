@@ -21,6 +21,7 @@ function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
 # npx.cmd, not npx: npm's npx.ps1 loses the arguments when it's called with @args from a script.
 function Sb { & npx.cmd -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args[0]) $($args[1]) failed" } }
 function Test-Login { & cmd.exe /c "npx.cmd -y supabase whoami >nul 2>nul"; $LASTEXITCODE -eq 0 }
+function Test-GitHub { & cmd.exe /c "gh secret list --repo $Repo >nul 2>nul"; $LASTEXITCODE -eq 0 }
 function Plain($secure) {
     $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
@@ -42,9 +43,7 @@ $anon = @($keys | Where-Object { $_.name -eq "anon" })[0].api_key
 if (-not $anon) { throw "Couldn't find the project's anon key" }
 $secrets = (Sb secrets list "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
 $gemini = @($secrets | Where-Object { $_.name -like "GEMINI_*" } | ForEach-Object { $_.name })
-& gh secret list --repo $Repo | Out-Null
-if ($LASTEXITCODE -ne 0) { throw "Can't reach the GitHub repo's secrets (try: gh auth login)" }
-Write-Host "Supabase and GitHub are ready."
+Write-Host "Supabase is ready."
 
 Step "2/5  Choose a new password for the demo accounts"
 Write-Host "At least 10 letters and digits. Keep it: Apple's reviewers need it to sign in."
@@ -77,7 +76,13 @@ select count(*) as demo_accounts_changed from changed;
     Sb functions deploy food-search analyze-food "--remote=$Ref" --use-api --yes
     if ($gemini) { Sb secrets unset @gemini "--remote=$Ref" --yes }
 
+    # Last, so that a GitHub problem can't hold up securing the server.
     Step "5/5  Save the secrets for the GitHub tests"
+    if (-not (Test-GitHub)) {
+        Write-Host "The server is secured. GitHub needs a login too: copy the code it shows, press Enter, and paste it in the browser."
+        & gh auth login --hostname github.com --git-protocol https --web
+        if (-not (Test-GitHub)) { throw "The GitHub login didn't work. The server is already secured; only the GitHub secrets are missing" }
+    }
     $envFile = Join-Path $temp "github.env"
     [IO.File]::WriteAllText($envFile, "SUPABASE_URL=https://$Ref.supabase.co`nSUPABASE_ANON_KEY=$anon`nDEMO_PASSWORD=$password`n")
     & gh secret set --repo $Repo --env-file $envFile
