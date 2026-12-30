@@ -2,7 +2,7 @@
 
 _Effective [EFFECTIVE_DATE]_
 
-NutraVision ("the app") is an iPhone food diary for people managing a health condition, with optional sharing to their doctor. This policy explains what the app collects, why, and the choices you have. Questions: [CONTACT_EMAIL].
+NutraVision ("the app") is an iPhone food diary for people managing a health condition, with optional sharing to their doctor. This policy explains what the app collects, why, and the choices you have. Questions: nutravision7@gmail.com.
 
 ## What we collect
 

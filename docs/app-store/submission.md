@@ -28,8 +28,7 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 
 Website (privacy policy and support page, in `site/`):
 
-- [ ] Replace these three tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
-  - `[CONTACT_EMAIL]`: an address you read, ideally not a personal one. It will be public.
+- [ ] Replace these two tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
   - `[EFFECTIVE_DATE]`: the day you publish.
   - `[BACKUP_WINDOW]`: how long your Supabase plan keeps backups, for example "7 days" on Pro. Check your plan.
 - [ ] Turn on GitHub Pages: repo **Settings > Pages > Source: GitHub Actions**.
