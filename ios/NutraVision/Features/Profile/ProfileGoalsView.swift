@@ -60,7 +60,6 @@ struct BodySection: View {
                 // Asked for, never assumed: doctors identify patients by it, and age limits depend on it.
                 LabeledContent("Birth date") {
                     Button("Choose") { draft.birthDate = "1990-01-01" }  // where the picker starts
-                        .accessibilityLabel("Choose birth date")
                 }
             } else {
                 DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)

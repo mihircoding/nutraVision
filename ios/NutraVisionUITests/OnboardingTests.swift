@@ -30,7 +30,7 @@ final class OnboardingTests: XCTestCase {
         // The birth date is asked for, not assumed.
         let next = app.buttons["Next"]
         XCTAssertFalse(next.isEnabled, "Next is enabled before anything is entered")
-        app.buttons["Choose birth date"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Birth date'")).firstMatch.tap()
         // The simulator's region is the US, so feet, inches and pounds are what a new user sees.
         type("5", into: app.textFields["Height, feet"])
         type("6", into: app.textFields["Height, inches"])
