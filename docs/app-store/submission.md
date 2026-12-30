@@ -12,7 +12,7 @@ Account and build:
 
 Server (commands are in `docs/BACKEND-SETUP.md`):
 
-- [ ] Restore the Supabase project if it's paused, and move it to a paid plan. Free projects pause after a week without traffic, and then nobody can sign in.
+- [ ] Restore the Supabase project if it's paused, and move it to the Pro plan. The privacy policy says backups are kept for 7 days, which is Pro's period; update it if you change plan. Free projects pause after a week without traffic, and then nobody can sign in.
 - [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
 - [ ] Redeploy `food-search` and `analyze-food`, and remove the old Gemini secrets. Until then the server can still send photos to Google, which the consent screen and privacy policy don't mention.
 - [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
@@ -28,9 +28,8 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
 
 Website (privacy policy and support page, in `site/`):
 
-- [ ] Replace these three tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
+- [ ] Replace these two tokens everywhere in `site/` and `docs/app-store/privacy-policy.md`. The two versions of the policy must say the same thing.
   - `[EFFECTIVE_DATE]`: the day you publish.
-  - `[BACKUP_WINDOW]`: how long your Supabase plan keeps backups, for example "7 days" on Pro. Check your plan.
   - `[CONFIRM_DATA_AGREEMENTS]`: delete it once the sentence before it is true. Accept Supabase's data processing agreement, and check that Anthropic's commercial terms cover your account.
 - [ ] Turn off **Supabase > Authentication > Audit Logs > Write audit logs to the database**, and clear `auth.audit_log_entries`. It keeps names and emails of deleted accounts. Then drop the policy's "Sign-in records" sentences.
 - [ ] Turn on GitHub Pages: repo **Settings > Pages > Source: GitHub Actions**.
