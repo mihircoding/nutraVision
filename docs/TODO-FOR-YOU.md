@@ -12,7 +12,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
    The same script removes the unused Gemini key from Supabase and saves two GitHub secrets that item 2 needs.
 
-2. **Merge the pull request into `main`.** Supabase's Free plan pauses a project after about a week of little use, and then nobody can sign in. The check that prevents this only runs from `main`.
+2. **Merge [the pull request](https://github.com/mihircoding/nutraVision/pull/1) into `main`.** Supabase's Free plan pauses a project after about a week of little use, and then nobody can sign in. The check that prevents this only runs from `main`.
 
 3. **Check your Anthropic credit** at console.anthropic.com. Photo scans stop working when it runs out.
 
