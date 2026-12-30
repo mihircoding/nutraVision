@@ -12,7 +12,8 @@ Account and build:
 
 Server (commands are in `docs/BACKEND-SETUP.md`):
 
-- [ ] Restore the Supabase project if it's paused, and move it to the Pro plan. The privacy policy says backups are kept for 7 days, which is Pro's period; update it if you change plan. Free projects pause after a week without traffic, and then nobody can sign in.
+- [ ] Keep the Supabase project running. On the Free plan it pauses after about a week with little database activity, and then nobody can sign in. The **Keep Supabase awake** workflow prevents that once it's on `main` and the repo has the `SUPABASE_URL` and `SUPABASE_ANON_KEY` secrets. Check that it's green on the day you submit.
+- [ ] Know the Free plan's limits: 500 MB of database, and **no automatic backups**, so lost data can't be recovered. The privacy policy therefore doesn't mention backups; if you start making them, say in "Retention and deletion" how long you keep them.
 - [ ] Add the `ANTHROPIC_API_KEY` secret. Photo scans don't work without it.
 - [ ] Redeploy `food-search` and `analyze-food`, and remove the old Gemini secrets. Until then the server can still send photos to Google, which the consent screen and privacy policy don't mention.
 - [ ] Add custom SMTP and the password reset redirect URL. If your email provider isn't Supabase, add it to the service providers in the privacy policy.
@@ -133,8 +134,8 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 
 - **1.4.1 (medical):** sources are cited in the app, and it doesn't diagnose or suggest medicine doses. It does say what to do when a blood pressure or blood sugar reading is dangerous, including when to call 911. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
 - **5.1.1(i) (privacy policy):** linked in App Store Connect and in the app, under More › Privacy & data and on the sign-up screen.
-- **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Backups age out later, as the privacy policy says.
+- **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Server logs expire later, as the privacy policy says.
 - **5.1.1(ix) (healthcare apps):** submit from an organization account, in the name of the legal entity that runs NutraVision.
 - **5.1.2 (data shared with AI):** a consent screen before the first AI scan names Anthropic's Claude, and photos go to no other AI. The privacy screen and policy say the same.
 - **5.1.3 (health data):** Apple Health data isn't used for advertising, sold, or sent to the AI. Doctors see it only after the patient accepts them.
-- **2.1 (completeness):** the backend is on a paid plan, the Anthropic key has credit, the demo data is fresh, and the demo password in the review information works.
+- **2.1 (completeness):** the Supabase project is running, the Anthropic key has credit, the demo data is fresh, and the demo password in the review information works.

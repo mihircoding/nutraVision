@@ -93,7 +93,6 @@ We keep your data while your account exists. In the app you can delete food, wor
 
 Some things are outside your account, so deleting it doesn't remove them:
 
-- **Backups** of the database are kept for 7 days, so deleted data can remain in them for that long.
 - **Apple Health** keeps what the app wrote there. You can delete it in the Health app.
 - **Your iPhone** keeps a few app settings, including Apple Health sync markers labeled with your account ID, until you delete the app.
 - **Files a doctor saved** while they had access stay with that doctor.

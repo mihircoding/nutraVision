@@ -31,7 +31,7 @@ struct PrivacyView: View {
             }
             Section("Your choices") {
                 item("trash", "Delete your account",
-                     "More › Delete account permanently removes your account and its data. Backups and logs expire later; see the privacy policy.")
+                     "More › Delete account permanently removes your account and its data. Server logs expire later; see the privacy policy.")
             }
             Section("More information") {
                 webLink("Privacy policy", AppLinks.privacyPolicy)
