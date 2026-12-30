@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseClaudeFood, type ClaudeFood } from "../_shared/claude.ts";
-import { handleAnalyzeFood } from "../_shared/analyze.ts";
+import { handleAnalyzeFood, noApiKey, withTimeLimit } from "../_shared/analyze.ts";
 import { claimScanVia, type ScanQuota } from "../_shared/quota.ts";
 import { fakeFetch } from "./helpers.ts";
 
@@ -87,12 +87,40 @@ test("an Anthropic API error says which one, so a bad key or empty balance is vi
 });
 
 test("an overloaded or rate-limited model says the AI is busy (503), not a bare failure", async () => {
-  for (const status of [503, 429, 504]) {  // 504: every model timed out
-    const busy = Object.assign(new Error(`Gemini ${status}: high demand`), { status, error: { error: { type: "UNAVAILABLE" } } });
+  for (const status of [529, 503, 429, 504]) {  // 529: Anthropic's overloaded_error; 504: timed out
+    const busy = Object.assign(new Error(`${status} overloaded`), { status, error: { error: { type: "overloaded_error" } } });
     const res = await call(async () => { throw busy; }, []);
     assert.equal(res.status, 503);
     assert.deepEqual(await res.json(), { error: "The food AI is busy right now. Wait a minute and try again, or scan the barcode instead." });
   }
+});
+
+test("without an Anthropic key, a scan says the key is missing", async () => {
+  const res = await call(() => noApiKey("AAAA", "image/jpeg"), []);
+  assert.equal(res.status, 502);
+  assert.deepEqual(await res.json(), { error: "AI analysis failed (missing_api_key)" });
+});
+
+test("withTimeLimit: passes answers and errors through, and hands the call an abort signal", async () => {
+  const ok = food([]);
+  let seen: AbortSignal | undefined;
+  assert.equal(await withTimeLimit(async (_img, _mt, signal) => { seen = signal; return ok; })("A", "image/jpeg"), ok);
+  assert.ok(seen instanceof AbortSignal);
+  await assert.rejects(withTimeLimit(async () => { throw new Error("no credit"); })("A", "image/jpeg"), /no credit/);
+});
+
+test("withTimeLimit: a call that hangs is aborted and cut off with a 504", async () => {
+  const timedOut = (e: unknown) => (e as { status?: number }).status === 504;
+  const started = Date.now();
+  // Hangs until aborted, like a request to an overloaded model.
+  let aborted = false;
+  const hang = (_img: string, _mt: string, signal?: AbortSignal) =>
+    new Promise<ClaudeFood>((_, reject) => signal?.addEventListener("abort", () => { aborted = true; reject(signal.reason); }));
+  await assert.rejects(withTimeLimit(hang, 50)("A", "image/jpeg"), timedOut);
+  assert.equal(aborted, true);
+  // Ignores the signal and never settles.
+  await assert.rejects(withTimeLimit(() => new Promise<ClaudeFood>(() => {}), 50)("A", "image/jpeg"), timedOut);
+  assert.ok(Date.now() - started < 1000);
 });
 
 test("scan quota: over the limit or signed out never reaches the model", async () => {

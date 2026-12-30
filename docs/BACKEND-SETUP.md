@@ -26,12 +26,10 @@ Without them:
 - **Food search and barcodes** fall back to the USDA's shared `DEMO_KEY`, which is limited to about 30
   searches an hour, shared with everyone else on Supabase's servers.
 
-**Photo scanning needs one AI key.** Claude is used when its key works; otherwise Gemini:
-- **Gemini, free:** **aistudio.google.com/apikey** > Create API key (Google account, no card). The free tier
-  has daily limits, and Google may use free-tier photos to improve its products.
-- **Anthropic, paid (about 1 cent a scan):** see step 1.
+**Photo scanning needs the Anthropic key.** Photos only ever go to Anthropic's Claude, the one AI provider the
+app's consent screen and privacy policy name.
 
-1. **Anthropic** (photo scanning, optional if you use Gemini): **console.anthropic.com** > Settings > Billing, add a few dollars of credit.
+1. **Anthropic** (photo scanning, required): **console.anthropic.com** > Settings > Billing, add a few dollars of credit.
    Then **API Keys** > **Create Key**. A scan costs about 1 cent, and each user is capped at a daily number of
    scans (`0005_ai_scan_quota`).
 2. **USDA** (food search, free): **fdc.nal.usda.gov/api-key-signup**. The key arrives by email.
@@ -43,6 +41,23 @@ Without them:
 ```
 
 The functions pick up new secrets immediately, with no redeploy needed.
+
+### Remove the old Gemini fallback (once)
+
+Earlier versions of `analyze-food` could send photos to Google's Gemini. The version on the server keeps doing that
+until you redeploy, so do both steps, from `~/Desktop/NutraVision`:
+
+1. Redeploy both functions:
+
+```bash
+~/.local/supabase-cli/supabase functions deploy food-search analyze-food --remote="$REF" --use-api
+```
+
+2. Remove the old secrets from the server:
+
+```bash
+~/.local/supabase-cli/supabase secrets unset GEMINI_API_KEY GEMINI_MODEL --remote="$REF" --yes
+```
 
 ## Password reset (2 minutes, dashboard)
 
@@ -119,8 +134,9 @@ All use the password `demo1234`.
 | Symptom | Fix |
 |---|---|
 | "AI analysis failed (400 invalid_request_error)", or logs say "credit balance is too low" | The Anthropic key's Console organization has no credit. Claimed Max/Team plan credits go to the one organization you linked when claiming: create the key in that organization (platform.claude.com > Settings > API keys) and rerun `scripts/set-api-keys.sh`, which now checks the key's credit before saving |
-| Stuck on "Analyzing…" | Fixed: each model gets 25 s and all of them 45 s, then the app hears "The food AI is busy…". Logs show "timed out" for the model that hung |
-| "The food AI is busy right now…" | Every model answered 503 (high demand) or 429 (rate limit). The function already tries Gemini 3.8 Flash, then 3.6 Flash, then 3.5 Flash-Lite; wait a minute. Logs show which one failed |
+| Stuck on "Analyzing…" | Fixed: Claude gets 45 s, then the app hears "The food AI is busy…". Logs show "timed out" |
+| "The food AI is busy right now…" | Claude was overloaded (529 or 503), rate-limited (429) or took over 45 s (504). Wait a minute. Logs show which |
+| "AI analysis failed (missing_api_key)" | The server has no `ANTHROPIC_API_KEY`. Run `scripts/set-api-keys.sh` (above) |
 | "Food database unavailable" | The USDA demo key is rate-limited. Add `FDC_API_KEY` |
 | A new doctor "waiting for license verification" | Expected. Verify them with `supabase/admin/verify_doctor.sql` |
 | Function logs | Dashboard > Edge Functions > pick one > Logs |

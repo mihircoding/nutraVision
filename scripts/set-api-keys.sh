@@ -1,7 +1,6 @@
 #!/bin/bash
-# Stores the photo-AI keys (Anthropic and/or Gemini) and the USDA key as Supabase Edge Function secrets.
-# Photo scanning uses Claude when the Anthropic key works and falls back to Gemini (free tier:
-# https://aistudio.google.com/apikey). Keys are typed at hidden prompts,
+# Stores the Anthropic key (photo scanning) and the USDA key (food search) as Supabase Edge Function secrets.
+# Photo scanning needs the Anthropic key: photos only ever go to Claude. Keys are typed at hidden prompts,
 # so they never land in shell history, the chat or a file in the repo.
 #
 #   scripts/set-api-keys.sh <project-ref>
@@ -13,7 +12,6 @@ REF="${1:?usage: scripts/set-api-keys.sh <project-ref>}"
 SUPABASE="$(command -v supabase || echo "$HOME/.local/supabase-cli/supabase")"
 
 read -r -s -p "Anthropic API key (sk-ant-..., Enter to skip): " ANTHROPIC; echo
-read -r -s -p "Gemini API key, free from aistudio.google.com/apikey (Enter to skip): " GEMINI; echo
 read -r -s -p "USDA FoodData Central key, free from api.data.gov/signup (Enter to skip): " FDC; echo
 
 ENV_FILE="$(mktemp)"
@@ -39,7 +37,7 @@ except Exception: pass' 2>/dev/null || true)"
     401) echo "Anthropic rejected this key (invalid or deleted): ${reason:-no details}. Not saved." >&2; return 1 ;;
     *)
       if printf '%s' "$out" | grep -q -i 'credit balance\|billing_error'; then
-        echo "WARNING: this key's organization has no API credit, so scans will keep using Gemini." >&2
+        echo "WARNING: this key's organization has no API credit, so photo scans will fail." >&2
         echo "  Plan credits go to the one Console organization you linked when you claimed them. At" >&2
         echo "  platform.claude.com, switch to that organization (Settings > Billing shows the credit)," >&2
         echo "  create a key there (Settings > API keys) and run this script again. Saving this key anyway." >&2
@@ -54,7 +52,6 @@ if [ -n "$ANTHROPIC" ]; then
   check_anthropic_key "$ANTHROPIC" || exit 1
   echo "ANTHROPIC_API_KEY=$ANTHROPIC" >> "$ENV_FILE"
 fi
-[ -n "$GEMINI" ] && echo "GEMINI_API_KEY=$GEMINI" >> "$ENV_FILE"
 [ -n "$FDC" ] && echo "FDC_API_KEY=$FDC" >> "$ENV_FILE"
 [ -s "$ENV_FILE" ] || { echo "Nothing to set."; exit 0; }
 
