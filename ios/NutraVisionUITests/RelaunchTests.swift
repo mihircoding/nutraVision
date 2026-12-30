@@ -75,9 +75,9 @@ final class RelaunchTests: XCTestCase {
     /// CI's simulator sometimes loses its TLS connection to Supabase (NSURLErrorDomain -1200), and
     /// a failed request can take up to iOS's 60s timeout to report. While the request runs, the form's
     /// button shows a spinner instead of "Sign in", so wait past that timeout before tapping again.
-    static func submitSignIn(in app: XCUIApplication) -> Bool {
+    static func submitSignIn(in app: XCUIApplication, attempts: Int = 2) -> Bool {
         let tabBar = app.tabBars.firstMatch
-        for attempt in 1...2 {
+        for attempt in 1...attempts {
             app.buttons.matching(identifier: "Sign in").allElementsBoundByIndex.last?.tap()
             if tabBar.waitForExistence(timeout: 70) { return true }
             print("SIGNIN-DEBUG attempt \(attempt) failed")

@@ -252,18 +252,30 @@ final class ScreenTourTests: XCTestCase {
         }
     }
 
+    /// On a freshly booted simulator the app's first TLS handshake can hang until it times out, and so does every
+    /// retry in that process (the server logs "TLS handshake failed: ECONNRESET"). A new process connects at once,
+    /// so relaunch before the second try.
     private func signIn(_ email: String) {
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))
-        app.buttons["Sign in"].tap()
-        let emailField = app.textFields["Email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-        emailField.tap()
-        emailField.typeText(email)
-        let passwordField = app.secureTextFields["Password"]
-        passwordField.tap()
-        passwordField.typeText(DemoAccount.password)
-        XCTAssertTrue(RelaunchTests.submitSignIn(in: app), "sign-in did not reach the tab bar, even after a retry")
-        dismissSavePasswordPrompt()
+        for attempt in 1...2 {
+            XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))
+            app.buttons["Sign in"].tap()
+            let emailField = app.textFields["Email"]
+            XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+            emailField.tap()
+            emailField.typeText(email)
+            let passwordField = app.secureTextFields["Password"]
+            passwordField.tap()
+            passwordField.typeText(DemoAccount.password)
+            if RelaunchTests.submitSignIn(in: app, attempts: 1) {
+                dismissSavePasswordPrompt()
+                return
+            }
+            if attempt == 1 {
+                app.launch()
+                signOutIfNeeded()
+            }
+        }
+        XCTFail("sign-in did not reach the tab bar, even after a relaunch")
     }
 
     /// Opens Search food from the Add menu, taps the sheet's Cancel and checks we're back on the
