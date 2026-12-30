@@ -50,7 +50,7 @@ struct SendRecommendationView: View {
                 }
             }
             .keyboardDoneButton()
-            .navigationTitle("Recommend")
+            .navigationTitle("For \(patient.displayName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

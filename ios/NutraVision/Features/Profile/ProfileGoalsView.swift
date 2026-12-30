@@ -86,8 +86,9 @@ struct ConditionsSection: View {
                     HStack {
                         Image(systemName: condition.icon).foregroundStyle(Theme.accent2).frame(width: 28)
                         VStack(alignment: .leading) {
-                            Text(condition.name).foregroundStyle(.primary)
-                            Text(condition.summary).font(.caption).foregroundStyle(.secondary)
+                            // `Color`, because in a button plain `.primary` and `.secondary` are shades of the tint.
+                            Text(condition.name).foregroundStyle(Color.primary)
+                            Text(condition.summary).font(.caption).foregroundStyle(Color.secondary)
                         }
                         Spacer()
                         if ConditionCatalog.primaryId(draft.conditions) == condition.id {

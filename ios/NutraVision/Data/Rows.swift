@@ -46,6 +46,14 @@ struct ProfileRow: Codable, Identifiable, Equatable {
                   weightKg: weightKg, activity: activity)
     }
 
+    var displayName: String { fullName.isEmpty ? email : fullName }
+
+    /// The birth date as written in the profile, whatever this device's time zone.
+    var birthDateText: String? {
+        birthDate.flatMap(Self.date(fromDay:))?
+            .formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
+    }
+
     /// "yyyy-MM-dd" to midnight UTC, the calendar `TargetCalculator` counts age in.
     static func date(fromDay day: String) -> Date? {
         let formatter = ISO8601DateFormatter()

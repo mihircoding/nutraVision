@@ -40,11 +40,22 @@ struct PatientDetailView: View {
                 ClinicalNotesView(patient: patient, draft: $noteDraft)
             }
         }
-        .navigationTitle(patient.fullName.isEmpty ? patient.email : patient.fullName)
+        .navigationTitle(patient.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Always say whose chart this is: name and birth date, on every section.
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(patient.displayName).font(.headline).lineLimit(1)
+                    if let born = patient.birthDateText {
+                        Text("Born \(born)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .primaryAction) {
-                Button("Send recommendation") { sending = true }
+                Button { sending = true } label: { Label("Send recommendation", systemImage: "paperplane") }
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button {

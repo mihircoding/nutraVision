@@ -201,6 +201,9 @@ final class ScreenTourTests: XCTestCase {
         if maria.waitForExistence(timeout: 5) {
             maria.tap()
             sleep(4)
+            let whose = app.navigationBars.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS 'Maria Lopez' AND label CONTAINS 'Born'")).firstMatch
+            XCTAssertTrue(whose.exists, "the patient's page doesn't say whose it is")
             snap("31-doctor-patient-detail")
             app.swipeUp()
             sleep(1)

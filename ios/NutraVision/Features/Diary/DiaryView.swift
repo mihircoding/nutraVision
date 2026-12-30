@@ -84,7 +84,7 @@ struct DiaryView: View {
                 }
             }
         }
-        .navigationTitle("Diary")
+        .navigationTitle(subject?.displayName ?? "Diary")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: date) { await reload() }
         // Left open past midnight: follow today, or breakfast would be logged to yesterday.
@@ -126,15 +126,15 @@ struct DiaryView: View {
             Text("+")
             term(AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day), "Exercise")
             Text("=")
-            term(remaining, "Remaining").foregroundStyle(remaining < 0 ? Theme.bad : Theme.accent)
+            term(remaining, "Remaining", color: remaining < 0 ? Theme.bad : Theme.accent)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
-    private func term(_ value: Double, _ label: String) -> some View {
+    private func term(_ value: Double, _ label: String, color: Color = .primary) -> some View {
         VStack(spacing: 2) {
-            Text("\(Int(value.rounded()))").font(.headline)
+            Text("\(Int(value.rounded()))").font(.headline).foregroundStyle(color)
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)

@@ -160,7 +160,7 @@ struct PatientsView: View {
     private func row(_ patient: PatientSummary) -> some View {
         let avg = patient.averageKcal.map { "7-day avg \(Int($0.rounded())) kcal" } ?? "Nothing logged in 7 days"
         return VStack(alignment: .leading, spacing: 4) {
-            Text(patient.profile.fullName.isEmpty ? patient.profile.email : patient.profile.fullName).font(.headline)
+            Text(patient.profile.displayName).font(.headline)
             Text("Today \(Int(patient.todayKcal.rounded())) kcal · \(avg)")
                 .font(.footnote).foregroundStyle(.secondary)
             ForEach(patient.flags, id: \.self) { flag in
