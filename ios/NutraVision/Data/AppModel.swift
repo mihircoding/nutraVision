@@ -93,6 +93,7 @@ final class AppModel {
                                                        weeklyRateKg: updated.weeklyRateKg)
         }
         try await Backend.shared.updateProfile(updated)
+        guard Backend.shared.userId == updated.id else { return }  // signed out meanwhile: don't bring the account back
         self.profile = updated
         if updated.role == .patient { phase = updated.heightCm == nil ? .onboarding : .patient }
     }
@@ -100,6 +101,7 @@ final class AppModel {
     func refresh() async {
         guard let userId = Backend.shared.userId else { return }
         startupLog.debug("refresh: reloading")
+        rollOverIfNeeded()  // now, not when the network answers: yesterday's totals must not read as today's
         await startLoad(userId: userId).value
         // Best-effort: a failed import keeps its anchors and is retried on the next refresh.
         if profile?.role == .patient, HealthSync.shared.isAuthorized {
@@ -122,9 +124,11 @@ final class AppModel {
         guard weighIn.measuredAt > Date().addingTimeInterval(-7 * 86_400),
               NumberInput.bodyWeightKg.contains(weighIn.weightKg),
               try await Backend.shared.latestWeight(userId: weighIn.userId)?.healthkitUuid == weighIn.healthkitUuid,
-              var profile, profile.id == weighIn.userId, profile.weightKg != weighIn.weightKg else { return }
-        profile.weightKg = weighIn.weightKg
-        try await saveProfile(profile)
+              profile?.id == weighIn.userId, profile?.weightKg != weighIn.weightKg else { return }
+        // The server's copy: a save sends every column, and a stale one could undo targets a doctor just set.
+        var current = try await Backend.shared.profile(id: weighIn.userId)
+        current.weightKg = weighIn.weightKg
+        try await saveProfile(current)
     }
 
     /// Starts a new `today` when the date has rolled over (the app stayed open past midnight).

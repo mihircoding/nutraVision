@@ -41,6 +41,8 @@ extension ProfileRow {
 /// Sex, birth date, height, weight, activity.
 struct BodySection: View {
     @Binding var draft: ProfileRow
+    /// Asked for the first time: the wheels start at 1990, but nothing is recorded until they're turned.
+    @State private var choosingBirth = false
 
     private var birth: Binding<Date> {
         Binding(
@@ -56,10 +58,16 @@ struct BodySection: View {
             Picker("Sex", selection: $draft.sex) {
                 ForEach(Sex.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }
-            if draft.birthDate == nil {
+            if choosingBirth {
+                VStack(alignment: .leading) {
+                    Text(draft.birthDateText.map { "Birth date: \($0)" } ?? "Birth date: turn the wheels to yours")
+                    DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)
+                        .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+                }
+            } else if draft.birthDate == nil {
                 // Asked for, never assumed: doctors identify patients by it, and age limits depend on it.
                 LabeledContent("Birth date") {
-                    Button("Choose") { draft.birthDate = "1990-01-01" }  // where the picker starts
+                    Button("Choose") { choosingBirth = true }
                 }
             } else {
                 DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)

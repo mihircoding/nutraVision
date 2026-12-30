@@ -12,7 +12,13 @@ notifications, and the real server.
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/demo_refresh.sql
    ```
 
-2. Bring with you:
+2. Update the food search on the server, so short barcodes such as those on soda cans are found:
+
+   ```powershell
+   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api
+   ```
+
+3. Bring with you:
    - the demo password you chose
    - your iPhone (iOS 17.2 or later) and a **data** cable
    - your Apple developer sign-in
@@ -72,7 +78,7 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
 - [ ] **1. Sign in.** `maria@nutravision.demo` with your new password. *Expect:* the Dashboard with today's calories, not an
   error. This proves the app reaches the real server.
 - [ ] **2. Barcode.** + > **Barcode** > allow the camera > scan a package. *Expect:* the right product. Add it, and it
-  appears in the Diary once.
+  appears in the Diary once. Try a soda can too.
 - [ ] **3. Photo scan.** + > **Photo scan** > photograph a plate. *Expect:* first an explanation that the photo goes to
   Claude, then the foods with grams and calories. Then photograph a keyboard: it should find no food.
 - [ ] **4. Hands-free scan.** Dashboard > **Hands-free scan** > allow everything.
@@ -92,12 +98,13 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
   top of every tab. Send a recommendation, then accept it as the patient. *Expect:* the Dashboard targets change.
 - [ ] **9. Delete the account.** As the new patient: More > **Delete account**. *Expect:* you're back at the welcome screen,
   signing in again fails, and the doctor no longer lists them.
+  Before deleting, you can also tap **Revoke** in Care Team while the doctor's phone shows the patient. *Expect:* "No longer shared with you".
 - [ ] **10. Bad connection.** As the doctor, turn on Airplane Mode and open a patient. *Expect:* "Loading…", "Not loaded"
   or an error with Retry. It must **never** say "No readings" or "0 kcal" while offline. Turn it off and tap Retry: the data appears.
 
 ## If you have time
 
-- [ ] **11. Phone call.** Have someone call during a hands-free scan. *Expect:* it recovers, or says what's wrong.
+- [ ] **11. Interruptions.** During a hands-free scan, trigger Siri, switch to another app and back, or put in AirPods. *Expect:* "scan this" still works afterwards.
 - [ ] **12. Say no.** Turn off NutraVision's camera in the iPhone's Settings, then open Barcode, Photo scan and Hands-free scan. *Expect:*
   a clear message each time, not a black screen.
 - [ ] **13. Large text and dark mode.** Settings > Display & Brightness. *Expect:* everything stays readable.

@@ -16,7 +16,7 @@ struct DashboardView: View {
     /// The newest blood pressure and blood sugar readings from the last 30 days.
     @State private var latestBloodPressure: VitalLogRow?
     @State private var latestGlucose: VitalLogRow?
-    @AppStorage(GlucoseUnit.storageKey) private var glucoseUnit = GlucoseUnit.mgDl
+    @AppStorage(GlucoseUnit.storageKey) private var glucoseUnit = GlucoseUnit.localDefault
     /// The newest symptom diary entry from the last 30 days.
     @State private var latestSymptom: SymptomLogRow?
 

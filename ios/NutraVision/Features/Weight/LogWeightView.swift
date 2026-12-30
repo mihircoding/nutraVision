@@ -82,7 +82,9 @@ struct LogWeightView: View {
                     inserted = true
                     newest = isNewest
                 }
-                if newest, var profile = app.profile {
+                if newest {
+                    // The server's copy: a save sends every column, and a stale one could undo targets a doctor just set.
+                    var profile = try await Backend.shared.profile(id: userId)
                     profile.weightKg = kg
                     try await app.saveProfile(profile)
                 }

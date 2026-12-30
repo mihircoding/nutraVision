@@ -23,6 +23,7 @@ struct ClinicalNotesView: View {
                 TextField("Visit summary, follow-up, what to watch…", text: $draft, axis: .vertical)
                     .lineLimit(3...8)
                     .focused($editing)
+                    .disabled(saving)  // saving clears the field, with anything typed meanwhile
                     .accessibilityLabel("New note")
                 Button {
                     Task { await save() }

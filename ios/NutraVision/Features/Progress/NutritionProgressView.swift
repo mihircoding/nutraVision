@@ -16,6 +16,8 @@ struct NutritionProgressView: View {
     @State private var kcalByDay: [String: Double] = [:]
     /// That day's workouts, only loaded when the profile adds exercise back to the goal.
     @State private var exerciseDays: [String: DayModel] = [:]
+    /// The month or year whose data is on screen; until it matches, grey days would wrongly read as "no data".
+    @State private var loadedRange: DateInterval?
     @State private var error: String?
     @State private var selected: Date?
 
@@ -47,7 +49,9 @@ struct NutritionProgressView: View {
                     if let error {
                         InlineError(message: error) { Task { await load() } }
                     }
-                    if mode == .month {
+                    if loadedRange != visibleRange {
+                        EmptyNote("", loaded: false, failed: error != nil).frame(maxWidth: .infinity, minHeight: 300)
+                    } else if mode == .month {
                         MonthCalendarView(month: anchor, status: status, onSelect: { selected = $0 })
                     } else {
                         YearHeatmapView(year: anchor, status: status, onSelect: { selected = $0 })
@@ -82,6 +86,7 @@ struct NutritionProgressView: View {
     }
 
     private func step(_ n: Int) {
+        error = nil
         anchor = Calendar.current.date(byAdding: mode == .month ? .month : .year, value: n, to: anchor) ?? anchor
     }
 
@@ -112,6 +117,7 @@ struct NutritionProgressView: View {
                 days[key] = model
             }
             exerciseDays = days
+            loadedRange = range
             error = nil
         } catch {
             if Task.isCancelled { return }

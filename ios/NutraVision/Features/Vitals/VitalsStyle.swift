@@ -36,6 +36,13 @@ enum GlucoseUnit: String, CaseIterable, Identifiable {
     static let storageKey = "vitals.glucoseUnit"
     var id: String { rawValue }
 
+    /// Until the user picks one: mmol/L where meters commonly show it, mg/dL elsewhere.
+    static var localDefault: GlucoseUnit {
+        let mmol: Set<String> = ["AU", "BA", "BG", "CA", "CH", "CN", "CZ", "DK", "EE", "FI", "GB", "HK", "HR", "HU", "IE", "IS",
+                                 "KZ", "LT", "LV", "MY", "NL", "NO", "NZ", "RU", "SE", "SG", "SI", "SK", "UA", "VN", "ZA"]
+        return mmol.contains(Locale.current.region?.identifier ?? "") ? .mmolL : .mgDl
+    }
+
     func value(_ mgDl: Double) -> Double { self == .mgDl ? mgDl : mgDl / GlucoseCategory.mgPerMmol }
     func mgDl(fromEntered value: Double) -> Double { self == .mgDl ? value : value * GlucoseCategory.mgPerMmol }
 

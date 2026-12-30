@@ -5,7 +5,7 @@ import SwiftUI
 /// Doctors they share with see the same readings.
 struct VitalsView: View {
     @Environment(AppModel.self) private var app
-    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.mgDl
+    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.localDefault
     /// Oldest first.
     @State private var vitals: [VitalLogRow] = []
     @State private var loaded = false

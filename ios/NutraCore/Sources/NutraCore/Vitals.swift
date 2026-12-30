@@ -97,7 +97,7 @@ public enum VitalFlags {
     if veryHigh > 0 { out.append("Glucose 250 or higher \(times(veryHigh))") }
     if let limit = fluidLimitMl, limit > 0 {
       let over = fluidDays.filter { $0 > limit }.count
-      if over > 0 { out.append("Fluids over limit \(over) of last \(fluidDays.count) days") }
+      if over > 0 { out.append("Fluids over limit on \(over) of \(fluidDays.count) logged days") }
     }
     return out
   }

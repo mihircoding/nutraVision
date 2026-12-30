@@ -22,6 +22,10 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     /// The camera's start-up failure, when that's what `error` describes; the screen offers its fix.
     private(set) var cameraError: CameraSourceError?
     private(set) var isRunning = false
+    /// False when voice commands can't work, so the screen doesn't claim to be listening. The buttons still work.
+    private(set) var hearsVoice = true
+    /// The microphone, speech or camera permission is off: only Settings can fix that.
+    private(set) var needsSettings = false
     /// The scan waiting for "add it" or "skip". ScanResultCard edits its grams through a binding.
     /// Removing the last item ends the scan; any other edit gives the user another 60 s.
     var pending: [AnalyzedItem] = [] {
@@ -54,6 +58,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
+    private static let voiceNotWorking =
+        "Voice commands aren't working. Check that Siri or Dictation is on in the iPhone's Settings. The buttons still work."
     private static let saveFailed = "Couldn't save. Say add it to try again."
     // ponytail: fixed wait after speaking so the end of our own sentence, still in the Bluetooth buffer, isn't
     // heard as "skip"; raise it if the glasses react to "...or skip".
@@ -73,12 +79,19 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         isRunning = true
         error = nil
         cameraError = nil
+        hearsVoice = true
+        needsSettings = false
         reply = ""
         source.onBarcode = { [weak self] code in self?.barcodeSeen(code) }
         #if canImport(MWDATCore)
         (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
         #endif
-        speech.onPartial = { [weak self] text in self?.transcript = text }
+        speech.onPartial = { [weak self] text in self?.hearing(text) }
+        speech.onInterrupted = { [weak self] in self?.interrupted() }
+        speech.onNotWorking = { [weak self] in
+            self?.hearsVoice = false
+            self?.error = Self.voiceNotWorking
+        }
 
         let allowed = await SpeechRecognizer.requestAuthorization()
         guard isRunning else { return }
@@ -87,8 +100,11 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
                 try speech.start { [weak self] text in self?.heard(text) }
             } catch {
                 self.error = error.localizedDescription
+                hearsVoice = false
             }
         } else {
+            hearsVoice = false
+            needsSettings = true
             self.error = "Voice commands need Microphone and Speech Recognition access. Allow them for NutraVision in Settings."
         }
 
@@ -100,6 +116,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             guard isRunning else { return }
             self.error = error.localizedDescription
             cameraError = error as? CameraSourceError
+            if cameraError == .phoneCameraDenied { needsSettings = true }
             let notConnected = (error as? CameraSourceError) == .glassesNotConnected
             halt(saying: notConnected ? SpokenText.glassesDisconnected : nil)
         }
@@ -136,6 +153,21 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     // MARK: Events
+
+    private func hearing(_ text: String) {
+        transcript = text
+        if !hearsVoice {  // it works after all
+            hearsVoice = true
+            if error == Self.voiceNotWorking { error = nil }
+        }
+    }
+
+    /// A call or Siri cut the app off mid-sentence. The synthesizer may never report that, and listening waits for it.
+    private func interrupted() {
+        guard let current = utterance else { return }
+        synth.stopSpeaking(at: .immediate)
+        doneSpeaking(ObjectIdentifier(current))
+    }
 
     private func heard(_ text: String) {
         transcript = text

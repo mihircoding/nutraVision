@@ -11,7 +11,7 @@ public enum PatientFlags {
     ]
     return checks.compactMap { check in
       let n = days.filter(check.1).count
-      return n >= 1 ? "\(check.0) \(n) of last \(total) days" : nil
+      return n >= 1 ? "\(check.0) on \(n) of \(total) logged days" : nil
     }
   }
 }

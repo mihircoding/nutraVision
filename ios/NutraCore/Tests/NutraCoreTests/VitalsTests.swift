@@ -40,7 +40,7 @@ final class VitalsTests: XCTestCase {
       "Blood pressure 140/90 or higher on 1 of 3 readings",
       "Low glucose (under 70) 2 times",
       "Glucose 250 or higher once",
-      "Fluids over limit 2 of last 3 days",
+      "Fluids over limit on 2 of 3 logged days",
     ])
     XCTAssertEqual(VitalFlags.flags(bloodPressure: [(118, 76)], glucose: [(100, .fasting)],
                                     fluidDays: [3000], fluidLimitMl: nil), [])

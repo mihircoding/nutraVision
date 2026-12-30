@@ -30,13 +30,14 @@ final class OnboardingTests: XCTestCase {
         // The birth date is asked for, not assumed.
         let next = app.buttons["Next"]
         XCTAssertFalse(next.isEnabled, "Next is enabled before anything is entered")
-        // The closing "Save Password" sheet can swallow the first tap; the date picker appears once one lands.
-        let picker = app.datePickers.firstMatch
-        for _ in 0..<4 where !picker.exists {
+        // The closing "Save Password" sheet can swallow the first tap; the wheels appear once one lands.
+        let wheels = app.pickerWheels
+        for _ in 0..<4 where wheels.count < 3 {
             app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Birth date'")).firstMatch.tap()
-            _ = picker.waitForExistence(timeout: 2)
+            _ = wheels.firstMatch.waitForExistence(timeout: 2)
         }
-        XCTAssertTrue(picker.exists, "tapping Choose did not bring up the birth date picker")
+        XCTAssertEqual(wheels.count, 3, "tapping Choose did not bring up the birth date wheels")
+        wheels.element(boundBy: 2).adjust(toPickerWheelValue: "1985")  // month, day, year in the US
         // The simulator's region is the US, so feet, inches and pounds are what a new user sees.
         type("5", into: app.textFields["Height, feet"])
         type("6", into: app.textFields["Height, inches"])
@@ -44,6 +45,7 @@ final class OnboardingTests: XCTestCase {
         let done = app.toolbars.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 3), "no Done button above the number pad")
         done.tap()
+        scrollTo(next)
         snap("14-onboarding-body")
         XCTAssertTrue(next.isEnabled, "Next stayed disabled after entering birth date, height and weight")
         next.tap()

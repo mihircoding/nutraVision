@@ -244,7 +244,7 @@ final class ScreenTourTests: XCTestCase {
             snap("32-doctor-patient-detail-lower")
             app.buttons["Body"].tap()
             sleep(4)
-            checkShown("mg/dL", orNever: "No weigh-ins")
+            checkShown("mg/dL", orNever: "No weigh-ins in the last 90 days")
             snap("34-doctor-patient-vitals")
             app.buttons["Notes"].tap()
             sleep(2)
@@ -257,7 +257,7 @@ final class ScreenTourTests: XCTestCase {
             sleep(3)
             app.buttons["Body"].tap()
             sleep(4)
-            checkShown("mmHg", orNever: "No weigh-ins")
+            checkShown("mmHg", orNever: "No weigh-ins in the last 90 days")
             snap("36-doctor-patient-blood-pressure")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }

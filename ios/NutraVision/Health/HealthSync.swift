@@ -28,10 +28,10 @@ final class HealthSync {
         return requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false
     }
 
-    /// Requested, and the user did not tap "Don't Allow" (HealthKit hides read access, so write status is the proxy).
+    /// Requested, and the user allowed saving at least one type (HealthKit hides read access, so this is the proxy).
     var isAuthorized: Bool {
         Self.isAvailable && requested
-            && store.authorizationStatus(for: HKQuantityType(.dietaryEnergyConsumed)) == .sharingAuthorized
+            && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
     }
 
     nonisolated static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }

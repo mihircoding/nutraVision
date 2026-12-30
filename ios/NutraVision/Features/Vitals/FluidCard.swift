@@ -9,6 +9,8 @@ struct FluidCard: View {
     @State private var busy = false
     /// False until today's drinks arrive: a total that misses the earlier ones could hide going over a limit.
     @State private var loaded = false
+    /// The day `drinks` belong to.
+    @State private var shownDay: DateInterval?
     @State private var error: String?
 
     private static let amounts = [150, 250, 500]
@@ -66,8 +68,15 @@ struct FluidCard: View {
     private func load() async {
         guard let userId = Backend.shared.userId else { return }
         let day = Backend.dayInterval(Date())
+        if day != shownDay {  // yesterday's drinks must not count as today's
+            shownDay = day
+            drinks = []
+            loaded = false
+        }
         do {
-            drinks = try await Backend.shared.fluids(userId: userId, from: day.start, to: day.end)
+            let rows = try await Backend.shared.fluids(userId: userId, from: day.start, to: day.end)
+            guard day == shownDay else { return }
+            drinks = rows
             loaded = true
             error = nil
         } catch {

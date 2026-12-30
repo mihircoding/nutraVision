@@ -24,4 +24,5 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 ## Decide
 
 - **Hospitals.** To handle patient data for a US hospital you need signed HIPAA agreements. Supabase offers one only as a paid add-on on its Team and Enterprise plans, so the free setup is fine for people tracking their own food but not for a hospital. Ask a lawyer before a hospital uses it.
+- **Time zones.** A doctor sees a patient's days in the doctor's own time zone, and the app says so. If your doctors and patients live in different zones, tell Claude to store each patient's zone. That needs a small database change, which needs your OK.
 - **Backups.** The Free plan has none. If the database is lost, so is everyone's diary.

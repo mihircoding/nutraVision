@@ -28,6 +28,12 @@ extension AppModel {
     /// error: the rows are saved, and a retry would duplicate them.
     func addLogs(_ rows: [FoodLogRow]) async throws {
         let saved = try await Backend.shared.insertFoodLogs(rows)
+        // Shown even if the reload below fails, or the food would look unsaved and be added again.
+        rollOverIfNeeded()
+        if let today {
+            let known = Set(today.logs.map(\.id))
+            today.logs += saved.filter { Calendar.current.isDate($0.loggedAt, inSameDayAs: today.date) && !known.contains($0.id) }
+        }
         for row in saved { await HealthSync.shared.save(row) }  // best-effort, never throws
         try? await reloadToday()
     }

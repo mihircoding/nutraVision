@@ -1,3 +1,4 @@
+import Combine
 import NutraCore
 import Observation
 import SwiftUI
@@ -18,7 +19,8 @@ struct InlineError: View {
 /// One accepted patient with the last week of intake boiled down for the list.
 struct PatientSummary: Identifiable {
     let profile: ProfileRow
-    let todayKcal: Double
+    /// Nil when nothing is logged today.
+    let todayKcal: Double?
     /// Average kcal over the days that have any log; nil when nothing was logged in 7 days.
     let averageKcal: Double?
     let flags: [String]
@@ -82,7 +84,7 @@ final class PatientsModel {
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl)
                     + symptomFlags
                     + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal)
-                let todayKcal: Double = byDay[todayKey].map { $0.map(\.total).sum().kcal } ?? 0
+                let todayKcal: Double? = byDay[todayKey].map { $0.map(\.total).sum().kcal }
                 let average: Double? = totals.isEmpty ? nil : totals.reduce(0) { $0 + $1.kcal } / Double(totals.count)
                 result.append(PatientSummary(profile: profile, todayKcal: todayKcal, averageKcal: average, flags: flags))
             }
@@ -98,6 +100,7 @@ final class PatientsModel {
 
 struct PatientsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = PatientsModel()
     @State private var query = ""
     @State private var flaggedFirst = false
@@ -149,6 +152,11 @@ struct PatientsView: View {
                 }
             }
             .task { await model.load() }
+            // New readings and warnings, and a new "today", after the app was in the background or open past midnight.
+            .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await model.load() } } }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                Task { await model.load() }
+            }
             .refreshable {
                 await model.load()
                 if app.profile?.isVerified == false { await app.refresh() }
@@ -157,10 +165,11 @@ struct PatientsView: View {
     }
 
     private func row(_ patient: PatientSummary) -> some View {
-        let avg = patient.averageKcal.map { "7-day avg \(Int($0.rounded())) kcal" } ?? "Nothing logged in 7 days"
+        let avg = patient.averageKcal.map { "7-day avg \(Int($0.rounded())) kcal" } ?? "nothing in 7 days"
+        let today = patient.todayKcal.map { "Today \(Int($0.rounded())) kcal" } ?? "Nothing logged today"
         return VStack(alignment: .leading, spacing: 4) {
             Text(patient.profile.displayName).font(.headline)
-            Text("Today \(Int(patient.todayKcal.rounded())) kcal · \(avg)")
+            Text("\(today) · \(avg)")
                 .font(.footnote).foregroundStyle(.secondary)
             ForEach(patient.flags, id: \.self) { flag in
                 Label(flag, systemImage: "exclamationmark.triangle.fill")

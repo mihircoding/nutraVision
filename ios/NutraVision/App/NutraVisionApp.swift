@@ -3,6 +3,7 @@ import Combine
 import MWDATCore
 #endif
 import SwiftUI
+import UserNotifications
 
 @main
 struct NutraVisionApp: App {
@@ -16,6 +17,7 @@ struct NutraVisionApp: App {
         #if DEBUG
         MainThreadWatchdog.start()
         #endif
+        UNUserNotificationCenter.current().delegate = ForegroundReminders.shared
         #if canImport(MWDATCore)
         startupLog.debug("init: configuring Wearables")
         let started = Date()

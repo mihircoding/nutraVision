@@ -108,10 +108,18 @@ private struct GlassesModeScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(loop.transcript.isEmpty ? "Say \u{201C}scan this\u{201D}" : "\u{201C}\(loop.transcript)\u{201D}")
+                Text(!loop.hearsVoice ? "Use the Scan button" : loop.transcript.isEmpty ? "Say \u{201C}scan this\u{201D}" : "\u{201C}\(loop.transcript)\u{201D}")
                     .font(.title3)
                 if !loop.reply.isEmpty { Text(loop.reply).foregroundStyle(.secondary) }
                 if let error = loop.error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
+                if loop.needsSettings {
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .buttonStyle(.bordered)
+                } else if !useGlasses && !loop.isRunning && loop.error != nil {
+                    Button("Try again") { Task { await loop.start() } }.buttonStyle(.bordered)
+                }
                 #if canImport(MWDATCore)
                 if useGlasses && !loop.isRunning && loop.error != nil {
                     HStack {
@@ -191,7 +199,7 @@ private struct GlassesModeScreen: View {
     private var status: (text: String, color: Color) {
         guard loop.isRunning else { return ("Stopped", .secondary) }
         switch loop.state {
-        case .idle: return ("Listening", Theme.accent)
+        case .idle: return loop.hearsVoice ? ("Listening", Theme.accent) : ("Buttons only", .secondary)
         case .analyzing: return ("Analyzing\u{2026}", Theme.moderation)
         case .awaitingConfirm: return ("Add it or skip?", Theme.accent2)
         }

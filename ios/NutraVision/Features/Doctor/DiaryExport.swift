@@ -31,7 +31,7 @@ enum DiaryExport {
         }
     }
 
-    private static let header = ["date", "time", "meal", "food", "brand", "serving", "servings",
+    private static let header = ["date", "time (\(TimeZone.current.identifier))", "meal", "food", "brand", "serving", "servings",
                                  "kcal", "protein_g", "carbs_g", "fat_g", "sat_fat_g", "sodium_mg", "fiber_g", "sugar_g"]
 
     /// 24-hour "HH:mm" in the device's time zone, whatever the user's 12/24-hour setting.

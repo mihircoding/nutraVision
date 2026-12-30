@@ -1,3 +1,4 @@
+import Combine
 import NutraCore
 import SwiftUI
 
@@ -57,6 +58,8 @@ struct DiaryView: View {
                 dateStepper
                 equation
                 NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }.disabled(!day.loaded)
+            } footer: {
+                if readOnly { Text("Days follow this phone's time zone, which may differ from the patient's.") }
             }
             ForEach(Meal.allCases, id: \.self) { meal in mealSection(meal) }
             Section("Exercise") {
@@ -90,6 +93,9 @@ struct DiaryView: View {
         // Left open past midnight: follow today, or breakfast would be logged to yesterday.
         .onChange(of: app.today?.date) { old, new in
             if !readOnly, let old, let new, Calendar.current.isDate(date, inSameDayAs: old) { date = new }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            if readOnly, Calendar.current.isDateInYesterday(date) { date = Date() }  // a doctor has no `app.today`
         }
         .refreshable { await reload() }
         .sheet(item: $addTarget, onDismiss: { Task { await reload() } }) { target in

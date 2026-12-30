@@ -4,7 +4,16 @@ import SwiftUI
 /// A linked patient, read-only: Diary | Progress | Body (vitals, fluids, weigh-ins, workouts) | Plan & history,
 /// plus the doctor's own private Notes.
 struct PatientDetailView: View {
-    let patient: ProfileRow
+    /// The patient as the list knew them; `fresh` replaces it once the server confirms access.
+    private let listed: ProfileRow
+    @State private var fresh: ProfileRow?
+    private var patient: ProfileRow { fresh ?? listed }
+
+    /// The server answers a doctor who lost access with empty lists, not an error, and those would read as "nothing
+    /// logged". So nothing about the patient shows until it says this doctor may still see them.
+    private enum Access: Equatable { case checking, allowed, ended, failed(String) }
+    @State private var access = Access.checking
+    @Environment(\.scenePhase) private var scenePhase
 
     private enum Segment: String, CaseIterable {
         case diary = "Diary", progress = "Progress", bodyLog = "Body", plan = "Plan", notes = "Notes"
@@ -19,7 +28,65 @@ struct PatientDetailView: View {
     @State private var sentCount = 0
     @State private var noteDraft = ""
 
+    init(patient: ProfileRow) {
+        listed = patient
+    }
+
     var body: some View {
+        Group {
+            switch access {
+            case .checking:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .allowed:
+                sections
+            case .ended:
+                ContentUnavailableView("No longer shared with you", systemImage: "person.crop.circle.badge.xmark",
+                                       description: Text("\(patient.displayName) stopped sharing, or your account is waiting for verification. To see their data again, send a new request."))
+            case .failed(let message):
+                List { InlineError(message: message) { Task { await checkAccess() } } }
+            }
+        }
+        .task { await checkAccess() }
+        .onChange(of: segment) { Task { await checkAccess() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await checkAccess() } } }
+        .navigationTitle(patient.displayName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Always say whose chart this is: name and birth date, on every section.
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 0) {
+                    Text(patient.displayName).font(.headline).lineLimit(1)
+                    if let born = patient.birthDateText {
+                        Text("Born \(born)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button { sending = true } label: { Label("Send recommendation", systemImage: "paperplane") }
+                    .disabled(access != .allowed)
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    Task { await exportDiary() }
+                } label: {
+                    Label("Export last \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
+                }
+                .disabled(exporting || access != .allowed)
+            }
+        }
+        .sheet(isPresented: $sending, onDismiss: { sentCount += 1 }) { SendRecommendationView(patient: patient) }
+        .sheet(item: $export) { ShareSheet(url: $0.url) }
+        .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+            Button("OK") { exportError = nil }
+        } message: {
+            Text(exportError ?? "")
+        }
+        .onDisappear { DiaryExport.removeFiles() }
+    }
+
+    private var sections: some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $segment) {
                 ForEach(Segment.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -40,45 +107,30 @@ struct PatientDetailView: View {
                 ClinicalNotesView(patient: patient, draft: $noteDraft)
             }
         }
-        .navigationTitle(patient.displayName)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // Always say whose chart this is: name and birth date, on every section.
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 0) {
-                    Text(patient.displayName).font(.headline).lineLimit(1)
-                    if let born = patient.birthDateText {
-                        Text("Born \(born)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+    }
+
+    private func checkAccess() async {
+        do {
+            if let row = try await Backend.shared.profiles(ids: [listed.id]).first {
+                fresh = row
+                access = .allowed
+            } else {
+                access = .ended
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button { sending = true } label: { Label("Send recommendation", systemImage: "paperplane") }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button {
-                    Task { await exportDiary() }
-                } label: {
-                    Label("Export last \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
-                }
-                .disabled(exporting)
-            }
+        } catch {
+            if Task.isCancelled || access == .allowed { return }  // offline: each section shows its own error
+            access = .failed(error.localizedDescription)
         }
-        .sheet(isPresented: $sending, onDismiss: { sentCount += 1 }) { SendRecommendationView(patient: patient) }
-        .sheet(item: $export) { ShareSheet(url: $0.url) }
-        .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-            Button("OK") { exportError = nil }
-        } message: {
-            Text(exportError ?? "")
-        }
-        .onDisappear { DiaryExport.removeFiles() }
     }
 
     private func exportDiary() async {
         exporting = true
         do {
+            await checkAccess()
+            guard access == .allowed else {
+                exporting = false
+                return
+            }
             export = ExportFile(url: try await DiaryExport.file(for: patient))
         } catch {
             exportError = error.localizedDescription
@@ -109,7 +161,7 @@ private struct PatientBodyList: View {
     let patient: ProfileRow
     private var userId: UUID { patient.id }
 
-    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.mgDl
+    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.localDefault
     @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
     @State private var weights: [WeightLogRow] = []
     @State private var workouts: [WorkoutRow] = []
@@ -137,23 +189,26 @@ private struct PatientBodyList: View {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
             Section("Blood pressure") {
-                if bloodPressure.isEmpty { EmptyNote("No readings", loaded: loaded, failed: error != nil) }
+                if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
                 if bloodPressure.count >= 2 { BloodPressureChart(readings: bloodPressure) }
                 ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                newestNote(of: bloodPressure.count)
             }
             Section("Blood sugar") {
-                if glucose.isEmpty { EmptyNote("No readings", loaded: loaded, failed: error != nil) }
+                if glucose.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
                 if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit) }
                 ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                newestNote(of: glucose.count)
             }
             Section {
-                if symptoms.isEmpty { EmptyNote("No symptoms logged", loaded: loaded, failed: error != nil) }
+                if symptoms.isEmpty { EmptyNote("No symptoms in the last 30 days", loaded: loaded, failed: error != nil) }
                 if !symptoms.isEmpty { SymptomChart(rows: symptoms) }
                 if !triggers.candidates.isEmpty {
                     Text("Often followed by symptoms").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
                     TriggerRows(result: triggers)
                 }
                 ForEach(symptoms.reversed().prefix(20)) { SymptomRowView(row: $0) }
+                newestNote(of: symptoms.count)
             } header: {
                 Text("Symptoms, last 30 days")
             } footer: {
@@ -162,7 +217,7 @@ private struct PatientBodyList: View {
                 }
             }
             Section {
-                if fluidDays.isEmpty { EmptyNote("No drinks logged", loaded: loaded, failed: error != nil) }
+                if fluidDays.isEmpty { EmptyNote("No drinks in the last 14 days", loaded: loaded, failed: error != nil) }
                 ForEach(fluidDays) { entry in
                     let over = patient.fluidLimitMl.map { entry.ml > $0 } ?? false
                     HStack {
@@ -179,7 +234,7 @@ private struct PatientBodyList: View {
                 if let limit = patient.fluidLimitMl { Text("Patient's limit: \(Int(limit)) ml a day.") }
             }
             Section("Weight") {
-                if weights.isEmpty { EmptyNote("No weigh-ins", loaded: loaded, failed: error != nil) }
+                if weights.isEmpty { EmptyNote("No weigh-ins in the last 90 days", loaded: loaded, failed: error != nil) }
                 ForEach(weights.reversed()) { w in
                     HStack {
                         Text(w.measuredAt, format: .dateTime.month().day().year())
@@ -190,7 +245,7 @@ private struct PatientBodyList: View {
                 }
             }
             Section("Workouts") {
-                if workouts.isEmpty { EmptyNote("No workouts", loaded: loaded, failed: error != nil) }
+                if workouts.isEmpty { EmptyNote("No workouts in the last 90 days", loaded: loaded, failed: error != nil) }
                 ForEach(workouts.reversed()) { w in
                     HStack {
                         VStack(alignment: .leading) {
@@ -209,6 +264,11 @@ private struct PatientBodyList: View {
             }
         }
         .task { await load() }
+    }
+
+    /// Says that a list is cut short; the chart above it has every reading.
+    @ViewBuilder private func newestNote(of count: Int) -> some View {
+        if count > 20 { Text("Newest 20 of \(count)").font(.footnote).foregroundStyle(.secondary) }
     }
 
     private func load() async {

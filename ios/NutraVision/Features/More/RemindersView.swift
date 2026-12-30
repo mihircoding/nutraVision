@@ -56,6 +56,16 @@ enum MealReminders {
     }
 }
 
+/// Shows a reminder that comes while the app is open; iOS drops it otherwise.
+final class ForegroundReminders: NSObject, UNUserNotificationCenterDelegate {
+    @MainActor static let shared = ForegroundReminders()
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
+    }
+}
+
 struct RemindersView: View {
     @State private var denied = false
 
@@ -79,6 +89,12 @@ struct RemindersView: View {
             }
         }
         .navigationTitle("Reminders")
+        // Notifications were turned off in Settings after a reminder was switched on: say why none comes.
+        .task {
+            guard MealReminders.meals.contains(where: { UserDefaults.standard.bool(forKey: MealReminders.enabledKey($0)) })
+            else { return }
+            denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        }
     }
 }
 

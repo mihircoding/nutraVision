@@ -5,7 +5,7 @@ import SwiftUI
 struct LogVitalView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.mgDl
+    @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.localDefault
     @State private var kind: VitalKind
     @State private var date = Date()
     @State private var systolic = ""
@@ -35,6 +35,9 @@ struct LogVitalView: View {
         let mg = unit.mgDl(fromEntered: v)
         return (10...1000).contains(mg) ? mg : nil
     }
+
+    /// Under 35 mg/dL is rare; the same number in mmol/L is common, and there it's a high reading, not a low one.
+    private var mayBeMmol: Bool { kind == .glucose && unit == .mgDl && (mgDl.map { $0 < 35 } ?? false) }
 
     private var canSave: Bool {
         switch kind {
@@ -75,6 +78,13 @@ struct LogVitalView: View {
                         Picker("When", selection: $context) {
                             ForEach(GlucoseContext.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
+                    }
+                }
+
+                if mayBeMmol {
+                    Section {
+                        Text("That's extremely low for mg/dL. Does your meter show mmol/L?").font(.subheadline)
+                        Button("Change to mmol/L") { unit = .mmolL }
                     }
                 }
 

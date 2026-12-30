@@ -248,10 +248,13 @@ final class Backend {
 
     /// Apple Health deletions: removes the rows imported from these Health samples.
     func deleteHealthWorkouts(userId: UUID, healthkitUuids: [String]) async throws {
-        guard !healthkitUuids.isEmpty else { return }
-        try await run {
-            try await client.from("workouts").delete().eq("user_id", value: userId)
-                .in("healthkit_uuid", values: healthkitUuids).execute()
+        // In batches: the ids go in the URL, which the server refuses when it gets too long.
+        for start in stride(from: 0, to: healthkitUuids.count, by: 100) {
+            let batch = Array(healthkitUuids[start..<min(start + 100, healthkitUuids.count)])
+            try await run {
+                try await client.from("workouts").delete().eq("user_id", value: userId)
+                    .in("healthkit_uuid", values: batch).execute()
+            }
         }
     }
 
@@ -276,10 +279,13 @@ final class Backend {
 
     /// Apple Health deletions: removes the rows imported from these Health samples.
     func deleteHealthWeights(userId: UUID, healthkitUuids: [String]) async throws {
-        guard !healthkitUuids.isEmpty else { return }
-        try await run {
-            try await client.from("weight_logs").delete().eq("user_id", value: userId)
-                .in("healthkit_uuid", values: healthkitUuids).execute()
+        // In batches: the ids go in the URL, which the server refuses when it gets too long.
+        for start in stride(from: 0, to: healthkitUuids.count, by: 100) {
+            let batch = Array(healthkitUuids[start..<min(start + 100, healthkitUuids.count)])
+            try await run {
+                try await client.from("weight_logs").delete().eq("user_id", value: userId)
+                    .in("healthkit_uuid", values: batch).execute()
+            }
         }
     }
 

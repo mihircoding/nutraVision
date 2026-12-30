@@ -1,3 +1,4 @@
+import AVFoundation
 import NutraCore
 import SwiftUI
 import UIKit
@@ -35,6 +36,16 @@ struct PhotoScanSheet: View {
                 case .capture:
                     if !aiConsent {
                         AIConsentView(onContinue: { aiConsent = true }, onCancel: { dismiss() })
+                    } else if [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) {
+                        // The system camera would open on a black screen and not say why.
+                        VStack(spacing: 12) {
+                            Text("Camera access is off. Allow it for NutraVision in Settings.").multilineTextAlignment(.center)
+                            Button("Open Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                            }
+                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        }
+                        .padding()
                     } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         CameraPicker(onImage: analyze, onCancel: { dismiss() }).ignoresSafeArea()
                     } else {

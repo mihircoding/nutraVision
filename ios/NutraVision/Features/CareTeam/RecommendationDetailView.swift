@@ -119,6 +119,7 @@ struct RecommendationDetailView: View {
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
+                if accept { await app.refresh() }  // it may have gone through with only the reply lost
             }
         }
     }
