@@ -47,11 +47,21 @@ final class Backend {
     // MARK: Auth
 
     /// `full_name` and `role` become the new profile through the `handle_new_user` trigger.
-    func signUp(email: String, password: String, fullName: String, role: Role) async throws {
-        try await run {
-            try await client.auth.signUp(email: email, password: password,
-                                         data: ["full_name": .string(fullName), "role": .string(role.rawValue)])
-        }
+    /// A doctor's specialty and license travel with the account, so they survive a lost connection or an
+    /// email confirmation; `AppModel` copies them to the profile on the first load (`signUpCredentials`).
+    func signUp(email: String, password: String, fullName: String, role: Role,
+                specialty: String? = nil, license: String? = nil) async throws {
+        var data: [String: AnyJSON] = ["full_name": .string(fullName), "role": .string(role.rawValue)]
+        if let specialty { data["specialty"] = .string(specialty) }
+        if let license { data["license_number"] = .string(license) }
+        let metadata = data
+        try await run { try await client.auth.signUp(email: email, password: password, data: metadata) }
+    }
+
+    var signUpCredentials: (specialty: String, license: String)? {
+        let data = client.auth.currentUser?.userMetadata
+        guard let license = data?["license_number"]?.stringValue, !license.isEmpty else { return nil }
+        return (data?["specialty"]?.stringValue ?? "", license)
     }
 
     func signIn(email: String, password: String) async throws {
@@ -134,9 +144,10 @@ final class Backend {
         }
     }
 
-    func insertFoodLogs(_ logs: [FoodLogRow]) async throws {
-        guard !logs.isEmpty else { return }
-        try await run { try await client.from("food_logs").insert(logs).execute() }
+    /// Returns the rows as saved: a retry keeps the ids of the first attempt.
+    @discardableResult
+    func insertFoodLogs(_ logs: [FoodLogRow]) async throws -> [FoodLogRow] {
+        try await insertOnce(logs, into: "food_logs", retries: foodLogRetries)
     }
 
     func updateFoodLog(_ log: FoodLogRow) async throws {
@@ -169,8 +180,9 @@ final class Backend {
         return query.isEmpty ? foods : foods.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
-    func insertCustomFood(_ food: CustomFoodRow) async throws {
-        try await run { try await client.from("custom_foods").insert(food).execute() }
+    @discardableResult
+    func insertCustomFood(_ food: CustomFoodRow) async throws -> CustomFoodRow {
+        try await insertOnce([food], into: "custom_foods", retries: customFoodRetries)[0]
     }
 
     /// Logged entries keep their own copy of the nutrients, so deleting a custom food leaves the diary as it is.
@@ -215,8 +227,9 @@ final class Backend {
         }
     }
 
-    func insertWorkout(_ workout: WorkoutRow) async throws {
-        try await run { try await client.from("workouts").insert(workout).execute() }
+    @discardableResult
+    func insertWorkout(_ workout: WorkoutRow) async throws -> WorkoutRow {
+        try await insertOnce([workout], into: "workouts", retries: workoutRetries)[0]
     }
 
     /// Apple Health imports: a workout already stored under the same `healthkit_uuid` is left as it is.
@@ -270,8 +283,9 @@ final class Backend {
         }
     }
 
-    func insertWeight(_ weight: WeightLogRow) async throws {
-        try await run { try await client.from("weight_logs").insert(weight).execute() }
+    @discardableResult
+    func insertWeight(_ weight: WeightLogRow) async throws -> WeightLogRow {
+        try await insertOnce([weight], into: "weight_logs", retries: weightRetries)[0]
     }
 
     func deleteWeight(id: UUID) async throws {
@@ -298,8 +312,9 @@ final class Backend {
         }
     }
 
-    func insertVital(_ vital: VitalLogRow) async throws {
-        try await run { try await client.from("vital_logs").insert(vital).execute() }
+    @discardableResult
+    func insertVital(_ vital: VitalLogRow) async throws -> VitalLogRow {
+        try await insertOnce([vital], into: "vital_logs", retries: vitalRetries)[0]
     }
 
     func deleteVital(id: UUID) async throws {
@@ -314,8 +329,9 @@ final class Backend {
         }
     }
 
-    func insertFluid(_ fluid: FluidLogRow) async throws {
-        try await run { try await client.from("fluid_logs").insert(fluid).execute() }
+    @discardableResult
+    func insertFluid(_ fluid: FluidLogRow) async throws -> FluidLogRow {
+        try await insertOnce([fluid], into: "fluid_logs", retries: fluidRetries)[0]
     }
 
     func deleteFluid(id: UUID) async throws {
@@ -332,8 +348,9 @@ final class Backend {
         }
     }
 
-    func insertSymptom(_ symptom: SymptomLogRow) async throws {
-        try await run { try await client.from("symptom_logs").insert(symptom).execute() }
+    @discardableResult
+    func insertSymptom(_ symptom: SymptomLogRow) async throws -> SymptomLogRow {
+        try await insertOnce([symptom], into: "symptom_logs", retries: symptomRetries)[0]
     }
 
     func deleteSymptom(id: UUID) async throws {
@@ -349,8 +366,9 @@ final class Backend {
         }
     }
 
-    func insertClinicalNote(_ note: ClinicalNoteRow) async throws {
-        try await run { try await client.from("clinical_notes").insert(note).execute() }
+    @discardableResult
+    func insertClinicalNote(_ note: ClinicalNoteRow) async throws -> ClinicalNoteRow {
+        try await insertOnce([note], into: "clinical_notes", retries: noteRetries)[0]
     }
 
     func deleteClinicalNote(id: UUID) async throws {
@@ -392,7 +410,8 @@ final class Backend {
                 row.isActive = false
                 try await client.from("diet_plans").insert(row).execute()
             }
-            if plan.isActive { try await activateDietPlan(id: plan.id) }
+            // Already active: activating again would put a doctor's old plan targets back on the profile.
+            if plan.isActive && updated.first?.isActive != true { try await activateDietPlan(id: plan.id) }
         }
     }
 
@@ -446,7 +465,7 @@ final class Backend {
 
     /// Doctor only, for an accepted patient; `status` must be pending.
     func sendRecommendation(_ recommendation: RecommendationRow) async throws {
-        try await run { try await client.from("recommendations").insert(recommendation).execute() }
+        try await insertOnce([recommendation], into: "recommendations", retries: recommendationRetries)
     }
 
     /// Applies targets or a plan to the patient's account in one transaction.
@@ -459,6 +478,36 @@ final class Backend {
             try await client.from("recommendations").update(["status": RecommendationStatus.declined])
                 .eq("id", value: id).execute()
         }
+    }
+
+    // MARK: Saving once
+
+    // What was last sent to each table without a success, so tapping Save again can't store it twice.
+    private let foodLogRetries = RetryMemory<FoodLogRow>()
+    private let customFoodRetries = RetryMemory<CustomFoodRow>()
+    private let workoutRetries = RetryMemory<WorkoutRow>()
+    private let weightRetries = RetryMemory<WeightLogRow>()
+    private let vitalRetries = RetryMemory<VitalLogRow>()
+    private let fluidRetries = RetryMemory<FluidLogRow>()
+    private let symptomRetries = RetryMemory<SymptomLogRow>()
+    private let noteRetries = RetryMemory<ClinicalNoteRow>()
+    private let recommendationRetries = RetryMemory<RecommendationRow>()
+
+    /// Inserts the rows (all or none). A retry of the same rows is sent with the ids of the first attempt; when
+    /// the server already has those, the first attempt was saved and only its reply got lost.
+    @discardableResult
+    private func insertOnce<Row: RetryableEntry & Encodable & Sendable>(
+        _ rows: [Row], into table: String, retries: RetryMemory<Row>
+    ) async throws -> [Row] {
+        guard !rows.isEmpty else { return [] }
+        let (sent, isRetry) = retries.attempt(rows)
+        try await run {
+            do {
+                try await client.from(table).insert(sent).execute()
+            } catch let error as PostgrestError where isRetry && error.code == "23505" {}
+        }
+        retries.succeeded()
+        return sent
     }
 
     // MARK: Errors

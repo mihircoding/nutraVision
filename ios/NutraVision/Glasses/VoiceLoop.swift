@@ -23,7 +23,19 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var cameraError: CameraSourceError?
     private(set) var isRunning = false
     /// The scan waiting for "add it" or "skip". ScanResultCard edits its grams through a binding.
-    var pending: [AnalyzedItem] = []
+    /// Removing the last item ends the scan; any other edit gives the user another 60 s.
+    var pending: [AnalyzedItem] = [] {
+        didSet {
+            guard state == .awaitingConfirm else { return }
+            if pending.isEmpty {
+                state = .idle
+                expiry?.cancel()
+                verdict = nil
+            } else {
+                discardAfter60s()
+            }
+        }
+    }
     /// The card's meal picker; on-screen Add uses it. Reset to the time-of-day meal for each scan.
     var selectedMeal: Meal = MealSlot.meal(at: Date())
     private(set) var pendingSource: FoodSource = .glassesAI

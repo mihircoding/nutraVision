@@ -4,9 +4,11 @@ import SwiftUI
 /// the patient stops sharing. Notes can be deleted but not edited, so the record stays honest.
 struct ClinicalNotesView: View {
     let patient: ProfileRow
+    /// Kept by the patient screen, so switching sections doesn't lose a half-written note.
+    @Binding var draft: String
 
     @State private var notes: [ClinicalNoteRow] = []
-    @State private var draft = ""
+    @State private var saveFailed = false
     @State private var saving = false
     @State private var loaded = false
     @State private var error: String?
@@ -34,7 +36,7 @@ struct ClinicalNotesView: View {
                 Text("Patients and other doctors can't see your notes.")
             }
             if let error {
-                Section { InlineError(message: error) { Task { await load() } } }
+                Section { InlineError(message: error) { Task { if saveFailed { await save() } else { await load() } } } }
             }
             Section("Notes") {
                 if loaded && notes.isEmpty { Text("No notes yet").foregroundStyle(.secondary) }
@@ -65,7 +67,7 @@ struct ClinicalNotesView: View {
     private func load() async {
         do {
             notes = try await Backend.shared.clinicalNotes(patientId: patient.id)
-            error = nil
+            if !saveFailed { error = nil }
         } catch {
             if Task.isCancelled { return }
             self.error = error.localizedDescription
@@ -79,12 +81,15 @@ struct ClinicalNotesView: View {
         defer { saving = false }
         let note = ClinicalNoteRow(doctorId: doctorId, patientId: patient.id, body: trimmed)
         do {
-            try await Backend.shared.insertClinicalNote(note)
-            notes.insert(note, at: 0)
+            let saved = try await Backend.shared.insertClinicalNote(note)
+            notes.removeAll { $0.id == saved.id }
+            notes.insert(saved, at: 0)
             draft = ""
             editing = false
+            saveFailed = false
             error = nil
         } catch {
+            saveFailed = true
             self.error = error.localizedDescription
         }
     }

@@ -10,6 +10,7 @@ extension VitalKind: Identifiable {
 extension BloodPressureCategory {
     var color: Color {
         switch self {
+        case .low: return Theme.moderation
         case .normal: return Theme.good
         case .elevated: return .yellow
         case .stage1: return Theme.moderation

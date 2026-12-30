@@ -7,6 +7,8 @@ struct FluidCard: View {
     @Environment(AppModel.self) private var app
     @State private var drinks: [FluidLogRow] = []
     @State private var busy = false
+    /// False until today's drinks arrive: a total that misses the earlier ones could hide going over a limit.
+    @State private var loaded = false
     @State private var error: String?
 
     private static let amounts = [150, 250, 500]
@@ -46,7 +48,7 @@ struct FluidCard: View {
                 Text("Over your daily limit of \(Int(limit)) ml.").font(.caption).foregroundStyle(Theme.bad)
             }
             if let error {
-                Text(error).font(.caption).foregroundStyle(Theme.bad)
+                InlineError(message: error) { Task { await load() } }
             }
         }
         .padding(12)
@@ -55,6 +57,7 @@ struct FluidCard: View {
     }
 
     private var totalText: String {
+        guard loaded else { return "–" }
         let t = Int(total.rounded())
         if let limit { return "\(t) / \(Int(limit)) ml" }
         return "\(t) ml today"
@@ -65,6 +68,7 @@ struct FluidCard: View {
         let day = Backend.dayInterval(Date())
         do {
             drinks = try await Backend.shared.fluids(userId: userId, from: day.start, to: day.end)
+            loaded = true
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -78,9 +82,10 @@ struct FluidCard: View {
         defer { busy = false }
         let row = FluidLogRow(userId: userId, loggedAt: Date(), ml: ml)
         do {
-            try await Backend.shared.insertFluid(row)
-            drinks.append(row)
+            let saved = try await Backend.shared.insertFluid(row)
+            drinks.append(saved)
             error = nil
+            if !loaded { await load() }
         } catch {
             self.error = error.localizedDescription
         }

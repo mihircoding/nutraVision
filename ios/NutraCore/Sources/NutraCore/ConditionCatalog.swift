@@ -1,19 +1,23 @@
 import Foundation
 
 public enum KeywordFlag: Sendable {
-  case gluten, highFodmap, pregnancyAvoid, eoeTriggers
+  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol
 
   // ponytail: word-start keyword match — misses unnamed ingredients and fused compounds like "wholewheat".
   public var keywords: [String] {
     switch self {
     case .gluten:
       return ["bread", "pasta", "wheat", "flour", "bagel", "pizza", "cracker", "cake", "cookie", "beer",
-              "barley", "rye", "couscous", "noodle", "tortilla"]
+              "barley", "rye", "couscous", "noodle", "tortilla", "spaghetti", "macaroni", "lasagna", "ravioli",
+              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry",
+              "donut", "doughnut", "biscuit", "waffle", "crouton", "panko", "sandwich", "seitan", "soy sauce",
+              "malt", "bulgur", "semolina", "farro", "spelt"]
     case .highFodmap:
       return ["onion", "garlic", "beans", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
               "wheat", "milk", "ice cream", "honey"]
     case .pregnancyAvoid:
-      return ["sushi", "sashimi", "raw", "unpasteurized", "deli", "salami", "pâté", "swordfish",
+      // Alcohol and raw animal foods are checked in `matches`.
+      return ["sushi", "sashimi", "unpasteurized", "deli", "salami", "pâté", "swordfish",
               "king mackerel", "shark", "tilefish"]
     case .eoeTriggers:
       // The six foods most often removed: milk, wheat, egg, soy, nuts, fish and shellfish.
@@ -21,6 +25,10 @@ public enum KeywordFlag: Sendable {
               "wheat", "bread", "pasta", "bagel", "pizza", "cracker", "noodle", "tortilla", "soy", "tofu", "edamame",
               "peanut", "almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut", "fish", "salmon", "tuna",
               "cod", "shrimp", "prawn", "crab", "lobster", "sushi"]
+    case .alcohol:
+      return ["beer", "beers", "ale", "lager", "stout", "wine", "wines", "champagne", "prosecco", "vodka", "whiskey",
+              "whisky", "bourbon", "tequila", "rum", "gin", "brandy", "cognac", "liquor", "liqueur", "sake",
+              "margarita", "mojito", "martini", "sangria"]
     }
   }
 
@@ -28,7 +36,10 @@ public enum KeywordFlag: Sendable {
   private var exceptions: [String] {
     switch self {
     case .eoeTriggers: return ["eggplant", "butternut"]
-    case .gluten, .highFodmap, .pregnancyAvoid: return []
+    case .gluten: return ["maltodextrin", "maltitol"]
+    case .highFodmap: return ["pearl"]
+    case .pregnancyAvoid: return ["delici", "delicata", "delight"]
+    case .alcohol: return []
     }
   }
 
@@ -36,7 +47,29 @@ public enum KeywordFlag: Sendable {
     let n = foodName.lowercased()
     if self == .gluten && (n.contains("gluten-free") || n.contains("gluten free")) { return false }
     let words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+      .map(String.init)
       .filter { word in !exceptions.contains { word.hasPrefix($0) } }
+    let text = words.joined(separator: " ")
+    switch self {
+    case .alcohol:
+      // Whole words: "rump" isn't rum and "ginger" isn't gin.
+      let harmless = ["root beer", "ginger beer", "ginger ale", "vinegar", "non alcoholic", "nonalcoholic",
+                      "alcohol free", "dealcoholized"]
+      return !harmless.contains { text.contains($0) } && words.contains { keywords.contains($0) }
+    case .pregnancyAvoid:
+      if KeywordFlag.alcohol.matches(foodName) { return true }
+      // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
+      let animal = ["fish", "shellfish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "oyster",
+                    "clam", "mussel", "scallop", "shrimp", "milk", "cheese"]
+      if words.contains("raw"), !text.contains("mushroom"),  // "Mushrooms, oyster, raw"
+         words.contains(where: { animal.contains($0) || ($0.hasSuffix("s") && animal.contains(String($0.dropLast()))) }) {
+        return true
+      }
+    case .gluten:
+      if ["root beer", "ginger beer", "spaghetti squash"].contains(where: { text.contains($0) }) { return false }
+    case .highFodmap, .eoeTriggers:
+      break
+    }
     return keywords.contains { keyword in
       let kw = keyword.split(separator: " ")
       guard !kw.isEmpty, words.count >= kw.count else { return false }
@@ -250,6 +283,7 @@ public enum ConditionCatalog {
         "Large amounts of red meat",
         "High-fat fried foods",
       ],
+      flag: .alcohol,
       samplePlan: SamplePlans.liver),
     Condition(
       id: "celiac", name: "Celiac disease", icon: "leaf.fill",

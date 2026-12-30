@@ -62,6 +62,15 @@ test('logging, editing and deleting a food; writing to someone else\'s diary is 
   assert.deepEqual([denied.status, denied.body.code], [403, '42501']);
 });
 
+test('sending the same entry twice is refused as a duplicate, so a retry never stores it again', async () => {
+  const token = await signIn('maria');
+  const row = { id: 'c0000000-0000-4000-8000-0000000000d1', user_id: MARIA, measured_at: '2026-01-02T08:00:00Z', kind: 'blood_pressure', systolic: 120, diastolic: 80 };
+  assert.equal((await call('POST', '/rest/v1/vital_logs', { token, body: [row] })).status, 201);
+  const again = await call('POST', '/rest/v1/vital_logs', { token, body: [row] });
+  assert.deepEqual([again.status, again.body.code], [409, '23505']);  // the code Backend.insertOnce looks for
+  assert.equal((await call('DELETE', `/rest/v1/vital_logs?id=eq.${row.id}`, { token })).status, 204);
+});
+
 test('a workout imported twice from Apple Health is stored once', async () => {
   const token = await signIn('maria');
   const row = { user_id: MARIA, started_at: '2026-01-02T08:00:00Z', kind: 'walking', duration_min: 30, kcal: 100, source: 'healthkit', healthkit_uuid: 'hk-1' };

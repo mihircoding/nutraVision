@@ -330,7 +330,7 @@ struct ProfileGoalsView: View {
                     Text("Save")
                 }
             }
-            .disabled(saving || saved || !draft.hasUsableBody)
+            .disabled(saving || !draft.hasUsableBody)
         }
         .navigationTitle("Profile & Goals")
         .keyboardDoneButton()
@@ -341,9 +341,14 @@ struct ProfileGoalsView: View {
     }
 
     private func save() async {
-        let sent = draft
         saving = true
         error = nil
+        await Keyboard.commit()
+        guard draft.hasUsableBody else {
+            saving = false  // the form now says which number is wrong
+            return
+        }
+        let sent = draft
         do {
             try await app.saveProfile(sent)
             saved = draft == sent  // something typed while it was saving still needs saving

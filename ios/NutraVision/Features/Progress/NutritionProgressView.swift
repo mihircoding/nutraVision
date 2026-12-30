@@ -102,7 +102,7 @@ struct NutritionProgressView: View {
             if addExercise {
                 workouts = try await Backend.shared.workouts(userId: userId, from: range.start, to: range.end)
             }
-            if Task.isCancelled { return }
+            guard !Task.isCancelled, range == visibleRange else { return }  // moved to another month meanwhile
             kcalByDay = Dictionary(grouping: logs, by: { DayKey.key(for: $0.loggedAt) })
                 .mapValues { $0.reduce(0) { $0 + $1.total.kcal } }
             var days: [String: DayModel] = [:]

@@ -457,3 +457,33 @@ struct RecommendationRow: Codable, Identifiable, Equatable {
         case respondedAt = "responded_at"
     }
 }
+
+// MARK: - Retrying a save
+
+extension FoodLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension WorkoutRow: RetryableEntry {
+    var entryDate: Date? { get { startedAt } set { if let newValue { startedAt = newValue } } }
+}
+extension WeightLogRow: RetryableEntry {
+    var entryDate: Date? { get { measuredAt } set { if let newValue { measuredAt = newValue } } }
+}
+extension VitalLogRow: RetryableEntry {
+    var entryDate: Date? { get { measuredAt } set { if let newValue { measuredAt = newValue } } }
+}
+extension FluidLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension SymptomLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension ClinicalNoteRow: RetryableEntry {
+    var entryDate: Date? { get { createdAt } set { if let newValue { createdAt = newValue } } }
+}
+extension CustomFoodRow: RetryableEntry {
+    var entryDate: Date? { get { nil } set {} }
+}
+extension RecommendationRow: RetryableEntry {
+    var entryDate: Date? { get { nil } set {} }
+}

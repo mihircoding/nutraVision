@@ -29,6 +29,33 @@ final class ConditionCatalogTests: XCTestCase {
     }
     XCTAssertEqual(ConditionCatalog.calorieMethod.url.scheme, "https")
   }
+  func testGlutenInFoodsNamedWithoutWheat() {
+    for food in ["Spaghetti, cooked", "Soy sauce", "Ramen", "Butter croissant", "Pretzels", "Turkey sandwich", "Malted milk", "Beer"] {
+      XCTAssertTrue(KeywordFlag.gluten.matches(food), food)
+    }
+    for food in ["Root beer", "Maltodextrin", "Soy milk", "Spaghetti squash", "Pearl millet"] {
+      XCTAssertFalse(KeywordFlag.gluten.matches(food), food)
+    }
+  }
+  func testAlcoholInPregnancyAndLiverDisease() {
+    for food in ["Red wine", "Vodka", "Rum and coke", "Gin & tonic", "Beer, light"] {
+      XCTAssertTrue(KeywordFlag.alcohol.matches(food), food)
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+    for food in ["Beef rump steak", "Ginger tea", "Ginger ale", "Root beer", "Red wine vinegar", "Non-alcoholic beer", "Kale salad", "Winesap apple"] {
+      XCTAssertFalse(KeywordFlag.alcohol.matches(food), food)
+      XCTAssertFalse(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+    XCTAssertEqual(ConditionCatalog.condition(id: "liver").flag, .alcohol)
+  }
+  func testRawProduceIsFineInPregnancyButRawAnimalFoodsAreNot() {
+    for food in ["Apples, raw", "Apple, Red Delicious", "Eggplant, raw", "Delicata squash", "Mushrooms, oyster, raw", "Lambsquarters, raw"] {
+      XCTAssertFalse(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+    for food in ["Egg, whole, raw", "Oysters, raw", "Raw milk", "Fish, tuna, raw", "Deli turkey"] {
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+  }
   func testKeywordFlags() {
     XCTAssertTrue(KeywordFlag.gluten.matches("Whole Wheat Bread"))
     XCTAssertFalse(KeywordFlag.gluten.matches("Brown rice"))

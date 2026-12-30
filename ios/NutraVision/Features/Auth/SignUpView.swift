@@ -8,7 +8,6 @@ struct SignUpView: View {
         ProcessInfo.processInfo.arguments.contains("-UITests") ? .password : .newPassword
     }
 
-    @Environment(AppModel.self) private var app
     @State private var role: Role = .patient
     @State private var fullName = ""
     @State private var email = ""
@@ -69,17 +68,15 @@ struct SignUpView: View {
         error = nil
         notice = nil
         let email = email.trimmingCharacters(in: .whitespaces)
-        if role == .doctor {
-            app.pendingDoctorCredentials = .init(email: email, specialty: specialty, license: license)
-        }
         do {
             try await Backend.shared.signUp(email: email, password: password,
-                                            fullName: fullName.trimmingCharacters(in: .whitespaces), role: role)
+                                            fullName: fullName.trimmingCharacters(in: .whitespaces), role: role,
+                                            specialty: role == .doctor ? specialty.trimmingCharacters(in: .whitespaces) : nil,
+                                            license: role == .doctor ? license.trimmingCharacters(in: .whitespaces) : nil)
             if Backend.shared.userId == nil {
                 notice = "Check your email to confirm your account, then sign in."
             }
         } catch {
-            app.pendingDoctorCredentials = nil
             self.error = error.localizedDescription
         }
         busy = false

@@ -1,20 +1,22 @@
 import Foundation
 
-/// AHA/ACC 2017 adult blood pressure categories.
+/// AHA/ACC 2017 adult blood pressure categories, plus low (under 90/60).
 public enum BloodPressureCategory: Int, Sendable, Comparable, CaseIterable {
-  case normal, elevated, stage1, stage2, crisis
+  case low, normal, elevated, stage1, stage2, crisis
 
   /// The higher of the two numbers' categories decides.
   public static func classify(systolic: Int, diastolic: Int) -> BloodPressureCategory {
     if systolic > 180 || diastolic > 120 { return .crisis }
     if systolic >= 140 || diastolic >= 90 { return .stage2 }
     if systolic >= 130 || diastolic >= 80 { return .stage1 }
+    if systolic < 90 || diastolic < 60 { return .low }
     if systolic >= 120 { return .elevated }
     return .normal
   }
 
   public var title: String {
     switch self {
+    case .low: return "Low"
     case .normal: return "Normal"
     case .elevated: return "Elevated"
     case .stage1: return "High (stage 1)"
@@ -86,6 +88,8 @@ public enum VitalFlags {
     if stage2 > 0 {
       out.append("Blood pressure 140/90 or higher on \(stage2) of \(bp.count) readings")
     }
+    let low = bp.filter { $0 == .low }.count
+    if low > 0 { out.append("Blood pressure under 90/60 \(times(low))") }
     let g = glucose.map { GlucoseCategory.classify(mgDl: $0.mgDl, context: $0.context) }
     let lows = g.filter { $0 <= .low }.count
     if lows > 0 { out.append("Low glucose (under 70) \(times(lows))") }

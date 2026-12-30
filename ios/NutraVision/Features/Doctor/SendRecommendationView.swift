@@ -49,12 +49,19 @@ struct SendRecommendationView: View {
                     Section { InlineError(message: error) { send() } }
                 }
             }
+            .keyboardDoneButton()
             .navigationTitle("Recommend")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") { send() }.disabled(sending || !canSend)
+                    Button("Send") {
+                        sending = true
+                        Task {
+                            await Keyboard.commit()  // or the patient gets the number from before the last edit
+                            send()
+                        }
+                    }.disabled(sending || !canSend)
                 }
             }
         }
@@ -118,6 +125,7 @@ struct SendRecommendationView: View {
     private func send() {
         guard let doctorId = Backend.shared.userId else {
             error = "You are signed out. Sign in again to send."
+            sending = false
             return
         }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -77,8 +77,8 @@ struct LogWeightView: View {
                     let isNewest = latest.map { cal.startOfDay(for: date) >= cal.startOfDay(for: $0.measuredAt) } ?? true
                     let weightRow = WeightLogRow(userId: userId, measuredAt: date, weightKg: kg,
                                                  source: .manual, healthkitUuid: nil)
-                    try await Backend.shared.insertWeight(weightRow)
-                    await HealthSync.shared.save(weightRow)
+                    let saved = try await Backend.shared.insertWeight(weightRow)
+                    await HealthSync.shared.save(saved)
                     inserted = true
                     newest = isNewest
                 }

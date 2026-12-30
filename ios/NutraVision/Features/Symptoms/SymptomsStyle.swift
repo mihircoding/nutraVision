@@ -16,16 +16,17 @@ enum SymptomDiary {
 
     /// Patient-facing advice for an entry, or nil when there's nothing urgent to say.
     static func advice(symptoms: Set<Symptom>, severity: Int) -> String? {
+        var advice: [String] = []
         if symptoms.contains(.foodStuck) {
-            return "If food is stuck and you can't swallow your own saliva, or it hurts to breathe, go to the emergency room now. Don't try to force it down with more food or drink. Tell your doctor about any episode, even one that cleared."
+            advice.append("If food is stuck and you can't swallow your own saliva, or it hurts to breathe, go to the emergency room now. Don't try to force it down with more food or drink. Tell your doctor about any episode, even one that cleared.")
         }
         if symptoms.contains(.bloodInStool) {
-            return "Tell your doctor about blood in your stool. Get urgent care if there's a lot of it, or you feel faint, dizzy or very weak."
+            advice.append("Tell your doctor about blood in your stool. Get urgent care if there's a lot of it, or you feel faint, dizzy or very weak.")
         }
         if severity >= SymptomSeverity.severe {
-            return "Severe pain that doesn't ease, or that comes with a fever, vomiting or a hard, swollen belly, needs urgent care. Otherwise, let your doctor know if it keeps happening."
+            advice.append("Severe pain that doesn't ease, or that comes with a fever, vomiting or a hard, swollen belly, needs urgent care. Otherwise, let your doctor know if it keeps happening.")
         }
-        return nil
+        return advice.isEmpty ? nil : advice.joined(separator: "\n\n")
     }
 }
 

@@ -125,9 +125,15 @@ struct LogVitalView: View {
         case .bloodPressure:
             guard let sys, let dia else { return nil }
             let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia)
-            let text: String? = c == .crisis
-                ? "Wait 5 minutes and measure again. If it's still over 180/120, contact your doctor now. If you also have chest pain, shortness of breath, back pain, numbness, weakness, trouble speaking or vision changes, call 911."
-                : nil
+            let text: String?
+            switch c {
+            case .crisis:
+                text = "Wait 5 minutes and measure again. If it's still over 180/120, contact your doctor now. If you also have chest pain, shortness of breath, back pain, numbness, weakness, trouble speaking or vision changes, call 911."
+            case .low:
+                text = "Under 90/60 is normal for some people. If you feel dizzy or lightheaded, sit or lie down, and tell your doctor. For fainting, confusion, chest pain, trouble breathing or cold, clammy skin, call 911."
+            case .normal, .elevated, .stage1, .stage2:
+                text = nil
+            }
             return (c.title, c.color, text)
         case .glucose:
             guard let mgDl else { return nil }
@@ -139,7 +145,7 @@ struct LogVitalView: View {
             case .veryLow:
                 text = "Treat it now: 15 g of fast-acting carbs, then check again in 15 minutes. If you can't safely eat or drink, someone should give glucagon or call 911."
             case .veryHigh:
-                text = "Follow your care plan. Check for ketones if you've been told to, and contact your doctor if it stays this high."
+                text = "Follow your care plan. Check for ketones if you've been told to, and contact your doctor if it stays this high. If you're vomiting, confused, very drowsy, breathing fast, or your breath smells fruity, call 911 or go to the emergency room."
             case .inRange, .high:
                 text = nil
             }

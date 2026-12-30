@@ -26,10 +26,19 @@ struct OnboardingView: View {
                         if step > 0 { Button("Back") { step -= 1 } }
                         Spacer()
                         if step < 2 {
-                            Button("Next") { step += 1 }.disabled(!bodyComplete(binding.wrappedValue))
+                            Button("Next") {
+                                Task {
+                                    await Keyboard.commit()
+                                    if let draft, bodyComplete(draft) { step = min(step + 1, 2) }
+                                }
+                            }.disabled(!bodyComplete(binding.wrappedValue))
                         } else {
                             Button {
-                                Task { await finish(binding.wrappedValue) }
+                                saving = true
+                                Task {
+                                    await Keyboard.commit()
+                                    if let draft { await finish(draft) } else { saving = false }
+                                }
                             } label: {
                                 if saving { ProgressView() } else { Text("Finish") }
                             }

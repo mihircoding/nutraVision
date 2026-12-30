@@ -37,11 +37,6 @@ final class AppModel {
         }
     }
 
-    struct DoctorCredentials { var email: String; var specialty: String; var license: String }
-    /// Set by sign-up before the account exists; written to that doctor's profile on first load (retried by
-    /// refresh()). Matched by email so it never lands on another account signed in on the same device.
-    var pendingDoctorCredentials: DoctorCredentials?
-
     var targets: Targets { profile?.targets ?? .defaults }
 
     /// The calorie target, plus today's exercise when the profile adds it back.
@@ -82,7 +77,6 @@ final class AppModel {
                 today = nil
                 banner = nil
                 choosingNewPassword = false  // the sheet can't save without a session
-                pendingDoctorCredentials = nil
                 UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
                 DiaryExport.removeFiles()
                 phase = .signedOut
@@ -170,12 +164,12 @@ final class AppModel {
             var profile = try await Backend.shared.profile(id: userId)
             startupLog.debug("load: profile arrived after \(Date().timeIntervalSince(started), format: .fixed(precision: 1))s")
             try Task.checkCancellation()  // signed out (or switched user) while fetching
-            if profile.role == .doctor, let creds = pendingDoctorCredentials,
-               creds.email.caseInsensitiveCompare(profile.email) == .orderedSame {
+            // First load after a doctor signed up (retried by refresh()).
+            if profile.role == .doctor, (profile.licenseNumber ?? "").isEmpty,
+               userId == Backend.shared.userId, let creds = Backend.shared.signUpCredentials {
                 profile.specialty = creds.specialty
                 profile.licenseNumber = creds.license
                 try await Backend.shared.updateProfile(profile)
-                pendingDoctorCredentials = nil
                 try Task.checkCancellation()  // a sign-out during the update must not bring the doctor tabs back
             }
             banner = nil

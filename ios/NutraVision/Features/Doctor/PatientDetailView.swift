@@ -17,6 +17,7 @@ struct PatientDetailView: View {
     @State private var exporting = false
     @State private var exportError: String?
     @State private var sentCount = 0
+    @State private var noteDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,7 +37,7 @@ struct PatientDetailView: View {
             case .plan:
                 PatientPlanHistory(userId: patient.id).id(sentCount)  // reload after sending
             case .notes:
-                ClinicalNotesView(patient: patient)
+                ClinicalNotesView(patient: patient, draft: $noteDraft)
             }
         }
         .navigationTitle(patient.fullName.isEmpty ? patient.email : patient.fullName)

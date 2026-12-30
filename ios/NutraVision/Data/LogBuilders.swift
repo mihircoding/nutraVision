@@ -27,8 +27,8 @@ extension AppModel {
     /// Inserts the rows, then refreshes today so Dashboard and Diary show them. A failed refresh is not an
     /// error: the rows are saved, and a retry would duplicate them.
     func addLogs(_ rows: [FoodLogRow]) async throws {
-        try await Backend.shared.insertFoodLogs(rows)
-        for row in rows { await HealthSync.shared.save(row) }  // best-effort, never throws
+        let saved = try await Backend.shared.insertFoodLogs(rows)
+        for row in saved { await HealthSync.shared.save(row) }  // best-effort, never throws
         try? await reloadToday()
     }
 

@@ -11,6 +11,12 @@ final class VitalsTests: XCTestCase {
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 180, diastolic: 110), .stage2)
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 181, diastolic: 100), .crisis)
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 150, diastolic: 121), .crisis)
+    XCTAssertEqual(BloodPressureCategory.classify(systolic: 70, diastolic: 40), .low)
+    XCTAssertEqual(BloodPressureCategory.classify(systolic: 110, diastolic: 55), .low)
+    XCTAssertEqual(BloodPressureCategory.classify(systolic: 90, diastolic: 60), .normal)
+    XCTAssertEqual(BloodPressureCategory.classify(systolic: 85, diastolic: 95), .stage2)  // high outranks low
+    XCTAssertEqual(VitalFlags.flags(bloodPressure: [(82, 50), (118, 76)], glucose: [], fluidDays: [], fluidLimitMl: nil),
+                   ["Blood pressure under 90/60 once"])
   }
 
   func testGlucoseTargetsDependOnContext() {
