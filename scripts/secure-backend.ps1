@@ -1,0 +1,76 @@
+# Secures the live backend before release. Run from the project folder on Windows:
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\secure-backend.ps1
+#
+# 1. Gives the demo accounts a new password (the one in supabase/seed.sql is public) and signs out old sessions.
+# 2. Deploys the current food-search and analyze-food functions and removes the old Gemini keys.
+# 3. Saves the secrets that the GitHub tests need to sign in.
+#
+# You type the password at a hidden prompt. It goes only to Supabase and to GitHub's encrypted secrets, through
+# a temporary file that is deleted at the end. Running it again is safe.
+
+param(
+    [string]$Ref = "fhuqvjediuhpjzflskgo",
+    [string]$Repo = "mihircoding/nutraVision"
+)
+
+$ErrorActionPreference = "Stop"
+Set-Location (Split-Path $PSScriptRoot -Parent)
+
+function Step($text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
+function Sb { & npx -y supabase @args; if ($LASTEXITCODE -ne 0) { throw "supabase $($args[0]) $($args[1]) failed" } }
+function Plain($secure) {
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+Step "1/5  Choose a new password for the demo accounts"
+Write-Host "At least 10 letters and digits. Keep it: Apple's reviewers need it to sign in."
+while ($true) {
+    $password = Plain (Read-Host "New demo password" -AsSecureString)
+    if ($password -cnotmatch '^[A-Za-z0-9]{10,64}$') { Write-Host "Use 10 to 64 letters and digits only." -ForegroundColor Yellow; continue }
+    if ($password -ceq (Plain (Read-Host "Type it again" -AsSecureString))) { break }
+    Write-Host "Those didn't match. Try again." -ForegroundColor Yellow
+}
+
+Step "2/5  Log in to Supabase (a browser tab opens)"
+Sb login
+
+$temp = Join-Path ([IO.Path]::GetTempPath()) ("nutravision-" + [Guid]::NewGuid())
+New-Item -ItemType Directory $temp | Out-Null
+try {
+    Step "3/5  Change the demo password and sign out old sessions"
+    $sql = Join-Path $temp "password.sql"
+    [IO.File]::WriteAllText($sql, @"
+with changed as (
+  update auth.users
+     set encrypted_password = extensions.crypt('$password', extensions.gen_salt('bf'))
+   where email like '%@nutravision.demo'
+  returning id
+), signed_out as (
+  delete from auth.sessions where user_id in (select id from changed) returning 1
+)
+select count(*) as demo_accounts_changed from changed;
+"@)
+    Sb db query "--remote=$Ref" --file $sql --yes
+
+    Step "4/5  Deploy the food functions and remove the Gemini keys"
+    Sb functions deploy food-search analyze-food "--remote=$Ref" --use-api --yes
+    $secrets = (Sb secrets list "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
+    $gemini = @($secrets | Where-Object { $_.name -like "GEMINI_*" } | ForEach-Object { $_.name })
+    if ($gemini) { Sb secrets unset @gemini "--remote=$Ref" --yes }
+
+    Step "5/5  Save the secrets for the GitHub tests"
+    # The list also holds the secret service key, so it's never printed; only the public one is used.
+    $keys = (Sb projects api-keys "--remote=$Ref" --output json) -join "`n" | ConvertFrom-Json
+    $anon = @($keys | Where-Object { $_.name -eq "anon" })[0].api_key
+    if (-not $anon) { throw "Couldn't find the project's anon key" }
+    $envFile = Join-Path $temp "github.env"
+    [IO.File]::WriteAllText($envFile, "SUPABASE_URL=https://$Ref.supabase.co`nSUPABASE_ANON_KEY=$anon`nDEMO_PASSWORD=$password`n")
+    & gh secret set --repo $Repo --env-file $envFile
+    if ($LASTEXITCODE -ne 0) { throw "gh secret set failed" }
+} finally {
+    Remove-Item -Recurse -Force $temp
+}
+
+Write-Host "`nAll done. Go back to Claude and choose 'Done, continue'." -ForegroundColor Green
