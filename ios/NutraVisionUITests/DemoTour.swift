@@ -144,7 +144,7 @@ final class DemoTour: XCTestCase {
         emailField.typeText(email)
         let password = app.secureTextFields["Password"]
         password.tap()
-        password.typeText("demo1234")  // supabase/seed.sql
+        password.typeText(DemoAccount.password)
         pause(1)
         _ = RelaunchTests.submitSignIn(in: app)
         let notNow = app.buttons["Not Now"]  // iOS offers to save the password

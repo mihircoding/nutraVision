@@ -23,9 +23,13 @@ Server (commands are in `docs/BACKEND-SETUP.md`):
   update auth.users
      set encrypted_password = extensions.crypt('<new password>', extensions.gen_salt('bf'))
    where email like '%@nutravision.demo';
+
+  -- Sign out anyone who got in with the old password.
+  delete from auth.sessions
+   where user_id in (select id from auth.users where email like '%@nutravision.demo');
   ```
 
-  Don't commit the new one. Put it only in App Store Connect's review information. The UI tests that sign in to the demo accounts use the old password and will fail until they get the new one from a secret.
+  Don't commit the new one. Put it only in App Store Connect's review information. For the UI tests, also save it as the `DEMO_PASSWORD` Actions secret in the GitHub repo; use only letters and digits. CI blanks it out of the logs it publishes.
 
 Website (privacy policy and support page, in `site/`):
 

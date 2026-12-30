@@ -6,7 +6,6 @@ import XCTest
 /// DEMO_BACKEND=1, i.e. when the app was built against a seeded Supabase project.
 final class ScreenTourTests: XCTestCase {
     private let app = XCUIApplication()
-    private let demoPassword = "demo1234"  // supabase/seed.sql
 
     override func setUp() {
         continueAfterFailure = false
@@ -223,7 +222,7 @@ final class ScreenTourTests: XCTestCase {
         emailField.typeText(email)
         let passwordField = app.secureTextFields["Password"]
         passwordField.tap()
-        passwordField.typeText(demoPassword)
+        passwordField.typeText(DemoAccount.password)
         XCTAssertTrue(RelaunchTests.submitSignIn(in: app), "sign-in did not reach the tab bar, even after a retry")
         dismissSavePasswordPrompt()
     }

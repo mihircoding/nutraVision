@@ -67,7 +67,7 @@ final class RelaunchTests: XCTestCase {
         email.typeText("maria@nutravision.demo")  // supabase/seed.sql
         let password = app.secureTextFields["Password"]
         password.tap()
-        password.typeText("demo1234")
+        password.typeText(DemoAccount.password)
         XCTAssertTrue(Self.submitSignIn(in: app), "sign-in did not reach the tab bar, even after a retry")
     }
 

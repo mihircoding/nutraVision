@@ -26,6 +26,9 @@ jobs:
       # project isn't hard-coded in the public repo. Unset -> app builds with placeholders.
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      # The demo accounts' password (letters and digits). A real secret, and anyone can download the test logs,
+      # so the test steps blank it out in case Xcode ever writes it there.
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -135,6 +138,7 @@ jobs:
             --predicate 'subsystem == "com.nutravision.app"' > ../screenshots/app-log.txt 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots" \
+          TEST_RUNNER_DEMO_PASSWORD="$DEMO_PASSWORD" \
           TEST_RUNNER_DEMO_BACKEND="${DEMO_BACKEND:-0}" xcodebuild test \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
@@ -143,7 +147,7 @@ jobs:
             -only-testing:NutraVisionUITests \
             -skip-testing:NutraVisionUITests/DemoTour \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
+            2>&1 | perl -pe 'BEGIN { $| = 1; $p = $ENV{DEMO_PASSWORD} // "" } s/\Q$p\E/***/g if length $p' | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
 
       # A screen recording of DemoTour, a paced walk through the patient and doctor screens.
       # Best effort: a failed recording doesn't fail the build.
@@ -157,6 +161,7 @@ jobs:
           xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force ../demo/nutravision-demo.mp4 &
           REC=$!
           sleep 3
+          TEST_RUNNER_DEMO_PASSWORD="$DEMO_PASSWORD" \
           TEST_RUNNER_DEMO_BACKEND=1 xcodebuild test \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
@@ -164,7 +169,7 @@ jobs:
             -derivedDataPath build \
             -only-testing:NutraVisionUITests/DemoTour \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | tee demo.log | grep -E "error:|Test Case|\*\* TEST" || true
+            2>&1 | perl -pe 'BEGIN { $| = 1; $p = $ENV{DEMO_PASSWORD} // "" } s/\Q$p\E/***/g if length $p' | tee demo.log | grep -E "error:|Test Case|\*\* TEST" || true
           kill -INT $REC
           wait $REC || true
           ls -lh ../demo
