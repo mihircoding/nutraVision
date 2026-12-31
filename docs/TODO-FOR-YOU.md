@@ -33,8 +33,9 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
 - **The explainer video** in `videos/nutravision-explainer` spends a scene on Meta glasses, which version 1 doesn't support. Cut or change that
   scene before you post it.
-- **Hospitals.** To handle patient data for a US hospital you need signed HIPAA agreements. Supabase offers one only as a paid add-on on its Team and Enterprise plans, so the free setup is fine for people tracking their own food but not for a hospital. Ask a lawyer before a hospital uses it.
+- **Selling to clinics and people.** [SELLING.md](SELLING.md) has the order I'd do it in, what each needs, and the features still missing. The two
+  big ones: a clinic's patients need signed HIPAA agreements and paid hosting, and an FDA lawyer should look at the warnings before you charge.
 - **Time zones.** A doctor sees a patient's days in the doctor's own time zone, and the app says so. If your doctors and patients live in different zones, tell Claude to store each patient's zone. That needs a small database change, which needs your OK.
 - **Backups.** The Free plan has none. If the database is lost, so is everyone's diary.
-- **FSA/HSA.** The app is free, so there's nothing to reimburse yet. If you plan to charge, read [FSA-HSA.md](FSA-HSA.md) first: no one can
+- **FSA/HSA.** The app is free, so there's nothing to reimburse yet. Before you charge people, read [FSA-HSA.md](FSA-HSA.md): no one can
   approve an app for it, but a paid plan for a diagnosed condition can qualify with a doctor's letter.
