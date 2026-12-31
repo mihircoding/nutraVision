@@ -60,6 +60,14 @@ struct DashboardView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    // A smart scale's reading arrives without the form that would warn about it.
+                    if let gain = RapidWeightGain.find(in: weights.map(\.weighIn), conditions: app.profile?.conditions ?? [], now: Date()) {
+                        Label(gain.advice { weightUnit.format(kg: $0) }, systemImage: "exclamationmark.octagon.fill")
+                            .font(.subheadline).foregroundStyle(Theme.bad)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Theme.bad.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    }
                     ring
                     handsFreeButton
                         .buttonStyle(.borderedProminent)

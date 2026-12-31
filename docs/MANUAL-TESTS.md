@@ -249,5 +249,5 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N20 (P1) Check again after a low.** Vitals > + > Blood sugar, type 62 mg/dL, tap **Remind me in 15 minutes**, lock the phone.
   **Expect:** the reminder comes after 15 minutes. Do it again, then log 100: no reminder comes.
 - [ ] **N21 (P1) Sudden weight gain.** As a patient with heart disease, CKD or liver disease, log a weight for yesterday, then one 2 kg (5 lb)
-  higher for today. **Expect:** a warning to call your doctor, the same text at the top of Weight, and an urgent flag in the doctor's list.
+  higher for today. **Expect:** a warning to call your doctor, the same text on the Dashboard and at the top of Weight, and an urgent flag in the doctor's list.
   Log yesterday's weight again for today: the flag goes away.
