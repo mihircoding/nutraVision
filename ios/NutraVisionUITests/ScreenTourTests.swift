@@ -185,6 +185,53 @@ final class ScreenTourTests: XCTestCase {
         XCTAssertTrue(banana.waitForNonExistence(timeout: 15), "the deleted banana is still in the diary")
     }
 
+    /// A barcode typed by hand finds the product (the simulator has no camera). Nothing is saved.
+    func testTypedBarcode() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["Add"].tap()
+        let barcode = app.buttons["Barcode"].firstMatch
+        XCTAssertTrue(barcode.waitForExistence(timeout: 5))
+        barcode.tap()
+        let number = app.textFields["Barcode number"]
+        XCTAssertTrue(number.waitForExistence(timeout: 5), "there's nowhere to type the barcode")
+        let lookUp = app.buttons["Look up"]
+        number.tap()
+        number.typeText("12345")
+        XCTAssertFalse(lookUp.isEnabled, "looks up an incomplete barcode")
+        number.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue
+                        + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "012345678905")
+        snap("45-type-barcode")
+        lookUp.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 15), "the product didn't open")
+        XCTAssertTrue(app.staticTexts["Instant Oatmeal"].exists, "opened another product")
+        snap("46-barcode-product")
+    }
+
+    /// A photo chosen from the library is analyzed like one from the camera. Nothing is saved.
+    func testChoosePhoto() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["Add"].tap()
+        let scan = app.buttons["Photo scan"].firstMatch
+        XCTAssertTrue(scan.waitForExistence(timeout: 5))
+        scan.tap()
+        let agree = app.buttons["Continue"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "photos could go to the AI without asking")
+        XCTAssertFalse(app.buttons["Choose a photo"].exists, "a photo can be chosen before agreeing")
+        agree.tap()
+        let choose = app.buttons["Choose a photo"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        // The simulator comes with a few sample photos.
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 30), "the photo picker shows no photos")
+        sleep(1)
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["Oatmeal"].waitForExistence(timeout: 30), "the photo wasn't analyzed")
+        snap("47-photo-result")
+    }
+
     /// Logs a weight in pounds (the simulator's region is the US), sees it in pounds, then deletes it.
     func testWeightInPounds() throws {
         try requireBackend()

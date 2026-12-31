@@ -89,7 +89,8 @@ final class HealthSync {
         let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
                                                     anchor: loadAnchor(Self.bodyMassAnchorPrefix + userId.uuidString))
         let result = try await query.result(for: store)
-        let rows = result.addedSamples.filter { !isOwn($0) }.map { s in
+        // The database refuses a weight of 0, and one refused row would block every later import.
+        let rows = result.addedSamples.filter { !isOwn($0) && $0.quantity.doubleValue(for: .gramUnit(with: .kilo)) > 0 }.map { s in
             WeightLogRow(userId: userId, measuredAt: s.startDate,
                          weightKg: s.quantity.doubleValue(for: .gramUnit(with: .kilo)),
                          source: .healthkit, healthkitUuid: s.uuid.uuidString)

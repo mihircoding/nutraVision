@@ -54,3 +54,22 @@ test("recorded fixtures map without NaN", async () => {
     for (const item of foods.map(fdcFoodToItem)) for (const v of Object.values(item.per_serving)) assert.ok(Number.isFinite(v));
   }
 });
+
+test("kilojoules entered as calories are converted; real calories never are", () => {
+  const fdc = (kcal: number, protein = 0, carbs = 0, fat = 0) => fromFdc([[1008, kcal], [1003, protein], [1005, carbs], [1004, fat]]
+    .map(([nutrientId, value]) => ({ nutrientId, value }))).kcal;
+  assert.equal(fdc(1580, 13, 68, 7), 377.6);  // oatmeal: 45 g showed 711 kcal
+  assert.equal(fdc(1580), 377.6);             // nothing holds more than 900 kcal per 100 g
+  assert.equal(fdc(420, 3, 20, 1), 100.4);    // possible as calories, but four times what the food adds up to
+  assert.equal(fdc(929, 0, 0, 100), 929);     // oil, from a rounded label
+  assert.equal(fdc(378, 13, 68, 7), 378);
+  assert.equal(fdc(231), 231);                // spirits: the calories are alcohol, not in the macros
+  assert.equal(fdc(29, 0.2, 1.6), 29);        // light beer
+  assert.equal(fromOff({ "energy-kcal_100g": 1580, proteins_100g: 13, carbohydrates_100g: 68, fat_100g: 7 }).kcal, 377.6);
+});
+
+test("a serving that only repeats its weight is shown once", () => {
+  const food = { fdcId: 1, description: "OATMEAL", dataType: "Branded", servingSize: 45, servingSizeUnit: "GRM", foodNutrients: [] };
+  assert.equal(fdcFoodToItem({ ...food, householdServingFullText: "45 GRM" }).serving_desc, "45 g");
+  assert.equal(fdcFoodToItem({ ...food, householdServingFullText: "1 packet" }).serving_desc, "1 packet (45 g)");
+});

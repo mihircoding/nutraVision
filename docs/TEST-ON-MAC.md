@@ -1,24 +1,32 @@
 # Test NutraVision on a Mac and iPhone
 
 About 20 minutes to set up and 45 to test. The automated tests already cover sign-up, search, the diary, weight,
-and the patient and doctor screens in a simulator. This sheet covers what a simulator can't do: the camera, voice, Apple Health,
+and the patient and doctor screens in a simulator. This sheet covers what they can't: the camera, voice, Apple Health,
 notifications, and the real server.
 
 ## Before you leave (on the Windows PC)
 
-1. Move the demo patients' history up to today, or their diaries open empty:
+1. Get the latest code in a new folder, so nothing in your current one changes. Run steps 2 and 3 from it:
+
+   ```powershell
+   git clone -b nutravision-device-146rp2 https://github.com/mihircoding/nutraVision.git $HOME\NutraVision-test
+   cd $HOME\NutraVision-test
+   ```
+
+2. Move the demo patients' history up to today, or their diaries open empty:
 
    ```powershell
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/demo_refresh.sql
    ```
 
-2. Update the food search on the server, so short barcodes such as those on soda cans are found:
+3. Update the food search on the server. **Don't skip this:** without it some products show four times their real calories,
+   and short barcodes such as those on soda cans aren't found:
 
    ```powershell
-   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api
+   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
-3. Bring with you:
+4. Bring with you:
    - the demo password you chose
    - your iPhone (iOS 17.2 or later) and a **data** cable
    - your Apple developer sign-in
@@ -38,7 +46,7 @@ It needs Xcode 26 or later (App Store, a large download: start it first) and [Ho
    ```
 
    ```bash
-   git clone -b nutravision-device https://github.com/mihircoding/nutraVision.git ~/Desktop/NutraVision-test
+   git clone -b nutravision-device-146rp2 https://github.com/mihircoding/nutraVision.git ~/Desktop/NutraVision-test
    ```
 
 3. Settings. **If this Mac has built NutraVision before,** copy them over:
@@ -65,7 +73,9 @@ It needs Xcode 26 or later (App Store, a large download: start it first) and [Ho
    If it stops with a message, look it up under Troubleshooting in [INSTALL-ON-IPHONE.md](INSTALL-ON-IPHONE.md).
 
 **No iPhone, or signing won't work?** Do steps 2 and 3, then run the line below, pick any iPhone simulator at the top of Xcode and press ⌘R.
-You can do tests 1, 7, 8 and 9 there.
+You can do tests 1 and 5 to 10 there (for 5, the simulator has its own Health app; for 10, turn off the Mac's Wi-Fi). For 2, type the
+number printed under the barcode. For 3, drag a food photo from the Mac onto the simulator, then choose it with **Choose a photo**.
+Only 4, the hands-free scan, needs a real iPhone.
 
 ```bash
 cd ~/Desktop/NutraVision-test/ios && xcodegen generate && open NutraVision.xcodeproj
@@ -78,13 +88,16 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
 - [ ] **1. Sign in.** `maria@nutravision.demo` with your new password. *Expect:* the Dashboard with today's calories, not an
   error. This proves the app reaches the real server.
 - [ ] **2. Barcode.** + > **Barcode** > allow the camera > scan a package. *Expect:* the right product. Add it, and it
-  appears in the Diary once. Try a soda can too.
+  appears in the Diary once. Try a soda can too. Then open Barcode again and type the number instead: same product.
+  Then + > **Search food** > "quaker oatmeal". *Expect:* no result above 900 kcal per 100 g.
 - [ ] **3. Photo scan.** + > **Photo scan** > photograph a plate. *Expect:* first an explanation that the photo goes to
   Claude, then the foods with grams and calories. Then photograph a keyboard: it should find no food.
+  Last, tap the photo button at the top right and choose a food photo you took earlier: it should work the same way.
 - [ ] **4. Hands-free scan.** Dashboard > **Hands-free scan** > allow everything.
   - Say "scan this". *Expect:* it speaks the food and whether it fits.
   - Stay quiet while it talks. *Expect:* it doesn't react to its own voice.
   - Say "add it". *Expect:* the food is in the Diary, once.
+  - Scan again and say "don't add it". *Expect:* "Skipped", and nothing new in the Diary.
   - Say "stop scanning". *Expect:* the screen closes and the orange microphone dot goes away.
 - [ ] **5. Apple Health.** More > **Apple Health** > Connect > Turn On All. Log a food, then look in the Health app under
   Nutrition. Delete the food in NutraVision. *Expect:* it leaves Health too. Then add a workout by hand in Health and reopen NutraVision.

@@ -57,7 +57,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
 
     func capturePhoto() async -> UIImage? {
         // AVCapturePhotoOutput raises an exception without an active video connection.
-        guard photoWaiter == nil, let connection = photoOutput.connection(with: .video),
+        guard photoWaiter == nil, session.isRunning, let connection = photoOutput.connection(with: .video),
               connection.isActive, connection.isEnabled
         else { return nil }
         let image: UIImage? = await withCheckedContinuation { continuation in
@@ -111,6 +111,14 @@ extension PhoneCameraSession: AVCapturePhotoCaptureDelegate, AVCaptureMetadataOu
     ) {
         let image = photo.fileDataRepresentation().flatMap { UIImage(data: $0) }
         Task { @MainActor in self.finishCapture(image) }
+    }
+
+    /// Always the last callback. After a failed capture it can be the only one, and the scan would wait forever.
+    nonisolated func photoOutput(
+        _ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?
+    ) {
+        guard error != nil else { return }
+        Task { @MainActor in self.finishCapture(nil) }
     }
 
     nonisolated func metadataOutput(

@@ -12,17 +12,22 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
 4. **Get a free USDA key** at api.data.gov/signup, then run `npx supabase secrets set FDC_API_KEY=<key>`. Until then, food search uses a shared demo key that allows few searches an hour, so it will fail once several people use the app.
 
+5. **Update the food search on the server** (steps 1 to 3 in [TEST-ON-MAC.md](TEST-ON-MAC.md)). Until then, some branded foods show about
+   four times their real calories, because their USDA entry has kilojoules in the calorie field.
+
 ## Before you publish
 
-5. **Privacy policy.** Accept Supabase's data processing agreement and check that Anthropic's commercial terms cover your account. Then remove `[CONFIRM_DATA_AGREEMENTS]` and fill in `[EFFECTIVE_DATE]`.
-6. **Turn on the website:** repo Settings > Pages > Source: GitHub Actions. Apple requires the privacy and support links to load.
-7. **Supabase settings:** turn off *Write audit logs to the database* (it keeps the emails of deleted accounts), add an email provider (custom SMTP), and add `nutravision://auth/reset` to the redirect URLs. Password reset doesn't work without that last one.
-8. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
-9. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera, voice and Apple Health don't work in a simulator.
-10. **Upload the app from a Mac** with Xcode 26 or later.
+6. **Privacy policy.** Accept Supabase's data processing agreement and check that Anthropic's commercial terms cover your account. Then remove `[CONFIRM_DATA_AGREEMENTS]` and fill in `[EFFECTIVE_DATE]`.
+7. **Turn on the website:** repo Settings > Pages > Source: GitHub Actions. Apple requires the privacy and support links to load.
+8. **Supabase settings:** turn off *Write audit logs to the database* (it keeps the emails of deleted accounts), add an email provider (custom SMTP), and add `nutravision://auth/reset` to the redirect URLs. Password reset doesn't work without that last one.
+9. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
+10. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera, voice and Apple Health don't work in a simulator.
+11. **Upload the app from a Mac** with Xcode 26 or later.
 
 ## Decide
 
+- **The explainer video** in `videos/nutravision-explainer` spends a scene on Meta glasses, which version 1 doesn't support. Cut or change that
+  scene before you post it.
 - **Hospitals.** To handle patient data for a US hospital you need signed HIPAA agreements. Supabase offers one only as a paid add-on on its Team and Enterprise plans, so the free setup is fine for people tracking their own food but not for a hospital. Ask a lawyer before a hospital uses it.
 - **Time zones.** A doctor sees a patient's days in the doctor's own time zone, and the app says so. If your doctors and patients live in different zones, tell Claude to store each patient's zone. That needs a small database change, which needs your OK.
 - **Backups.** The Free plan has none. If the database is lost, so is everyone's diary.

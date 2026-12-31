@@ -10,12 +10,12 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 - **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight and daily targets.
 - **Your diary:** foods and servings, nutrition, custom foods, drinks and fluid limit, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins and diet plans.
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
-- **Food photos:** only when you scan food with the camera. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
+- **Food photos:** only when you scan food with the camera or choose a photo to scan. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
 - **Apple Health:** only if you connect it. See "Apple Health" below.
 - **Technical records:** Supabase, which runs our servers, logs requests from the app. These logs can include your account ID, what the app requested, your IP address, the approximate location it suggests, and the type of device or app making the request.
 - **Messages to us:** if you email us, we keep your message to answer it. Our website is hosted by GitHub, which logs visitors' IP addresses.
 
-The app doesn't ask for your location, contacts or photo library, and doesn't use advertising identifiers. It has no ads, no tracking and no third-party analytics.
+The app doesn't ask for your location, contacts or access to your photo library (if you choose a photo to scan, iOS gives the app only that one), and doesn't use advertising identifiers. It has no ads, no tracking and no third-party analytics.
 
 ## How we use it
 
@@ -51,7 +51,7 @@ Supabase and Anthropic process your data under agreements that require them to p
 
 ## AI food recognition
 
-When you scan food with the camera, a reduced copy of the photo goes through our server to Claude, an AI model made by Anthropic, to identify the food and estimate portions. The copy carries no location or other camera details, and your name, diary and health details aren't sent with it. We don't store the photo.
+When you scan food with the camera or choose a photo, a reduced copy of the photo goes through our server to Claude, an AI model made by Anthropic, to identify the food and estimate portions. The copy carries no location or other camera details, and your name, diary and health details aren't sent with it. We don't store the photo.
 
 Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.
 

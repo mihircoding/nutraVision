@@ -234,11 +234,14 @@ final class Backend {
 
     /// Apple Health imports: a workout already stored under the same `healthkit_uuid` is left as it is.
     func upsertWorkouts(_ workouts: [WorkoutRow]) async throws {
-        guard !workouts.isEmpty else { return }
-        try await run {
-            try await client.from("workouts")
-                .upsert(workouts, onConflict: "user_id,healthkit_uuid", returning: .minimal, ignoreDuplicates: true)
-                .execute()
+        // In batches: the first import can hold years of Apple Watch workouts, too much for one request.
+        for start in stride(from: 0, to: workouts.count, by: 500) {
+            let batch = Array(workouts[start..<min(start + 500, workouts.count)])
+            try await run {
+                try await client.from("workouts")
+                    .upsert(batch, onConflict: "user_id,healthkit_uuid", returning: .minimal, ignoreDuplicates: true)
+                    .execute()
+            }
         }
     }
 
@@ -300,11 +303,13 @@ final class Backend {
 
     /// Apple Health imports: a weight already stored under the same `healthkit_uuid` is left as it is.
     func upsertWeights(_ weights: [WeightLogRow]) async throws {
-        guard !weights.isEmpty else { return }
-        try await run {
-            try await client.from("weight_logs")
-                .upsert(weights, onConflict: "user_id,healthkit_uuid", returning: .minimal, ignoreDuplicates: true)
-                .execute()
+        for start in stride(from: 0, to: weights.count, by: 500) {
+            let batch = Array(weights[start..<min(start + 500, weights.count)])
+            try await run {
+                try await client.from("weight_logs")
+                    .upsert(batch, onConflict: "user_id,healthkit_uuid", returning: .minimal, ignoreDuplicates: true)
+                    .execute()
+            }
         }
     }
 

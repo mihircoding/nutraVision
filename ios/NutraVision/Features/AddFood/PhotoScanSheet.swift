@@ -1,9 +1,10 @@
 import AVFoundation
 import NutraCore
+import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Camera -> analyze-food -> ScanResultCard -> one food_logs row per item.
+/// Camera (or a photo the user picks) -> analyze-food -> ScanResultCard -> one food_logs row per item.
 struct PhotoScanSheet: View {
     @State private var meal: Meal
     let date: Date
@@ -27,6 +28,7 @@ struct PhotoScanSheet: View {
     @State private var saveError: String?
     @State private var lastMeal: Meal?
     @State private var saving = false
+    @State private var picked: PhotosPickerItem?
     @AppStorage(AIConsent.key) private var aiConsent = false
 
     var body: some View {
@@ -49,7 +51,11 @@ struct PhotoScanSheet: View {
                     } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         CameraPicker(onImage: analyze, onCancel: { dismiss() }).ignoresSafeArea()
                     } else {
-                        failure("The camera isn't available on this device.", canRetry: false)
+                        VStack(spacing: 12) {
+                            Text("The camera isn't available on this device.").multilineTextAlignment(.center)
+                            photoPicker.buttonStyle(.borderedProminent).tint(Theme.accent)
+                        }
+                        .padding()
                     }
                 case .analyzing:
                     ProgressView("Analyzing your food...")
@@ -73,7 +79,39 @@ struct PhotoScanSheet: View {
             }
             .navigationTitle("Photo scan")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) { if canPick { photoPicker.labelStyle(.iconOnly) } }
+            }
+            .onChange(of: picked) { _, item in
+                if let item { load(item) }
+            }
+        }
+    }
+
+    /// Only after the user has agreed to photos going to the AI, and never while one is being analyzed.
+    private var canPick: Bool {
+        switch phase {
+        case .capture, .failed: return aiConsent
+        case .analyzing, .result: return false
+        }
+    }
+
+    /// iOS shows the photos itself and hands over only the chosen one, so no photo library permission is needed.
+    private var photoPicker: some View {
+        PhotosPicker(selection: $picked, matching: .images) { Label("Choose a photo", systemImage: "photo.on.rectangle") }
+    }
+
+    private func load(_ item: PhotosPickerItem) {
+        picked = nil  // so the same photo can be chosen again
+        jpeg = nil
+        phase = .analyzing
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                analyze(image)
+            } else {
+                phase = .failed("Couldn't open that photo. Try another one.")
+            }
         }
     }
 

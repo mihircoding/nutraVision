@@ -47,11 +47,15 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   scanning was stuck.)*
 - [ ] **B3 (P2) Barcode with camera denied.** Settings > NutraVision > Camera off, then + > Barcode.
   **Expect:** a message and an **Open Settings** button that goes to the right place.
+- [ ] **B3b (P2) Barcode by number.** + > Barcode, type the digits printed under a barcode > **Look up**. **Expect:** the
+  same product as scanning it. The button stays off until there are 8, 12, 13 or 14 digits.
 - [ ] **B4 (P1) Photo scan.** + > Photo, photograph a real plate. **Expect:** separate items (for example
   rice, chicken, salad) with grams and calories in about 5–10 s. Change one item's grams and the calories update.
   Tap Add.
 - [ ] **B5 (P2) Photo of something that isn't food** (a keyboard). **Expect:** "No food found" (or
   similar), and nothing gets logged.
+- [ ] **B5b (P2) A photo taken earlier.** + > Photo scan > the photo button at the top right > pick a food photo.
+  **Expect:** the same result as with the camera, and iOS doesn't ask for access to your photos.
 - [ ] **B6 (P1) Decimal comma.** iPhone Settings > General > Language & Region > Region = Germany. In Create
   Food enter fat `2,5` and protein `12,5`, save it, then log it. **Expect:** 2.5 g and 12.5 g, not 0.
   Repeat with grams `12,5` in Food Detail. Set the region back afterwards. *(Fixed: both used to become 0.)*
@@ -140,6 +144,7 @@ The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has 
   the food's name, calories and a verdict.
 - [ ] **G3 (P1) "Add it".** Say "add it". **Expect:** it's logged to the meal for the current time, and you
   hear the new daily total.
+- [ ] **G3b (P1) "Don't add it".** Scan again and say "don't add it". **Expect:** "Skipped", and nothing is logged.
 - [ ] **G4 (P1) It doesn't hear itself.** While it's speaking, stay silent. **Expect:** it doesn't react to
   its own voice (for example by re-triggering "scan").
 - [ ] **G5 (P2) Barcode with no command.** Point at a packaged item's barcode. **Expect:** the result is spoken

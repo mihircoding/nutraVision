@@ -6,7 +6,9 @@ func testParse() {
   let cases: [(String, VoiceCommand)] = [("Hey, scan this", .scan), ("What’s this?", .scan), ("what am I eating", .scan),
     ("add it to dinner", .add(.dinner)), ("log it", .add(nil)), ("yeah", .add(nil)), ("no thanks", .skip), ("cancel", .skip),
     ("I know that", .none), ("how am I doing?", .status), ("calories left", .status), ("stop glasses mode", .exit),
-    ("stop scanning", .exit), ("stop scan", .exit), ("Stop hands-free scan", .exit), ("Stop. Scan this.", .scan), ("", .none)]
+    ("stop scanning", .exit), ("stop scan", .exit), ("Stop hands-free scan", .exit), ("Stop. Scan this.", .scan), ("", .none),
+    ("Don't add it", .skip), ("do not log that", .skip), ("that's wrong", .skip), ("I don't know, what is this?", .scan),
+    ("Edit.", .add(nil)), ("edit that", .none)]
   for (s, c) in cases { XCTAssertEqual(VoiceCommand.parse(s), c, s) }
 }
 func testFlow() {

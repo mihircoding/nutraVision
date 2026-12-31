@@ -40,6 +40,10 @@ final class SpeechRecognizer {
     private var retry: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
     private var taskStarted = Date.distantPast
+    /// The current task's newest words. Apple's final result can come back empty, or never, after words were heard.
+    private var lastPartial = ""
+    /// Silence ended the current utterance; only its final result is still to come.
+    private var utteranceEnded = false
     /// Tasks in a row that failed within two seconds. Hearing nothing also ends in an error, but takes longer.
     private var quickFailures = 0
     /// Attempts in a row, a second apart, in which listening couldn't even start.
@@ -195,28 +199,36 @@ final class SpeechRecognizer {
         if !isFinal && !failed {
             if !text.isEmpty {
                 quickFailures = 0
+                lastPartial = text
                 onPartial?(text)
-                endUtteranceAfterSilence()
+                if !utteranceEnded { endUtteranceAfterSilence() }
             }
             return
         }
-        endTask()
-        quickFailures = failed && Date().timeIntervalSince(taskStarted) < 2 ? quickFailures + 1 : 0
+        let finished = isFinal || utteranceEnded
+        let words = text.isEmpty ? lastPartial : text
+        endTask()  // clears both
+        quickFailures = failed && words.isEmpty && Date().timeIntervalSince(taskStarted) < 2 ? quickFailures + 1 : 0
         if quickFailures == 5 { onNotWorking?() }
-        if isFinal, !text.isEmpty { onFinal?(text) }
+        if finished, !words.isEmpty { onFinal?(words) }
         // onFinal may have paused (the app is about to speak) or stopped listening.
         if listening, !paused { restart(after: isFinal ? .zero : .milliseconds(500)) }  // errors: no hot loop
     }
 
-    /// After `silence` with no new words, ends the audio so the recognizer sends the final result.
+    /// After `silence` with no new words, ends the audio so the recognizer sends the final result. If none comes,
+    /// the words heard so far count, or a command would be lost and listening would never start again.
     private func endUtteranceAfterSilence() {
         silenceTimer?.cancel()
         let ticket = generation
         silenceTimer = Task { [weak self] in
             try? await Task.sleep(for: Self.silence)
             guard let self, !Task.isCancelled, ticket == self.generation else { return }
+            self.utteranceEnded = true
             self.stopAudio()
             self.request?.endAudio()
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self.received(ticket, text: "", isFinal: true, failed: false)
         }
     }
 
@@ -247,6 +259,8 @@ final class SpeechRecognizer {
 
     private func endTask() {
         generation += 1
+        lastPartial = ""
+        utteranceEnded = false
         silenceTimer?.cancel()
         silenceTimer = nil
         retry?.cancel()

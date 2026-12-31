@@ -17,8 +17,10 @@ public enum VoiceCommand: Equatable {
         if has(["stop glasses", "stop scanning", "stop hands free", "exit"]) || padded.hasSuffix(" stop scan ") { return .exit }
         if has(["how am i doing", "calories left", "remaining"]) { return .status }
         if has(["scan", "what is this", "what's this", "what am i eating"]) { return .scan }
-        if has(["skip", "no", "cancel", "nope"]) { return .skip }
-        if has(["add", "log", "yes", "yeah"]) {
+        // Before "add": "don't add it" must never save the food.
+        if has(["skip", "no", "cancel", "nope", "don't", "dont", "do not", "wrong"]) { return .skip }
+        // "Add it" is often heard as "edit".
+        if has(["add", "log", "yes", "yeah"]) || padded == " edit " {
             let meals: [(String, Meal)] = [("breakfast", .breakfast), ("lunch", .lunch), ("dinner", .dinner),
                                            ("snack", .snack), ("snacks", .snack)]
             return .add(meals.first { padded.contains(" " + $0.0 + " ") }?.1)
