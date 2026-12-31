@@ -1,0 +1,49 @@
+name: iPhone build
+
+# Compiles the app for a real iPhone in the Release configuration, as for the App Store. The simulator builds never do.
+# Unsigned: installing it needs your team (scripts/install-on-iphone.sh).
+on:
+  push:
+    branches: [main, device-check]
+    paths: ["ios/**", ".github/workflows/ios-device.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios-device.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-device-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  device:
+    name: Build for iPhone
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build \
+            -project NutraVision.xcodeproj \
+            -scheme NutraVision \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      # What App Store Connect checks first: every file that has to be in the app is there.
+      - name: Check the app bundle
+        working-directory: ios/build/Build/Products/Release-iphoneos/NutraVision.app
+        run: |
+          for f in Info.plist PrivacyInfo.xcprivacy Assets.car; do test -f "$f" || { echo "::error::$f is missing from the app"; exit 1; }; done
+          for k in NSCameraUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSHealthShareUsageDescription NSHealthUpdateUsageDescription CFBundleIconName; do
+            /usr/libexec/PlistBuddy -c "Print :$k" Info.plist || { echo "::error::$k is missing from Info.plist"; exit 1; }
+          done
+          du -sh .
