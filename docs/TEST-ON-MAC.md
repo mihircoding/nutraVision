@@ -19,11 +19,11 @@ notifications, and the real server.
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/demo_refresh.sql
    ```
 
-3. Update the food search on the server. **Don't skip this:** without it some products show four times their real calories,
-   and short barcodes such as those on soda cans aren't found:
+3. Update the food search and photo scan on the server. **Don't skip this:** without it some products show four times their real
+   calories, missing sodium isn't pointed out, and short barcodes such as those on soda cans aren't found:
 
    ```powershell
-   npx supabase functions deploy food-search --remote=fhuqvjediuhpjzflskgo --use-api --yes
+   npx supabase functions deploy food-search analyze-food --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
 4. Bring with you:
