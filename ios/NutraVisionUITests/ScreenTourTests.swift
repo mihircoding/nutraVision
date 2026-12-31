@@ -186,10 +186,7 @@ final class ScreenTourTests: XCTestCase {
     func testTypedBarcode() throws {
         try requireBackend()
         signIn("maria@nutravision.demo")
-        app.tabBars.firstMatch.buttons["Add"].tap()
-        let barcode = app.buttons["Barcode"].firstMatch
-        XCTAssertTrue(barcode.waitForExistence(timeout: 5))
-        barcode.tap()
+        chooseFromAddMenu("Barcode")
         let number = app.textFields["Barcode number"]
         XCTAssertTrue(number.waitForExistence(timeout: 5), "there's nowhere to type the barcode")
         let lookUp = app.buttons["Look up"]
@@ -208,10 +205,7 @@ final class ScreenTourTests: XCTestCase {
     func testChoosePhoto() throws {
         try requireBackend()
         signIn("maria@nutravision.demo")
-        app.tabBars.firstMatch.buttons["Add"].tap()
-        let scan = app.buttons["Photo scan"].firstMatch
-        XCTAssertTrue(scan.waitForExistence(timeout: 5))
-        scan.tap()
+        chooseFromAddMenu("Photo scan")
         let agree = app.buttons["Continue"]
         XCTAssertTrue(agree.waitForExistence(timeout: 5), "photos could go to the AI without asking")
         XCTAssertFalse(app.buttons["Choose a photo"].exists, "a photo can be chosen before agreeing")
@@ -365,6 +359,22 @@ final class ScreenTourTests: XCTestCase {
             }
         }
         XCTFail("sign-in did not reach the tab bar, even after a relaunch")
+    }
+
+    /// Opens the Add menu and taps a row. The "Save Password?" sheet can come up over either long after the sign-in.
+    private func chooseFromAddMenu(_ label: String) {
+        let row = app.buttons[label].firstMatch
+        let deadline = Date().addingTimeInterval(20)
+        repeat {
+            dismissSavePasswordPrompt(within: 0)
+            if row.exists && row.isHittable { row.tap(); return }
+            let add = app.tabBars.firstMatch.buttons["Add"]
+            if !row.exists && add.exists && add.isHittable { add.tap() }
+            usleep(500_000)
+        } while Date() < deadline
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let shown = [app, springboard].flatMap { $0.buttons.allElementsBoundByIndex.map(\.label) }
+        XCTFail("can't tap \(label) in the Add menu; buttons on screen: \(shown.joined(separator: ", "))")
     }
 
     /// Opens Search food from the Add menu, taps the sheet's Cancel and checks we're back on the
