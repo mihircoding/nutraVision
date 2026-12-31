@@ -109,8 +109,7 @@ final class DemoTour: XCTestCase {
         addFood.tap()
         let search = app.searchFields.firstMatch
         guard search.waitForExistence(timeout: 5) else { return }
-        search.tap()
-        search.typeText("banana\n")
+        search.enter("banana\n")
         pause(4)
         let result = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'banana'")).firstMatch
         guard result.waitForExistence(timeout: 10) else { cancelSheet(); return }
@@ -146,11 +145,9 @@ final class DemoTour: XCTestCase {
         open.tap()
         let emailField = app.textFields["Email"]
         guard emailField.waitForExistence(timeout: 5) else { return }
-        emailField.tap()
-        emailField.typeText(email)
+        emailField.enter(email)
         let password = app.secureTextFields["Password"]
-        password.tap()
-        password.typeText(DemoAccount.password)
+        password.enter(DemoAccount.password)
         pause(1)
         _ = RelaunchTests.submitSignIn(in: app)
         let notNow = app.buttons["Not Now"]  // iOS offers to save the password

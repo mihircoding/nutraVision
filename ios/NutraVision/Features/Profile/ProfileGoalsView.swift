@@ -41,8 +41,8 @@ extension ProfileRow {
 /// Sex, birth date, height, weight, activity.
 struct BodySection: View {
     @Binding var draft: ProfileRow
-    /// Asked for the first time: the wheels start at 1990, but nothing is recorded until they're turned.
-    @State private var choosingBirth = false
+    /// Where the wheels stand while a birth date is chosen for the first time; recorded only when confirmed.
+    @State private var birthPick: Date?
 
     private var birth: Binding<Date> {
         Binding(
@@ -58,16 +58,22 @@ struct BodySection: View {
             Picker("Sex", selection: $draft.sex) {
                 ForEach(Sex.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }
-            if choosingBirth {
+            if let pick = birthPick {
                 VStack(alignment: .leading) {
-                    Text(draft.birthDateText.map { "Birth date: \($0)" } ?? "Birth date: turn the wheels to yours")
-                    DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)
+                    Text("Birth date")
+                    DatePicker("Birth date", selection: Binding(get: { pick }, set: { birthPick = $0 }), in: ...latestBirth,
+                               displayedComponents: .date)
                         .datePickerStyle(.wheel).labelsHidden().frame(maxWidth: .infinity)
+                    Button("Use \(pick.formatted(date: .abbreviated, time: .omitted))") {
+                        birth.wrappedValue = pick
+                        birthPick = nil
+                    }
+                    .buttonStyle(.borderedProminent).tint(Theme.accent).frame(maxWidth: .infinity)
                 }
             } else if draft.birthDate == nil {
                 // Asked for, never assumed: doctors identify patients by it, and age limits depend on it.
                 LabeledContent("Birth date") {
-                    Button("Choose") { choosingBirth = true }
+                    Button("Choose") { birthPick = birth.wrappedValue }
                 }
             } else {
                 DatePicker("Birth date", selection: birth, in: ...latestBirth, displayedComponents: .date)

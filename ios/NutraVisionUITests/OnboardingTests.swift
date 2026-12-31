@@ -38,6 +38,8 @@ final class OnboardingTests: XCTestCase {
         }
         XCTAssertEqual(wheels.count, 3, "tapping Choose did not bring up the birth date wheels")
         wheels.element(boundBy: 2).adjust(toPickerWheelValue: "1985")  // month, day, year in the US
+        app.buttons["Use Jan 1, 1985"].tap()
+        XCTAssertTrue(wheels.firstMatch.waitForNonExistence(timeout: 5), "confirming the birth date didn't put the wheels away")
         // The simulator's region is the US, so feet, inches and pounds are what a new user sees.
         type("5", into: app.textFields["Height, feet"])
         type("6", into: app.textFields["Height, inches"])
