@@ -10,6 +10,8 @@ NutraVision is an iOS nutrition tracker for people whose diet is shaped by a hea
 - Hands-free scan: point the phone, say "scan this", hear name, calories and verdict, say "add it"
 - Doctors link to patients (patient accepts), read logs, and send recommendations
 - Diet plans with sample plans and food swaps
+- Blood pressure, blood sugar, fluids, weight and symptom logs, with reminders, warnings and doctor flags
+- Visit summary: the last 30 days on one page, as a PDF
 - Apple Health: import workouts, write nutrition
 
 ## Tech stack

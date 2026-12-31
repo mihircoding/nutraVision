@@ -34,7 +34,7 @@ Website (privacy policy and support page, in `site/`):
 
 App Store Connect:
 
-- [ ] Declare the regulated medical device status: your app > **App Compliance** > **Declare Regulated Medical Device**. Health & Fitness and Medical apps must answer in the EU, UK and US. "No" is right only if NutraVision isn't cleared, registered or self-certified as a medical device anywhere, and doesn't need to be. If you're not sure, ask a regulatory adviser: the app comments on blood pressure and blood sugar readings.
+- [ ] Declare the regulated medical device status: your app > **App Compliance** > **Declare Regulated Medical Device**. Health & Fitness and Medical apps must answer in the EU, UK and US. "No" is right only if NutraVision isn't cleared, registered or self-certified as a medical device anywhere, and doesn't need to be. If you're not sure, ask a regulatory adviser: the app comments on blood pressure and blood sugar readings and on sudden weight gain.
 - [ ] Answer the age rating questions (below).
 - [ ] Take screenshots at a size App Store Connect lists for iPhone, for example 6.3" (1206 × 2622) or 6.9" (1320 × 2868). The app is iPhone only, so no iPad screenshots. The CI screen tour images come from a 6.3" simulator and can be used if they are exactly that size.
 - [ ] Run `supabase/demo_refresh.sql` on the day you submit, and check that the demo doctor is still verified.
@@ -50,7 +50,7 @@ App Store Connect:
 | Question | Answer | Why |
 |---|---|---|
 | Health or Wellness Topics | Yes | Calorie tracking and diet advice. Apple rates this 9+ or higher |
-| Medical or Treatment Information | Frequent (suggested) | Guidance for each condition, and what to do about a dangerous blood pressure or blood sugar reading. Apple rates "Infrequent" 13+ and "Frequent" 16+ |
+| Medical or Treatment Information | Frequent (suggested) | Guidance for each condition, and what to do about a dangerous blood pressure or blood sugar reading, or a sudden weight gain. Apple rates "Infrequent" 13+ and "Frequent" 16+ |
 | Messaging and Chat | Yes (suggested) | Doctors can send a patient a written recommendation; patients can't reply |
 | User-Generated Content | No | Nothing is shared publicly. Only doctors a patient accepts see their entries |
 | Advertising, Unrestricted Web Access, Social Media | No | |
@@ -64,11 +64,14 @@ NutraVision is a food diary built around health conditions. Tell it about type 2
 - Log food by snapping a photo, scanning a barcode, searching the USDA database, or saying "scan this" in a hands-free scan.
 - See calories, protein, carbs, fat, saturated fat, sodium and fiber against daily targets made for your body and conditions.
 - Know why a food doesn't fit: too much sodium for DASH, too many carbs for diabetes, gluten for celiac.
-- Log blood pressure, blood sugar and drinks against a fluid limit, with clear advice when a reading is in a dangerous range.
+- Log blood pressure, blood sugar and drinks against a fluid limit, with clear advice when a reading is in a dangerous range, and a reminder to check again.
+- Set daily reminders for meals and readings.
+- With heart, kidney or liver disease, get a warning when your weight goes up fast enough to be fluid.
+- Bring the last 30 days to an appointment: one page to show or share as a PDF.
 - Keep a symptom diary for IBS, IBD, celiac disease or EoE, and see which foods were often followed by symptoms. Each digestive condition comes with recipe ideas from the GI Nutrition Foundation.
 - Track weight, workouts and your logging streak. Connect Apple Health to bring in workouts and steps.
 - Share with your doctor. Accept a doctor's request and they can follow your diary, send new targets or a diet plan, and you choose whether to accept.
-- For doctors: a patient list you can sort by who needs attention, with each patient's week at a glance and CSV export.
+- For doctors: a patient list you can sort by who needs attention, with each patient's week at a glance, flags for dangerous readings and fast weight changes, and CSV export.
 
 Condition guidance follows published guidelines from the NIH, the American Heart Association, the USDA and the FDA. Each condition lists its sources in the app.
 
@@ -127,7 +130,7 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 
 ## Likely review questions
 
-- **1.4.1 (medical):** sources are cited in the app, and it doesn't diagnose or suggest medicine doses. It does say what to do when a blood pressure or blood sugar reading is dangerous, including when to call 911. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
+- **1.4.1 (medical):** sources are cited in the app, and it doesn't diagnose or suggest medicine doses. It does say what to do when a blood pressure or blood sugar reading is dangerous, or weight goes up suddenly, including when to call 911. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
 - **5.1.1(i) (privacy policy):** linked in App Store Connect and in the app, under More › Privacy & data and on the sign-up screen.
 - **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Server logs expire later, as the privacy policy says.
 - **5.1.1(ix) (healthcare apps):** submit from an organization account, in the name of the legal entity that runs NutraVision.
