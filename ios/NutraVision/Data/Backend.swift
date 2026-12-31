@@ -107,8 +107,15 @@ final class Backend {
 
     // MARK: Profiles
 
+    /// False until migration 0010 is run. Sending its columns before that would make every food entry fail.
+    private var hasMinerals = true
+
     func profile(id: UUID) async throws -> ProfileRow {
-        try await run { try await client.from("profiles").select().eq("id", value: id).single().execute().value }
+        let profile: ProfileRow = try await run {
+            try await client.from("profiles").select().eq("id", value: id).single().execute().value
+        }
+        if id == userId { hasMinerals = profile.backendHasMinerals }
+        return profile
     }
 
     func profiles(ids: [UUID]) async throws -> [ProfileRow] {
@@ -159,11 +166,19 @@ final class Backend {
     /// Returns the rows as saved: a retry keeps the ids of the first attempt.
     @discardableResult
     func insertFoodLogs(_ logs: [FoodLogRow]) async throws -> [FoodLogRow] {
-        try await insertOnce(logs, into: "food_logs", retries: foodLogRetries)
+        let rows = logs.map { log in
+            var row = log
+            row.sendsMinerals = hasMinerals
+            return row
+        }
+        return try await insertOnce(rows, into: "food_logs", retries: foodLogRetries)
     }
 
     func updateFoodLog(_ log: FoodLogRow) async throws {
-        try await run { try await client.from("food_logs").update(log).eq("id", value: log.id).execute() }
+        var row = log
+        row.sendsMinerals = hasMinerals
+        let update = row
+        try await run { try await client.from("food_logs").update(update).eq("id", value: log.id).execute() }
     }
 
     func deleteFoodLog(id: UUID) async throws {
@@ -194,7 +209,9 @@ final class Backend {
 
     @discardableResult
     func insertCustomFood(_ food: CustomFoodRow) async throws -> CustomFoodRow {
-        try await insertOnce([food], into: "custom_foods", retries: customFoodRetries)[0]
+        var row = food
+        row.sendsMinerals = hasMinerals
+        return try await insertOnce([row], into: "custom_foods", retries: customFoodRetries)[0]
     }
 
     /// Logged entries keep their own copy of the nutrients, so deleting a custom food leaves the diary as it is.

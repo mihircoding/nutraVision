@@ -5,6 +5,10 @@ import SwiftUI
 struct DayNutritionView: View {
     let consumed: Nutrients
     let targets: Targets
+    /// Each food of the day, to say how many don't list potassium or phosphorus.
+    let foods: [Nutrients]
+    let limits: MineralLimits
+    let conditionIds: [String]
 
     private var rows: [(name: String, value: Double, target: Double, unit: String, isLimit: Bool)] {
         [("Calories", consumed.kcal, targets.kcal, "kcal", false),
@@ -33,8 +37,36 @@ struct DayNutritionView: View {
                 .padding(.vertical, 2)
             }
             Section { LabeledContent("Sugar", value: "\(Int(consumed.sugarG.rounded())) g") }
+            let counted = limits.counted(conditionIds: conditionIds)
+            if !counted.isEmpty {
+                Section {
+                    ForEach(counted, id: \.self) { mineral($0) }
+                } header: {
+                    Text("Kidney diet")
+                } footer: {
+                    Text("Many labels don't list these, so the real amount can be higher. Limits come from your care team: enter them in More > Profile & Goals.")
+                }
+            }
         }
         .navigationTitle("Nutrition")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func mineral(_ mineral: Mineral) -> some View {
+        let intake = MineralIntake(mineral, in: foods)
+        let limit = limits[mineral]
+        let over = limit.map { intake.knownMg > $0 } ?? false
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(mineral.title)
+                Spacer()
+                Text("\(Int(intake.knownMg.rounded()))\(limit.map { " / \(Int($0.rounded()))" } ?? "") mg")
+                    .foregroundStyle(over ? Theme.bad : .secondary)
+            }
+            if let limit { ProgressView(value: min(intake.knownMg, limit), total: limit).tint(over ? Theme.bad : Theme.accent) }
+            if let note = intake.note { Text(note).font(.caption).foregroundStyle(Theme.moderation) }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -17,7 +17,8 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
-   Step 3 now also has one database command. Until you run it, a doctor you verified can change their name and stay verified.
+   Step 3 now also has two database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
+   you run the second, potassium and phosphorus aren't saved.
 
 ## Before you publish
 
@@ -35,5 +36,5 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 - **Hospitals.** To handle patient data for a US hospital you need signed HIPAA agreements. Supabase offers one only as a paid add-on on its Team and Enterprise plans, so the free setup is fine for people tracking their own food but not for a hospital. Ask a lawyer before a hospital uses it.
 - **Time zones.** A doctor sees a patient's days in the doctor's own time zone, and the app says so. If your doctors and patients live in different zones, tell Claude to store each patient's zone. That needs a small database change, which needs your OK.
 - **Backups.** The Free plan has none. If the database is lost, so is everyone's diary.
-- **Potassium and phosphorus in numbers?** Kidney patients now get a warning by food name. Counting milligrams against a daily limit needs a
-  database change, so say yes before it's built.
+- **FSA/HSA.** The app is free, so there's nothing to reimburse yet. If you plan to charge, read [FSA-HSA.md](FSA-HSA.md) first: no one can
+  approve an app for it, but a paid plan for a diagnosed condition can qualify with a doctor's letter.

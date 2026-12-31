@@ -43,6 +43,7 @@ struct DiaryView: View {
     private var targets: Targets { subject?.targets ?? app.targets }
     private var addExercise: Bool { (subject ?? app.profile)?.addExerciseKcal == true }
     private var conditionIds: [String] { (subject ?? app.profile)?.conditions ?? [] }
+    private var mineralLimits: MineralLimits { (subject ?? app.profile)?.mineralLimits ?? .none }
     /// With diabetes, carbs are planned meal by meal.
     private var countsCarbs: Bool { conditionIds.contains("t1_diabetes") || conditionIds.contains("t2_diabetes") }
     private var goal: Double { AppModel.goalKcal(targets: targets, addExerciseKcal: addExercise, day: day) }
@@ -59,7 +60,10 @@ struct DiaryView: View {
             Section {
                 dateStepper
                 equation
-                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }.disabled(!day.loaded)
+                NavigationLink("Nutrition") { 
+                    DayNutritionView(consumed: day.consumed, targets: targets, foods: day.logs.map(\.total),
+                                     limits: mineralLimits, conditionIds: conditionIds)
+                }.disabled(!day.loaded)
             } footer: {
                 if readOnly { Text("Days follow this phone's time zone, which may differ from the patient's.") }
             }
@@ -191,7 +195,7 @@ struct DiaryView: View {
         // consumed = .zero: each food is judged on its own, for speed (colour only).
         let verdict = HealthVerdict.evaluate(name: row.name, item: row.total, targets: targets,
                                              dailyGoalKcal: goal, consumed: .zero,
-                                             conditionIds: conditionIds)
+                                             conditionIds: conditionIds, mineralLimits: mineralLimits)
         return HStack {
             Circle().fill(verdict.level.color).frame(width: 10, height: 10).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

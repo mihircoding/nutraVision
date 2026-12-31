@@ -31,7 +31,8 @@ public struct Verdict: Equatable, Sendable {
 
 public enum HealthVerdict {
   public static func evaluate(name: String, item: Nutrients, targets: Targets, dailyGoalKcal: Double,
-                              consumed: Nutrients, conditionIds: [String]) -> Verdict {
+                              consumed: Nutrients, conditionIds: [String],
+                              mineralLimits: MineralLimits = .none) -> Verdict {
     let idList = conditionIds.isEmpty ? ["general"] : conditionIds
     let ids = Set(idList)
     func has(_ xs: String...) -> Bool { xs.contains { ids.contains($0) } }
@@ -49,7 +50,14 @@ public enum HealthVerdict {
       case .highFodmap: add(.caution, "High-FODMAP ingredient")
       case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
       case .eoeTriggers: add(.caution, "Common EoE trigger food")
-      case .highPotassium: add(.caution, "Higher in potassium: keep the portion small")
+      case .highPotassium:
+        // The food's own number, when it has one: a few slices of banana are fine. Not for a plate, where another
+        // food's number says nothing about the banana's.
+        if let mg = item.potassiumMg, !name.contains(where: \.isNewline) {
+          if mg > 200 { add(.caution, "Higher in potassium, \(n(mg)) mg: keep the portion small") }
+        } else {
+          add(.caution, "Higher in potassium: keep the portion small")
+        }
       case .rawShellfish: add(.bad, "Raw shellfish is risky with liver disease")
       }
     }
@@ -66,6 +74,16 @@ public enum HealthVerdict {
     }
     if consumed.sodiumMg + item.sodiumMg > targets.sodiumMg {
       add(sodiumSev, "Puts you over today's sodium limit")
+    }
+
+    // potassium and phosphorus, against the limit the care team gave
+    for mineral in Mineral.allCases {
+      guard let limit = mineralLimits[mineral], limit > 0, let mg = item[keyPath: mineral.path], mg > 0 else { continue }
+      if (consumed[keyPath: mineral.path] ?? 0) + mg > limit {
+        add(.bad, "Puts you over today's \(mineral.rawValue) limit")
+      } else if mg > 0.4 * limit {
+        add(.caution, "High \(mineral.rawValue), \(n(mg)) mg, \(n(mg / limit * 100))% of your daily limit")
+      }
     }
 
     // saturated fat

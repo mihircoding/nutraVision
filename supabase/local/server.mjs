@@ -261,7 +261,7 @@ const PHOTO = {
   is_food: true, notes: 'Oatmeal with banana.', package: null,
   items: [['Oatmeal', 'Oatmeal, cooked', 234], ['Banana', 'Bananas, raw', 118]].map(([name, fdc_query, grams]) => ({
     name, fdc_query, grams, cooking_method: 'none', confidence: 'high',
-    estimate: { kcal: 150, protein_g: 4, carbs_g: 27, fat_g: 2, sat_fat_g: 0.5, sodium_mg: 5, fiber_g: 4, sugar_g: 1 },
+    estimate: { kcal: 150, protein_g: 4, carbs_g: 27, fat_g: 2, sat_fat_g: 0.5, sodium_mg: 5, fiber_g: 4, sugar_g: 1, potassium_mg: 160, phosphorus_mg: 180 },
   })),
 };
 

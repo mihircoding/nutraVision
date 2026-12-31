@@ -256,3 +256,7 @@ Say the phrases in G with a scan result on screen.
   "Weight down 5.0 kg (6%) in 20 days", and so does the visit summary under "To discuss".
 - [ ] **N23 (P1) Potassium with kidney disease.** Add Chronic kidney disease in Conditions, then search "banana". **Expect:** "Higher in
   potassium: keep the portion small". Open Hypertension: a red line says not to add potassium-rich foods without asking.
+- [ ] **N24 (P1) Counting potassium.** After migration 0010 and the function deploy: More > Profile & Goals, set Potassium limit 2000. Log a
+  banana from search. **Expect:** the Dashboard has a Potassium card with its milligrams. Quick add 200 kcal: the card says "1 food doesn't list it".
+- [ ] **N25 (P1) An unknown amount is never 0.** With kidney disease on, open a packaged food whose label has no potassium. **Expect:** "No potassium
+  listed for this food". Its entry in the exported CSV has an empty potassium cell.

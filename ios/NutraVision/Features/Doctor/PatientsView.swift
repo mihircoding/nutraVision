@@ -99,7 +99,8 @@ final class PatientsModel {
                     glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl)
                     + symptomFlags
-                    + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal)
+                    + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal,
+                                         mineralLimits: profile.mineralLimits)
                 let todayKcal: Double? = byDay[todayKey].map { $0.map(\.total).sum().kcal }
                 let earlier: [Double] = byDay.filter { $0.key != todayKey }.map { $0.value.map(\.total).sum().kcal }
                 let average: Double? = earlier.isEmpty ? nil : earlier.reduce(0, +) / Double(earlier.count)

@@ -21,6 +21,7 @@ public enum VisitSummary {
     public var fluidDays: [Double] = []
     public var targets: Targets
     public var fluidLimitMl: Double?
+    public var mineralLimits = MineralLimits.none
 
     public init(days: Int, targets: Targets) {
       self.days = days
@@ -34,7 +35,8 @@ public enum VisitSummary {
     var flags = VitalFlags.flags(bloodPressure: input.bloodPressure, glucose: input.glucose,
                                  fluidDays: input.fluidDays, fluidLimitMl: input.fluidLimitMl)
       + SymptomFlags.flags(entries: input.symptoms, days: input.days)
-      + PatientFlags.flags(days: input.foodDays, targets: input.targets, dailyGoalKcal: input.targets.kcal)
+      + PatientFlags.flags(days: input.foodDays, targets: input.targets, dailyGoalKcal: input.targets.kcal,
+                           mineralLimits: input.mineralLimits)
     if let gain = RapidWeightGain.find(in: input.weights, conditions: input.conditions, now: Date()) {
       flags.insert(gain.flag(format: formatWeight), at: 0)
     }
@@ -104,6 +106,13 @@ public enum VisitSummary {
       + [line("Calories", { $0.kcal }, t.kcal, "kcal", "goal"), line("Protein", { $0.proteinG }, t.proteinG, "g", "target"),
          line("Carbs", { $0.carbsG }, t.carbsG, "g", "target"), line("Sodium", { $0.sodiumMg }, t.sodiumMg, "mg", "limit"),
          line("Saturated fat", { $0.satFatG }, t.satFatG, "g", "limit"), line("Fiber", { $0.fiberG }, t.fiberG, "g", "target")]
+      + Mineral.allCases.compactMap { mineral in
+        guard let limit = input.mineralLimits[mineral] else { return nil }
+        let known = input.foodDays.compactMap { $0[keyPath: mineral.path] }
+        // At least: foods that don't list it aren't in here.
+        return known.isEmpty ? "\(mineral.title): not listed for these foods (limit \(whole(limit)) mg)"
+          : "\(mineral.title): at least \(whole(mean(known))) mg (limit \(whole(limit)))"
+      }
   }
 
   private static func mean(_ values: [Double]) -> Double { values.reduce(0, +) / Double(max(values.count, 1)) }

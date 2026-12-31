@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const sql = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors'];
+const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors', '0010_potassium_phosphorus'];
 
 test('schema, RLS and functions', async () => {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -384,4 +384,21 @@ test('demo symptoms follow Alex\'s yogurt snacks, load once and move with demo_r
   assert.equal(Number(await one(`select count(*) from symptom_logs s where exists (
     select 1 from food_logs f where f.user_id = s.user_id and f.name = 'Greek yogurt with granola'
       and s.logged_at - f.logged_at = interval '3 hours 10 minutes')`)), 8, 'entries still line up with the diary');
+});
+
+test('potassium and phosphorus: unknown stays null, bad numbers are refused, and the migration can run twice', async () => {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec(sql('./auth_stub.sql'));
+  await db.exec(sql('../migrations/0001_init.sql'));
+  for (const m of [...MIGRATIONS, '0010_potassium_phosphorus']) await db.exec(sql('../migrations/' + m + '.sql'));
+  const pat = "'a0000000-0000-4000-8000-00000000000a'";
+  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values (${pat}, 'p@example.com', '{"role":"patient","full_name":"P"}')`);
+  const log = (k) => db.exec(`insert into food_logs (user_id, logged_at, meal, name, source, potassium_mg) values (${pat}, now(), 'lunch', 'x', 'manual', ${k})`);
+  await log('422');
+  await log('null');
+  await assert.rejects(log('-1'));
+  const rows = (await db.query('select potassium_mg, phosphorus_mg from food_logs order by potassium_mg nulls last')).rows;
+  assert.deepEqual(rows.map((r) => [r.potassium_mg && Number(r.potassium_mg), r.phosphorus_mg]), [[422, null], [null, null]]);
+  await db.exec(`update profiles set potassium_limit_mg = 2000 where id = ${pat}`);
+  await assert.rejects(db.exec(`update profiles set potassium_limit_mg = 0 where id = ${pat}`));
 });

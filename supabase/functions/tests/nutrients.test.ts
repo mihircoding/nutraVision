@@ -103,3 +103,18 @@ test("an estimated part of the fat is never more than the listed fat", () => {
   const n = fromFdcOr(list, 300, { ...ZERO, sat_fat_g: 12, sugar_g: 30, sodium_mg: 500 })!;
   assert.deepEqual([n.fat_g, n.sat_fat_g, n.carbs_g, n.sugar_g, n.sodium_mg], [1.5, 1.5, 12, 12, 500]);
 });
+
+test("potassium and phosphorus are left out when a food doesn't list them, never 0", () => {
+  const banana = fromFdc([{ nutrientId: 1008, value: 89 }, { nutrientId: 1092, value: 358 }, { nutrientId: 1091, value: 22 }]);
+  assert.deepEqual([banana.potassium_mg, banana.phosphorus_mg], [358, 22]);
+  const unlisted = fromFdc([{ nutrientId: 1008, value: 89 }]);
+  assert.ok(!("potassium_mg" in unlisted) && !("phosphorus_mg" in scale(unlisted, 2)));
+  assert.equal(scale(banana, 1.18).potassium_mg, 422.4);
+  assert.equal(sum([banana, unlisted, banana]).potassium_mg, 716);
+  assert.ok(!("potassium_mg" in sum([unlisted])));
+  assert.deepEqual([fromOff({ potassium_100g: "0.15" }).potassium_mg, fromOff({ potassium_100g: "" }).potassium_mg], [150, undefined]);
+  // A photo's estimate fills the gap; the listed amount wins.
+  const est = { ...ZERO, potassium_mg: 400, phosphorus_mg: 30 };
+  const n = fromFdcOr([{ nutrientId: 1008, value: 89 }, { nutrientId: 1092, value: 358 }], 100, est)!;
+  assert.deepEqual([n.potassium_mg, n.phosphorus_mg], [358, 30]);
+});

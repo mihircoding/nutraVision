@@ -294,7 +294,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         speak(SpokenText.scanResult(itemNames: items.map(\.name), total: total,
                                     lowConfidence: items.contains { $0.confidence == .low },
                                     verdict: verdict, conditionName: primaryConditionName,
-                                    missing: items.flatMap { $0.missing ?? [] }))
+                                    missing: app.missing(items.flatMap { $0.missing ?? [] }, in: items.map(\.nutrients))))
     }
 
     private func discard() {

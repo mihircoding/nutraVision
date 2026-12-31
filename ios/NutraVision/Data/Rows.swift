@@ -40,6 +40,13 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     var fluidLimitMl: Double?
     /// False on a backend without migration 0006: then `fluid_limit_ml` is neither shown nor sent.
     var backendHasFluidLimit = true
+    /// Patients only: daily limits from their care team, in mg; nil = none.
+    var potassiumLimitMg: Double?
+    var phosphorusLimitMg: Double?
+    /// False on a backend without migration 0010: then the limits, and foods' potassium and phosphorus, are never sent.
+    var backendHasMinerals = true
+
+    var mineralLimits: MineralLimits { MineralLimits(potassiumMg: potassiumLimitMg, phosphorusMg: phosphorusLimitMg) }
 
     var bodyStats: BodyStats {
         BodyStats(sex: sex, birthDate: birthDate.flatMap(Self.date(fromDay:)), heightCm: heightCm,
@@ -74,6 +81,8 @@ struct ProfileRow: Codable, Identifiable, Equatable {
         case licenseNumber = "license_number"
         case verifiedAt = "verified_at"
         case fluidLimitMl = "fluid_limit_ml"
+        case potassiumLimitMg = "potassium_limit_mg"
+        case phosphorusLimitMg = "phosphorus_limit_mg"
     }
 }
 
@@ -102,6 +111,9 @@ extension ProfileRow {
         isVerified = try !c.contains(.verifiedAt) || !c.decodeNil(forKey: .verifiedAt)
         fluidLimitMl = try c.decodeIfPresent(Double.self, forKey: .fluidLimitMl)
         backendHasFluidLimit = c.contains(.fluidLimitMl)
+        potassiumLimitMg = try c.decodeIfPresent(Double.self, forKey: .potassiumLimitMg)
+        phosphorusLimitMg = try c.decodeIfPresent(Double.self, forKey: .phosphorusLimitMg)
+        backendHasMinerals = c.contains(.potassiumLimitMg)
     }
 
     /// Every editable column, nil as null. `role`, `email` and `verified_at` are never sent: a trigger rejects changing them.
@@ -123,6 +135,10 @@ extension ProfileRow {
         try c.encode(specialty, forKey: .specialty)
         try c.encode(licenseNumber, forKey: .licenseNumber)
         if backendHasFluidLimit { try c.encode(fluidLimitMl, forKey: .fluidLimitMl) }
+        if backendHasMinerals {
+            try c.encode(potassiumLimitMg, forKey: .potassiumLimitMg)
+            try c.encode(phosphorusLimitMg, forKey: .phosphorusLimitMg)
+        }
     }
 }
 
@@ -144,6 +160,8 @@ extension ProfileRow {
         take(\.weeklyRateKg)
         take(\.addExerciseKcal)
         take(\.fluidLimitMl)
+        take(\.potassiumLimitMg)
+        take(\.phosphorusLimitMg)
         // Automatic targets follow the body and are worked out again; typed ones, or a reset to automatic, are a choice.
         if edited.targetsSource == .auto {
             if base.targetsSource != .auto {
@@ -175,6 +193,8 @@ struct FoodLogRow: Codable, Identifiable, Equatable {
     var sourceRef: String?
     var aiConfidence: String?
     var scanId: UUID?
+    /// See `ProfileRow.backendHasMinerals`; `Backend` sets it before a save.
+    var sendsMinerals = true
 
     var total: Nutrients { perServing.scaled(by: servings) }
 
@@ -187,6 +207,8 @@ struct FoodLogRow: Codable, Identifiable, Equatable {
         case sourceRef = "source_ref"
         case aiConfidence = "ai_confidence"
         case scanId = "scan_id"
+        case potassiumMg = "potassium_mg"
+        case phosphorusMg = "phosphorus_mg"
     }
 }
 
@@ -221,7 +243,11 @@ extension FoodLogRow {
         try c.encode(servingDesc, forKey: .servingDesc)
         try c.encode(servingGrams, forKey: .servingGrams)
         try c.encode(servings, forKey: .servings)
-        try perServing.encode(to: encoder)
+        try perServing.withoutMinerals.encode(to: encoder)
+        if sendsMinerals {
+            try c.encode(perServing.potassiumMg, forKey: .potassiumMg)
+            try c.encode(perServing.phosphorusMg, forKey: .phosphorusMg)
+        }
         try c.encode(source, forKey: .source)
         try c.encode(sourceRef, forKey: .sourceRef)
         try c.encode(aiConfidence, forKey: .aiConfidence)
@@ -237,12 +263,16 @@ struct CustomFoodRow: Codable, Identifiable, Equatable {
     var servingDesc: String
     var servingGrams: Double?
     var perServing: Nutrients
+    /// See `ProfileRow.backendHasMinerals`; `Backend` sets it before a save.
+    var sendsMinerals = true
 
     enum CodingKeys: String, CodingKey {
         case id, name, brand
         case userId = "user_id"
         case servingDesc = "serving_desc"
         case servingGrams = "serving_grams"
+        case potassiumMg = "potassium_mg"
+        case phosphorusMg = "phosphorus_mg"
     }
 }
 
@@ -266,7 +296,11 @@ extension CustomFoodRow {
         try c.encode(brand, forKey: .brand)
         try c.encode(servingDesc, forKey: .servingDesc)
         try c.encode(servingGrams, forKey: .servingGrams)
-        try perServing.encode(to: encoder)
+        try perServing.withoutMinerals.encode(to: encoder)
+        if sendsMinerals {
+            try c.encode(perServing.potassiumMg, forKey: .potassiumMg)
+            try c.encode(perServing.phosphorusMg, forKey: .phosphorusMg)
+        }
     }
 }
 

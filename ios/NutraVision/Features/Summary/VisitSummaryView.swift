@@ -100,6 +100,7 @@ struct VisitReport {
         let foods = Dictionary(grouping: try await foodRows, by: { DayKey.key(for: $0.loggedAt) })
         input.foodDays = foods.values.map { day in day.map(\.total).sum() }
         input.fluidLimitMl = profile.fluidLimitMl
+        input.mineralLimits = profile.mineralLimits
 
         var details: [String] = []
         if let born = profile.birthDateText { details.append("Born \(born)") }

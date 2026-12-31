@@ -88,7 +88,8 @@ enum DiaryExport {
     }
 
     private static let header = ["date", "time (\(TimeZone.current.identifier))", "meal", "food", "brand", "serving", "servings",
-                                 "kcal", "protein_g", "carbs_g", "fat_g", "sat_fat_g", "sodium_mg", "fiber_g", "sugar_g"]
+                                 "kcal", "protein_g", "carbs_g", "fat_g", "sat_fat_g", "sodium_mg", "fiber_g", "sugar_g",
+                                 "potassium_mg", "phosphorus_mg"]
 
     /// 24-hour "HH:mm" in the device's time zone, whatever the user's 12/24-hour setting.
     private static let timeFormat: DateFormatter = {
@@ -103,7 +104,9 @@ enum DiaryExport {
         return [DayKey.key(for: log.loggedAt), timeFormat.string(from: log.loggedAt), log.meal.title,
                 CSV.text(log.name), CSV.text(log.brand ?? ""), CSV.text(log.servingDesc),
                 number(log.servings, 2), number(n.kcal, 0), number(n.proteinG, 1), number(n.carbsG, 1), number(n.fatG, 1),
-                number(n.satFatG, 1), number(n.sodiumMg, 0), number(n.fiberG, 1), number(n.sugarG, 1)]
+                number(n.satFatG, 1), number(n.sodiumMg, 0), number(n.fiberG, 1), number(n.sugarG, 1),
+                // Empty, not 0, when the food doesn't list it.
+                n.potassiumMg.map { number($0, 0) } ?? "", n.phosphorusMg.map { number($0, 0) } ?? ""]
     }
 
     /// Fixed "." decimal separator whatever the locale, so spreadsheets parse it.

@@ -33,6 +33,13 @@ notifications, and the real server.
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0009_recheck_renamed_doctors.sql
    ```
 
+   And the columns for potassium and phosphorus. It only adds empty columns, and running it twice does no harm. Without it the app works,
+   but doesn't save or show either one's limit:
+
+   ```powershell
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0010_potassium_phosphorus.sql
+   ```
+
 4. Bring with you:
    - the demo password you chose
    - your iPhone (iOS 17.2 or later) and a **data** cable

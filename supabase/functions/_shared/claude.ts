@@ -1,4 +1,4 @@
-import type { Nutrients } from "./nutrients.ts";
+import { MINERALS, type Nutrients } from "./nutrients.ts";
 
 export const MODEL = "claude-opus-5-5";
 
@@ -41,8 +41,8 @@ export const OUTPUT_SCHEMA = {
           estimate: {
             type: "object",
             additionalProperties: false,
-            required: [...NUTRIENT_KEYS],
-            properties: Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, { type: "number" }])),
+            required: [...NUTRIENT_KEYS, ...MINERALS],
+            properties: Object.fromEntries([...NUTRIENT_KEYS, ...MINERALS].map((k) => [k, { type: "number" }])),
           },
         },
       },
@@ -77,6 +77,7 @@ export function parseClaudeFood(text: string): ClaudeFood {
       if (!isNum(it.estimate[k])) throw new Error("bad claude estimate");
       estimate[k] = it.estimate[k];
     }
+    for (const k of MINERALS) if (isNum(it.estimate[k])) estimate[k] = it.estimate[k];
     items.push({
       name, fdc_query: it.fdc_query, grams: Math.min(2000, Math.max(1, it.grams)),
       cooking_method: typeof it.cooking_method === "string" ? it.cooking_method : "",

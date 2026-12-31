@@ -9,6 +9,8 @@ struct MacroCard: View {
     var warnOver = false
     /// Show "–" while today's food is still loading.
     var loaded = true
+    /// Why the value may be too low.
+    var note: String?
 
     private var fraction: Double { target > 0 ? value / target : 0 }
     private var over: Bool { warnOver && fraction > 1 }
@@ -21,6 +23,7 @@ struct MacroCard: View {
                 .foregroundStyle(over ? Theme.bad : Color.primary)
             ProgressView(value: min(fraction, 1)).tint(over ? Theme.bad : Theme.accent)
             Text("of \(Int(target.rounded())) \(unit)").font(.caption2).foregroundStyle(.secondary)
+            if loaded, let note { Text(note).font(.caption2).foregroundStyle(Theme.moderation) }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

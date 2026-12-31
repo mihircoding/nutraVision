@@ -66,6 +66,7 @@ NutraVision is a food diary built around health conditions. Tell it about type 2
 - Know why a food doesn't fit: too much sodium for DASH, too many carbs for diabetes, gluten for celiac.
 - Log blood pressure, blood sugar and drinks against a fluid limit, with clear advice when a reading is in a dangerous range, and a reminder to check again.
 - Set daily reminders for meals and readings.
+- With kidney disease, count potassium and phosphorus against the limits your care team gave you.
 - With heart, kidney or liver disease, get a warning when your weight goes up fast enough to be fluid.
 - Bring the last 30 days to an appointment: one page to show or share as a PDF.
 - Keep a symptom diary for IBS, IBD, celiac disease or EoE, and see which foods were often followed by symptoms. Each digestive condition comes with recipe ideas from the GI Nutrition Foundation.

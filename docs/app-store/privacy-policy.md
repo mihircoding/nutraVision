@@ -8,7 +8,7 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 
 - **Account:** your name, email address, password (stored hashed by our sign-in provider, Supabase) and whether you're a patient or a doctor. Doctors also give a specialty and license number.
 - **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight and daily targets.
-- **Your diary:** foods and servings, nutrition, custom foods, drinks and fluid limit, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins and diet plans.
+- **Your diary:** foods and servings, nutrition, custom foods, drinks, fluid, potassium and phosphorus limits, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins and diet plans.
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
 - **Food photos:** only when you scan food with the camera or choose a photo to scan. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
 - **Apple Health:** only if you connect it. See "Apple Health" below.

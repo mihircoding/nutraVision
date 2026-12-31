@@ -1,9 +1,12 @@
 export type Nutrients = {
   kcal: number; protein_g: number; carbs_g: number; fat_g: number;
   sat_fat_g: number; sodium_mg: number; fiber_g: number; sugar_g: number;
+  /** Absent when the food doesn't list it: many labels don't, and 0 would tell a kidney patient it's safe. */
+  potassium_mg?: number; phosphorus_mg?: number;
 };
 export const ZERO: Nutrients = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sat_fat_g: 0, sodium_mg: 0, fiber_g: 0, sugar_g: 0 };
-const KEYS = Object.keys(ZERO) as (keyof Nutrients)[];
+const KEYS = ["kcal", "protein_g", "carbs_g", "fat_g", "sat_fat_g", "sodium_mg", "fiber_g", "sugar_g"] as const;
+export const MINERALS = ["potassium_mg", "phosphorus_mg"] as const;
 
 export type FoodItem = {
   name: string; brand?: string; source: "usda" | "off"; source_ref: string;
@@ -30,12 +33,16 @@ const num = (v: unknown) => {
 export function scale(n: Nutrients, factor: number): Nutrients {
   const out = { ...ZERO };
   for (const k of KEYS) out[k] = r1(n[k] * factor);
+  for (const k of MINERALS) if (n[k] !== undefined) out[k] = r1(n[k]! * factor);
   return out;
 }
 
 export function sum(list: Nutrients[]): Nutrients {
   const out = { ...ZERO };
-  for (const n of list) for (const k of KEYS) out[k] += n[k];
+  for (const n of list) {
+    for (const k of KEYS) out[k] += n[k];
+    for (const k of MINERALS) if (n[k] !== undefined) out[k] = r1((out[k] ?? 0) + n[k]!);
+  }
   for (const k of KEYS) out[k] = r1(out[k]);
   return out;
 }
@@ -63,9 +70,10 @@ const hasMacros = (list: FdcNutrients) => [1003, 1004, 1005].every((id) => hasNu
 export function fromFdcOr(list: FdcNutrients, grams: number, estimate: Nutrients): Nutrients | null {
   if (!hasNutrient(list, ...ENERGY) && !hasMacros(list)) return null;
   const out = scale(fromFdc(list), grams / 100);
-  const ids: [keyof Nutrients, number[]][] = [["protein_g", [1003]], ["carbs_g", [1005]], ["fat_g", [1004]],
+  const ids: [(typeof KEYS)[number], number[]][] = [["protein_g", [1003]], ["carbs_g", [1005]], ["fat_g", [1004]],
     ["sat_fat_g", [1258]], ["sodium_mg", [1093]], ["fiber_g", [1079]], ["sugar_g", [2000, 1063]]];
   for (const [key, from] of ids) if (!hasNutrient(list, ...from)) out[key] = r1(estimate[key]);
+  for (const k of MINERALS) if (out[k] === undefined && estimate[k] !== undefined) out[k] = r1(estimate[k]!);
   // Part of the listed fat and carbs, so never more, however different the estimate.
   out.sat_fat_g = Math.min(out.sat_fat_g, out.fat_g);
   out.sugar_g = Math.min(out.sugar_g, out.carbs_g);
@@ -80,17 +88,22 @@ export function fromFdc(list: { nutrientId: number; value?: number }[]): Nutrien
   return realKcal({
     kcal: r1(kcal), protein_g: r1(v(1003)), carbs_g: r1(v(1005)), fat_g: r1(v(1004)),
     sat_fat_g: r1(v(1258)), sodium_mg: r1(v(1093)), fiber_g: r1(v(1079)), sugar_g: r1(v(2000) || v(1063)),  // 1063: Foundation foods
+    ...(hasNutrient(list, 1092) && { potassium_mg: r1(v(1092)) }),
+    ...(hasNutrient(list, 1091) && { phosphorus_mg: r1(v(1091)) }),
   });
 }
 
 export function fromOff(n: Record<string, unknown>): Nutrients {
   const v = (k: string) => num(n[k]);
+  const has = (k: string) => n[k] !== undefined && n[k] !== null && n[k] !== "" && Number.isFinite(Number(n[k]));
   return realKcal({
     kcal: r1(v("energy-kcal_100g") || v("energy_100g") / 4.184),
     protein_g: r1(v("proteins_100g")), carbs_g: r1(v("carbohydrates_100g")), fat_g: r1(v("fat_100g")),
     sat_fat_g: r1(v("saturated-fat_100g")),
     sodium_mg: r1(v("sodium_100g") * 1000 || v("salt_100g") * 400),
     fiber_g: r1(v("fiber_100g")), sugar_g: r1(v("sugars_100g")),
+    ...(has("potassium_100g") && { potassium_mg: r1(v("potassium_100g") * 1000) }),  // listed in grams
+    ...(has("phosphorus_100g") && { phosphorus_mg: r1(v("phosphorus_100g") * 1000) }),
   });
 }
 

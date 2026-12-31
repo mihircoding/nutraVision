@@ -79,6 +79,13 @@ struct DashboardView: View {
                         MacroCard(title: "Fat", value: consumed.fatG, target: app.targets.fatG, unit: "g", loaded: loaded)
                         MacroCard(title: "Sat fat", value: consumed.satFatG, target: app.targets.satFatG, unit: "g", warnOver: true, loaded: loaded)
                         MacroCard(title: "Sodium", value: consumed.sodiumMg, target: app.targets.sodiumMg, unit: "mg", warnOver: true, loaded: loaded)
+                        ForEach(Mineral.allCases, id: \.self) { mineral in
+                            if let limit = app.profile?.mineralLimits[mineral] {
+                                let intake = MineralIntake(mineral, in: app.today?.logs.map(\.total) ?? [])
+                                MacroCard(title: mineral.title, value: intake.knownMg, target: limit, unit: "mg", warnOver: true,
+                                          loaded: loaded, note: intake.note)
+                            }
+                        }
                         exerciseTile
                         if HealthSync.shared.isAuthorized {
                             healthTile("Steps", steps.map { $0.formatted() } ?? "–", "today")

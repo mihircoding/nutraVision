@@ -90,7 +90,7 @@ struct FoodDetailView: View {
             }
             Section("Fit for you") {
                 VerdictBadge(verdict: app.verdict(name: item.name, item: total, day: logDay),
-                             missing: item.missing ?? [])
+                             missing: app.missing(item.missing ?? [], in: [item.perServing]))
             }
             Section {
                 if let error {
