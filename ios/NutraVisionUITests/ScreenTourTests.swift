@@ -216,8 +216,10 @@ final class ScreenTourTests: XCTestCase {
         // The simulator comes with a few sample photos.
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 30), "the photo picker shows no photos")
-        sleep(1)
-        photo.tap()
+        sleep(2)
+        snap("47a-photo-picker")
+        // By position: iOS runs the picker in its own process, and its photos report as not hittable.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["Oatmeal"].waitForExistence(timeout: 30), "the photo wasn't analyzed")
         snap("47-photo-result")
     }
