@@ -7,7 +7,7 @@ As of this date it is up to date:
 
 | Piece | State |
 |---|---|
-| Database | Migrations 0001 to 0008 applied. The security self-check (`supabase/tests/rls_check.sql`) passes on it. |
+| Database | Migrations 0001 to 0008 applied. 0009 is waiting for you ([TEST-ON-MAC.md](TEST-ON-MAC.md), step 3). The security self-check (`supabase/tests/rls_check.sql`) passes on it. |
 | Demo data | 4 demo accounts, vitals and the symptom diary loaded, history moved up to today |
 | Server functions | `food-search` and `analyze-food` deployed from this branch (with the daily AI-scan quota) |
 | App | `ios/Config.local.xcconfig` points at it (git-ignored) |
@@ -71,11 +71,11 @@ logged in.
 ~/.local/supabase-cli/supabase functions deploy food-search analyze-food --remote="$REF" --use-api
 ```
 
-**A new migration file** (`supabase/migrations/0009_...sql`): apply it, then rerun the self-check. The
+**A new migration file** (`supabase/migrations/0010_...sql`): apply it, then rerun the self-check. The
 self-check must print no error, and it rolls back after itself.
 
 ```bash
-~/.local/supabase-cli/supabase db query --remote="$REF" --yes -f supabase/migrations/0009_name.sql
+~/.local/supabase-cli/supabase db query --remote="$REF" --yes -f supabase/migrations/0010_name.sql
 ```
 
 ```bash
@@ -91,7 +91,7 @@ Only if you ever need a fresh project:
 
 1. Create the project in the dashboard. Turn off **Authentication > Sign In / Providers > Email > Confirm
    email**.
-2. In order, run every file in `supabase/migrations/` (0001 to 0008), then `seed.sql`, `demo_vitals.sql`,
+2. In order, run every file in `supabase/migrations/` (0001 to 0009), then `seed.sql`, `demo_vitals.sql`,
    `demo_symptoms.sql`, then `tests/rls_check.sql`. Use the `db query ... -f` command above with the new ref.
 3. Deploy the functions and set the keys (above).
 4. Point the app at it:

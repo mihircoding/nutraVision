@@ -17,6 +17,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
+   Step 3 now also has one database command. Until you run it, a doctor you verified can change their name and stay verified.
 
 ## Before you publish
 
@@ -33,6 +34,4 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
   scene before you post it.
 - **Hospitals.** To handle patient data for a US hospital you need signed HIPAA agreements. Supabase offers one only as a paid add-on on its Team and Enterprise plans, so the free setup is fine for people tracking their own food but not for a hospital. Ask a lawyer before a hospital uses it.
 - **Time zones.** A doctor sees a patient's days in the doctor's own time zone, and the app says so. If your doctors and patients live in different zones, tell Claude to store each patient's zone. That needs a small database change, which needs your OK.
-- **Doctors changing their name.** A doctor you have verified can still change their name or specialty by calling the server directly (the app
-  has no screen for it) and stay verified. Tell Claude to add a small database change that sends them back for checking. It needs your OK.
 - **Backups.** The Free plan has none. If the database is lost, so is everyone's diary.

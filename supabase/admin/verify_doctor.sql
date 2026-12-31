@@ -1,6 +1,6 @@
 -- Run in the Supabase SQL editor (it runs as the table owner, so the verification guard allows it).
 
--- 1. Doctors waiting for verification. Check each license number with the issuing medical board.
+-- 1. Doctors waiting for verification: new ones, and those who changed their name, specialty or license number. Check each license number with the issuing medical board.
 select id, full_name, email, specialty, license_number, created_at
   from profiles where role = 'doctor' and verified_at is null order by created_at;
 

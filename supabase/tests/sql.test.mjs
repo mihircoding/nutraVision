@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const sql = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes'];
+const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors'];
 
 test('schema, RLS and functions', async () => {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -154,6 +154,23 @@ test('doctors need verification before they reach patients', async () => {
   assert.equal(await one(`select verified_at is null from profiles where id = ${doc}`), true);
   assert.equal(Number(await one(`select count(*) from profiles where id = ${pat}`)), 0);
   await db.exec('reset role');
+
+  // So does a new name or specialty, which patients see. Saving the profile with the same ones changes nothing.
+  for (const change of [`full_name = 'Dr. Someone Else'`, `specialty = 'Oncology'`, `specialty = null`]) {
+    await db.exec(`update profiles set verified_at = now() where id = ${doc}`);
+    await db.exec(as(doc));
+    await db.exec(`update profiles set full_name = full_name, specialty = specialty, license_number = license_number, sex = 'female' where id = ${doc}`);
+    assert.equal(await one(`select verified_at is not null from profiles where id = ${doc}`), true, 'other edits keep it');
+    await db.exec(`update profiles set ${change} where id = ${doc}`);
+    assert.equal(await one(`select verified_at is null from profiles where id = ${doc}`), true, change);
+    assert.equal(Number(await one(`select count(*) from profiles where id = ${pat}`)), 0, change);
+    await db.exec('reset role');
+  }
+
+  // An administrator correcting a name doesn't undo the check.
+  await db.exec(`update profiles set verified_at = now() where id = ${doc}`);
+  await db.exec(`update profiles set full_name = 'Doc' where id = ${doc}`);
+  assert.equal(await one(`select verified_at is not null from profiles where id = ${doc}`), true);
 });
 
 test('claim_ai_scan counts scans per user per day and stops at the limit', async () => {

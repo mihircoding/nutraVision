@@ -26,6 +26,13 @@ notifications, and the real server.
    npx supabase functions deploy food-search analyze-food --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
+   Then add the new database rule: a verified doctor who changes their name, specialty or license number has to be checked again.
+   It changes no existing account, and running it twice does no harm:
+
+   ```powershell
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0009_recheck_renamed_doctors.sql
+   ```
+
 4. Bring with you:
    - the demo password you chose
    - your iPhone (iOS 17.2 or later) and a **data** cable
