@@ -67,8 +67,7 @@ final class ScreenTourTests: XCTestCase {
         app.buttons["Search food"].tap()
         let search = app.searchFields.firstMatch
         if search.waitForExistence(timeout: 5) {
-            search.tap()
-            search.typeText("oatmeal\n")
+            search.enter("oatmeal\n")
             sleep(6)
             snap("25-patient-food-search")
         }
@@ -95,8 +94,7 @@ final class ScreenTourTests: XCTestCase {
                 sleep(1)
                 let systolic = app.textFields["Systolic in millimeters of mercury"]
                 if systolic.waitForExistence(timeout: 3) {
-                    systolic.tap()
-                    systolic.typeText("185")
+                    systolic.enter("185")
                     app.textFields["Diastolic in millimeters of mercury"].tap()
                     app.textFields["Diastolic in millimeters of mercury"].typeText("112")
                     let done = app.toolbars.buttons["Done"].firstMatch
@@ -164,8 +162,7 @@ final class ScreenTourTests: XCTestCase {
         addFood.tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("banana\n")
+        search.enter("banana\n")
         XCTAssertTrue(banana.waitForExistence(timeout: 15), "the search didn't find a banana")
         banana.tap()
         XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))
@@ -196,8 +193,7 @@ final class ScreenTourTests: XCTestCase {
         let number = app.textFields["Barcode number"]
         XCTAssertTrue(number.waitForExistence(timeout: 5), "there's nowhere to type the barcode")
         let lookUp = app.buttons["Look up"]
-        number.tap()
-        number.typeText("12345")
+        number.enter("12345")
         XCTAssertFalse(lookUp.isEnabled, "looks up an incomplete barcode")
         number.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue
                         + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "012345678905")
@@ -356,11 +352,9 @@ final class ScreenTourTests: XCTestCase {
             app.buttons["Sign in"].tap()
             let emailField = app.textFields["Email"]
             XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-            emailField.tap()
-            emailField.typeText(email)
+            emailField.enter(email)
             let passwordField = app.secureTextFields["Password"]
-            passwordField.tap()
-            passwordField.typeText(DemoAccount.password)
+            passwordField.enter(DemoAccount.password)
             if RelaunchTests.submitSignIn(in: app, attempts: 1) {
                 dismissSavePasswordPrompt()
                 return

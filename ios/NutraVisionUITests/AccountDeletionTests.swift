@@ -46,11 +46,9 @@ final class AccountDeletionTests: XCTestCase {
         app.buttons["Sign in"].tap()
         let emailField = app.textFields["Email"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-        emailField.tap()
-        emailField.typeText(email)
+        emailField.enter(email)
         let passwordField = app.secureTextFields["Password"]
-        passwordField.tap()
-        passwordField.typeText(password)
+        passwordField.enter(password)
         app.buttons.matching(identifier: "Sign in").allElementsBoundByIndex.last?.tap()
         XCTAssertFalse(app.tabBars.firstMatch.waitForExistence(timeout: 20), "a deleted account could still sign in")
     }
@@ -61,8 +59,7 @@ final class AccountDeletionTests: XCTestCase {
         app.buttons["Doctor"].tap()
         type(email: email, password: password)
         let fullName = app.textFields["Full name"]
-        fullName.tap()
-        fullName.typeText("Deletion Test")
+        fullName.enter("Deletion Test")
         let specialty = app.textFields["Specialty"]
         if specialty.exists { specialty.tap(); specialty.typeText("Testing") }
         let license = app.textFields["License #"]
@@ -81,11 +78,9 @@ final class AccountDeletionTests: XCTestCase {
     private func type(email: String, password: String) {
         let emailField = app.textFields["Email"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-        emailField.tap()
-        emailField.typeText(email)
+        emailField.enter(email)
         let passwordField = app.secureTextFields["Password (8+ characters)"]
-        passwordField.tap()
-        passwordField.typeText(password)
+        passwordField.enter(password)
     }
 
     private func snap(_ name: String) {
