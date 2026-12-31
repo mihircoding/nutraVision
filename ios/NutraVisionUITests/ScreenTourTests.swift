@@ -149,7 +149,7 @@ final class ScreenTourTests: XCTestCase {
         summary.tap()
         // Maria's blood sugar line: near the top, since a list only loads the rows on screen.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "% from 70 ")).firstMatch
-            .waitForExistence(timeout: 20), "the visit summary is empty")
+            .waitForExistence(timeout: 90), "the visit summary is empty")  // as sign-up: CI's requests can stall
         snap("28d-patient-visit-summary")
         app.navigationBars["Visit summary"].buttons["Share as PDF"].tap()
         sleep(3)
@@ -250,7 +250,7 @@ final class ScreenTourTests: XCTestCase {
         snap("47a-photo-picker")
         // By position: iOS runs the picker in its own process, and its photos report as not hittable.
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.staticTexts["Oatmeal"].waitForExistence(timeout: 30), "the photo wasn't analyzed")
+        XCTAssertTrue(app.staticTexts["Oatmeal"].waitForExistence(timeout: 90), "the photo wasn't analyzed")
         snap("47-photo-result")
     }
 

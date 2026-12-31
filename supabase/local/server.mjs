@@ -323,6 +323,9 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     outgoing.end(Buffer.from(await res.arrayBuffer()));
   };
   const server = cert ? https.createServer({ cert, key }, listener) : http.createServer(listener);
+  // Node closes idle connections after 5 seconds, so almost every screen opened a new one, and in CI's simulator a new
+  // HTTPS connection sometimes stalls for over a minute.
+  server.keepAliveTimeout = 10 * 60_000;
   server.on('tlsClientError', (error) => console.log(new Date().toISOString().slice(11, 23), 'TLS handshake failed:', error.code));
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   return {
