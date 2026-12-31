@@ -61,9 +61,9 @@ final class AccountDeletionTests: XCTestCase {
         let fullName = app.textFields["Full name"]
         fullName.enter("Deletion Test")
         let specialty = app.textFields["Specialty"]
-        if specialty.exists { specialty.tap(); specialty.typeText("Testing") }
+        if specialty.exists { specialty.enter("Testing") }
         let license = app.textFields["License #"]
-        if license.exists { license.tap(); license.typeText("TEST123") }
+        if license.exists { license.enter("TEST123") }
         // The form's own button (the welcome screen's "Create account" may still be in the hierarchy).
         let submit = app.collectionViews.buttons["Create account"].firstMatch
         XCTAssertTrue(submit.waitForExistence(timeout: 5), "no Create account button in the form")

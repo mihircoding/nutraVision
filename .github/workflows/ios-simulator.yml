@@ -172,6 +172,10 @@ jobs:
             ${{ matrix.only }} \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
             2>&1 | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
+      # Whether a request left the app and reached the backend. Only the local test server and throwaway accounts.
+      - name: Show the end of the logs
+        if: failure()
+        run: tail -n 400 screenshots/backend.log screenshots/app-log.txt || true
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4

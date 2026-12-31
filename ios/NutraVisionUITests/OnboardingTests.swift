@@ -21,11 +21,12 @@ final class OnboardingTests: XCTestCase {
         type("onboard-\(UUID().uuidString.prefix(8))", into: app.secureTextFields["Password (8+ characters)"])
         let submit = app.collectionViews.buttons["Create account"].firstMatch
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertTrue(submit.isEnabled, "the sign-up form isn't complete: \(onScreen)")
         submit.tap()
         dismissSavePassword()
 
         // Step 1: body. The fields save on Done/focus loss, so Next stays disabled until then.
-        XCTAssertTrue(app.navigationBars["Step 1 of 3"].waitForExistence(timeout: 90), "sign-up did not reach onboarding")
+        XCTAssertTrue(app.navigationBars["Step 1 of 3"].waitForExistence(timeout: 90), "sign-up did not reach onboarding: \(onScreen)")
         dismissSavePassword()
         // The birth date is asked for, not assumed.
         let next = app.buttons["Next"]
@@ -71,6 +72,17 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         XCTAssertTrue(app.buttons["Create account"].waitForExistence(timeout: 90), "deleting did not return to the welcome screen")
+    }
+
+    /// What the screen says, on one line, for CI's log: screenshots aren't always at hand. The password is only counted.
+    private var onScreen: String {
+        let bars = app.navigationBars.allElementsBoundByIndex.map(\.identifier)
+        let texts = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        let fields = app.textFields.allElementsBoundByIndex.map { "\($0.value ?? "")" }
+        let password = app.secureTextFields.firstMatch
+        let typed = password.exists ? (password.value as? String)?.count ?? 0 : 0
+        return "bars \(bars), texts \(texts), fields \(fields), password \(typed) characters, busy \(app.activityIndicators.count > 0)"
+            .replacingOccurrences(of: "\n", with: " ")
     }
 
     /// Forms load rows lazily, so a button below the fold doesn't exist until it's scrolled to.
