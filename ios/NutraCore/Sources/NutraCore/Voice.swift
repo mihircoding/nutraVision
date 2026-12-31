@@ -1,7 +1,7 @@
 import Foundation
 
 public enum VoiceCommand: Equatable {
-    case scan, add(Meal?), skip, status, exit, none
+    case scan, add(Meal?), addAmount, skip, status, exit, none
 
     static func normalize(_ s: String) -> String {
         let mapped = s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").map { c -> Character in
@@ -10,22 +10,61 @@ public enum VoiceCommand: Equatable {
         return String(mapped).split(separator: " ").joined(separator: " ")
     }
 
+    /// Any of these means the food must not be saved: "I won't add that", "never add it".
+    private static let refusals: Set<String> = [
+        "skip", "no", "cancel", "nope", "nah", "not", "never", "nevermind", "wrong", "discard", "don't", "dont", "won't", "wont",
+        "can't", "cant", "cannot", "didn't", "didnt", "isn't", "isnt", "shouldn't", "shouldnt", "wouldn't", "wouldnt",
+    ]
+    private static let meals: [String: Meal] = ["breakfast": .breakfast, "lunch": .lunch, "dinner": .dinner,
+                                                "snack": .snack, "snacks": .snack]
+    /// All that may surround a bare "yes": "Yeah, I had a long day" isn't an answer.
+    private static let yesFillers: Set<String> = [
+        "yes", "yeah", "yep", "please", "thanks", "thank", "you", "to", "for", "my", "as", "a", "the", "it", "that", "that's",
+        "do", "sure", "right", "correct", "ok", "okay", "good",
+    ]
+    private static let amounts: Set<String> = [
+        "half", "quarter", "third", "twice", "double", "triple", "couple", "servings", "portions",
+        "two", "three", "four", "five", "six",
+    ]
+
+    /// "Scan" as a request, not as the thing being refused or added: "cancel the scan", "add this scan".
+    private static func asksToScan(_ words: [String]) -> Bool {
+        words.indices.contains { i in
+            guard words[i] == "scan" else { return false }
+            let before = words[..<i].last { !["the", "this", "that", "a", "my", "want", "to"].contains($0) }
+            // "No, scan this" and "Wrong. Scan it again" ask for a new scan.
+            guard let before, before != "no", before != "nope", before != "wrong" else { return true }
+            return !refusals.contains(before) && before != "add" && before != "log"
+        }
+    }
+
     public static func parse(_ text: String) -> VoiceCommand {
         let padded = " " + normalize(text) + " "
+        var words = padded.split(separator: " ").map(String.init)
         func has(_ phrases: [String]) -> Bool { phrases.contains { padded.contains(" " + $0 + " ") } }
         // "stop scan" only at the end: "Stop. Scan this." asks for a scan.
         if has(["stop glasses", "stop scanning", "stop hands free", "exit"]) || padded.hasSuffix(" stop scan ") { return .exit }
         if has(["how am i doing", "calories left", "remaining"]) { return .status }
-        if has(["scan", "what is this", "what's this", "what am i eating"]) { return .scan }
-        // Before "add": "don't add it" must never save the food.
-        if has(["skip", "no", "cancel", "nope", "don't", "dont", "do not", "wrong"]) { return .skip }
-        // "Add it" is often heard as "edit".
-        if has(["add", "log", "yes", "yeah"]) || padded == " edit " {
-            let meals: [(String, Meal)] = [("breakfast", .breakfast), ("lunch", .lunch), ("dinner", .dinner),
-                                           ("snack", .snack), ("snacks", .snack)]
-            return .add(meals.first { padded.contains(" " + $0.0 + " ") }?.1)
+        if asksToScan(words) || has(["what is this", "what's this", "what am i eating"]) { return .scan }
+
+        // "Dinner, not lunch" is a correction, not a refusal: drop the meal that isn't meant.
+        while let i = words.indices.first(where: { i in
+            guard words[i] == "not" else { return false }
+            let next = words[(i + 1)...].first { !["to", "for", "my", "as", "a"].contains($0) }
+            return next.map { meals[$0] != nil } ?? false
+        }), let meal = words[i...].firstIndex(where: { meals[$0] != nil }) {
+            words.removeSubrange(i...meal)
         }
-        return .none
+        // Before "add": "don't add it" must never save the food.
+        if words.contains(where: refusals.contains) { return .skip }
+
+        let saysYes = words.contains { ["yes", "yeah", "yep"].contains($0) }
+            && words.allSatisfy { yesFillers.contains($0) || meals[$0] != nil }
+        // "Add it" is often heard as "edit".
+        guard words.contains("add") || words.contains("log") || saysYes || words == ["edit"] else { return .none }
+        // Voice can't set a portion, and logging a full one for "add half" would be wrong.
+        if words.contains(where: { amounts.contains($0) || ($0 != "1" && $0.allSatisfy(\.isNumber)) }) { return .addAmount }
+        return .add(words.last { meals[$0] != nil }.flatMap { meals[$0] })
     }
 }
 
@@ -41,7 +80,8 @@ public enum VoiceFlow {
         case (.idle, .scan): return (.analyzing, [.captureAndAnalyze])
         case (.awaitingConfirm, .scan): return (.analyzing, [.discard, .captureAndAnalyze])
         case (.awaitingConfirm, .add(let m)): return (.idle, [.log(m)])
-        case (.idle, .add): return (.idle, [.speak(SpokenText.nothingPending)])
+        case (.awaitingConfirm, .addAmount): return (state, [.speak(SpokenText.setAmount)])
+        case (.idle, .add), (.idle, .addAmount): return (.idle, [.speak(SpokenText.nothingPending)])
         case (.awaitingConfirm, .skip): return (.idle, [.discard, .speak(SpokenText.skipped)])
         case (.idle, .status), (.awaitingConfirm, .status): return (state, [.speakStatus])
         case (.awaitingConfirm, .exit): return (.idle, [.discard, .stop])
@@ -57,6 +97,15 @@ public enum SpokenText {
     public static let productNotFound = "I couldn't find that product. Try saying scan this."
     public static let nothingPending = "Nothing to add. Say scan this first."
     public static let skipped = "Skipped."
+    public static let setAmount = "Set the amount on your phone, then say add it."
+    public static let lookUpFailed = "Couldn't look up that barcode. Move it away, then show it again."
+    public static let dayNotLoaded = "Today's food hasn't loaded yet, so I can't tell. Try again in a moment."
+    public static let addedOnly = "Added."
+
+    /// A save that failed after another scan took its place, so "add it" can't retry it.
+    public static func lostSave(itemNames: [String]) -> String {
+        "Couldn't save \(itemNames.count == 1 ? itemNames[0] : "the last \(itemNames.count) items"). Scan it again."
+    }
     public static let glassesDisconnected = "Glasses disconnected."
     public static let glassesCameraStopped = "The glasses camera stopped. Check your phone."
     public static let cameraNotReady = "The camera isn't on yet. Wait for the picture, then try again."

@@ -14,7 +14,7 @@ import Vision
 @MainActor
 final class GlassesSession: CameraSource {
     private(set) var latestFrame: UIImage? = nil
-    var onBarcode: ((String) -> Void)? = nil
+    var onBarcode: ((String) -> Bool)? = nil
     /// Called once when the session or stream stops after `start()` succeeded (glasses folded, off or out of range),
     /// with the SDK's reason when it gave one (see `GlassesErrorText`).
     var onDisconnect: ((String?) -> Void)? = nil
@@ -213,7 +213,7 @@ final class GlassesSession: CameraSource {
     private func barcodeScanned(_ payload: String?) {
         visionBusy = false
         guard isLive, let payload, barcodes.isNew(payload) else { return }
-        onBarcode?(payload)
+        if onBarcode?(payload) == false { barcodes.forget(payload) }
     }
 }
 

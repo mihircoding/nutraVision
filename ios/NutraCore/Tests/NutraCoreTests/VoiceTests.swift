@@ -11,6 +11,27 @@ func testParse() {
     ("Edit.", .add(nil)), ("edit that", .none)]
   for (s, c) in cases { XCTAssertEqual(VoiceCommand.parse(s), c, s) }
 }
+func testRefusalsNeverLog() {
+  for s in ["I won't add that", "never add it", "not add it", "can't add that", "I didn't say add it", "never mind", "nah",
+            "cancel the scan", "skip this scan", "no, don't scan", "don't add the scan", "I don't want to scan", "no, not lunch"] {
+    XCTAssertEqual(VoiceCommand.parse(s), .skip, s)
+  }
+  for s in ["No, scan this", "Wrong. Scan it again", "I don't know, scan this", "scan"] { XCTAssertEqual(VoiceCommand.parse(s), .scan, s) }
+  XCTAssertEqual(VoiceCommand.parse("add the scan"), .add(nil))
+}
+func testMealsYesAndAmounts() {
+  for s in ["add it to dinner not lunch", "not lunch, add it to dinner", "add it to lunch, no wait"] {
+    XCTAssertEqual(VoiceCommand.parse(s), s.hasSuffix("wait") ? .skip : .add(.dinner), s)
+  }
+  XCTAssertEqual(VoiceCommand.parse("add it to lunch I mean dinner"), .add(.dinner))
+  for s in ["yes", "Yes please", "yeah, to lunch", "yes, that's right"] {
+    XCTAssertEqual(VoiceCommand.parse(s), .add(s.contains("lunch") ? .lunch : nil), s)
+  }
+  for s in ["Yeah I had a long day", "yes I know"] { XCTAssertEqual(VoiceCommand.parse(s), .none, s) }
+  for s in ["add half of it", "add two servings", "add it twice", "log 2 of them"] { XCTAssertEqual(VoiceCommand.parse(s), .addAmount, s) }
+  XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .addAmount) == (.awaitingConfirm, [.speak(SpokenText.setAmount)]))
+  XCTAssertTrue(VoiceFlow.next(.idle, .addAmount) == (.idle, [.speak(SpokenText.nothingPending)]))
+}
 func testFlow() {
   XCTAssertTrue(VoiceFlow.next(.idle, .scan) == (.analyzing, [.captureAndAnalyze]))
   XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .scan) == (.analyzing, [.discard, .captureAndAnalyze]))

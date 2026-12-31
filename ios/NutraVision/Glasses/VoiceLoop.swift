@@ -55,6 +55,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     /// The utterance playing now; a finish or cancel for any other one is ignored.
     @ObservationIgnored private var utterance: AVSpeechUtterance?
     @ObservationIgnored private var scanId = UUID()
+    /// Whether the lookup or scan in progress came from a barcode.
+    @ObservationIgnored private var handlingBarcode = false
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
@@ -82,7 +84,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         hearsVoice = true
         needsSettings = false
         reply = ""
-        source.onBarcode = { [weak self] code in self?.barcodeSeen(code) }
+        source.onBarcode = { [weak self] code in self?.barcodeSeen(code) ?? true }
         #if canImport(MWDATCore)
         (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
         #endif
@@ -174,10 +176,16 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         handle(VoiceCommand.parse(text))
     }
 
-    private func barcodeSeen(_ code: String) {
-        guard isRunning, state == .idle else { return }
+    /// False when the code should be offered again: another product's barcode is being handled, and this one would
+    /// otherwise count as seen for as long as it's in view. During a photo scan it is ignored for good: it's
+    /// probably on the package just photographed, and would start a second scan of it.
+    private func barcodeSeen(_ code: String) -> Bool {
+        guard isRunning else { return true }
+        guard state == .idle else { return !handlingBarcode }
         state = .analyzing  // looking up: a voice scan waits, exit still works
+        handlingBarcode = true
         work = Task { await lookUp(code) }
+        return true
     }
 
     #if canImport(MWDATCore)
@@ -212,6 +220,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private func captureAndAnalyze() async {
+        handlingBarcode = false
         let image = await source.capturePhoto()
         guard !Task.isCancelled, state == .analyzing else { return }
         guard let image else {
@@ -254,7 +263,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             }
         } catch {
             guard !Task.isCancelled, state == .analyzing else { return }
-            failed(SpokenText.analyzeFailed)
+            failed(SpokenText.lookUpFailed)
         }
     }
 
@@ -308,7 +317,11 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             }
             try await app.addLogs(rows)  // inserts, then reloads today
             guard isRunning else { return }  // closed meanwhile: saved, and nothing is spoken after exit
-            speak(SpokenText.added(consumedKcal: app.today?.consumed.kcal ?? 0, goalKcal: app.dailyGoalKcal))
+            if let today = app.today, today.loaded {
+                speak(SpokenText.added(consumedKcal: today.consumed.kcal, goalKcal: app.dailyGoalKcal))
+            } else {
+                speak(SpokenText.addedOnly)  // the day's total isn't known
+            }
         } catch {
             guard isRunning else {
                 // Closed meanwhile, so nobody hears it: report it in the app-wide banner instead.
@@ -323,14 +336,22 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
                 selectedMeal = slot
                 state = .awaitingConfirm
                 discardAfter60s()
+                speak(Self.saveFailed)
+            } else {  // "add it" would now mean the newer scan
+                let text = SpokenText.lostSave(itemNames: items.map(\.name))
+                app.banner = text
+                speak(text)
             }
-            speak(Self.saveFailed)
         }
     }
 
     /// Calories left, plus whichever of sodium, saturated fat and carbs is closest to its limit.
     private func speakStatus() {
-        let eaten = app.today?.consumed ?? .zero
+        guard let today = app.today, today.loaded else {  // or it would offer the whole day's calories
+            speak(SpokenText.dayNotLoaded)
+            return
+        }
+        let eaten = today.consumed
         let targets = app.targets
         let limits: [(String, Double, Double)] = [("Sodium", eaten.sodiumMg, targets.sodiumMg),
                                                   ("Saturated fat", eaten.satFatG, targets.satFatG),

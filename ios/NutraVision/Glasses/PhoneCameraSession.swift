@@ -10,7 +10,7 @@ import UIKit
 final class PhoneCameraSession: NSObject, CameraSource {
     /// The last captured photo; the live picture is `previewLayer`.
     private(set) var latestFrame: UIImage?
-    var onBarcode: ((String) -> Void)?
+    var onBarcode: ((String) -> Bool)?
     private(set) lazy var previewLayer: AVCaptureVideoPreviewLayer = {
         let layer = AVCaptureVideoPreviewLayer(session: self.session)
         layer.videoGravity = .resizeAspectFill
@@ -101,7 +101,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
     }
 
     private func barcodeSeen(_ payload: String) {
-        if barcodes.isNew(payload) { onBarcode?(payload) }
+        if barcodes.isNew(payload), onBarcode?(payload) == false { barcodes.forget(payload) }
     }
 }
 

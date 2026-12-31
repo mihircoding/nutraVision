@@ -9,8 +9,9 @@ import UIKit
 protocol CameraSource: AnyObject {
     /// Newest glasses frame, or the last phone photo; nil until one arrives.
     var latestFrame: UIImage? { get }
-    /// Food barcode payloads (EAN-8/13, UPC-E, Code 128), on the main actor. A code held in view is reported once.
-    var onBarcode: ((String) -> Void)? { get set }
+    /// Food barcode payloads (EAN-8/13, UPC-E, Code 128), on the main actor. A code held in view is reported once,
+    /// or again while this returns false ("not now").
+    var onBarcode: ((String) -> Bool)? { get set }
     /// Throws `CancellationError` if `stop()` is called before it finishes (a user cancel, not a failure:
     /// ignore it). A second call while starting or running does nothing.
     func start() async throws
@@ -64,4 +65,6 @@ struct BarcodeDebounce {
         defer { lastSeen[payload] = now }
         return lastSeen[payload] == nil
     }
+
+    mutating func forget(_ payload: String) { lastSeen[payload] = nil }
 }
