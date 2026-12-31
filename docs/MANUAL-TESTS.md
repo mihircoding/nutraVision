@@ -233,3 +233,6 @@ Say the phrases in G with a scan result on screen.
   goes back to the one before it. *(Fixed.)*
 - [ ] **N12 (P2) Export readings.** Vitals > ... > **Export 30 days (CSV)**, and as a doctor in a patient's ... menu. **Expect:** a file with
   blood pressure, blood sugar, symptoms and drinks, one row each, that opens in Numbers or Excel.
+- [ ] **N13 (P2) Visit summary.** More > **Visit summary**, and as a doctor in a patient's ... menu. **Expect:** the last 30 days on one
+  page. Share it to Files and open it: the PDF says the same, in black on white even in dark mode.
+- [ ] **N14 (P3) Drinks in ml.** Scan a soda. **Expect:** the amount says ml, not g. Needs the updated food search.

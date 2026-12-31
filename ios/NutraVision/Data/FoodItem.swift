@@ -40,6 +40,8 @@ struct AnalyzedItem: Codable, Equatable, Identifiable {
     var sourceRef: String?
     var nutrients: Nutrients
     var missing: [String]? = nil
+    /// What `grams` counts: "ml" for a drink scanned by barcode. Local only; photos are always in grams.
+    var unit = "g"
 
     enum CodingKeys: String, CodingKey {
         case name, grams, confidence, source, nutrients, missing
@@ -52,7 +54,7 @@ extension AnalyzedItem {
     init(product: FoodItem) {
         self.init(name: product.name, grams: product.servingGrams ?? 100, confidence: .high,
                   source: product.source, sourceRef: product.sourceRef, nutrients: product.perServing,
-                  missing: product.missing)
+                  missing: product.missing, unit: AmountUnit.of(servingDesc: product.servingDesc))
     }
 }
 

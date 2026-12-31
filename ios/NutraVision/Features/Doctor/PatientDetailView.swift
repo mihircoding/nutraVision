@@ -23,6 +23,7 @@ struct PatientDetailView: View {
     @State private var sending = false
     /// The last 30 days as a CSV file, made only when the doctor asks and removed when they leave the patient.
     @State private var exported: ExportFile?
+    @State private var showSummary = false
     @State private var exporting = false
     @State private var exportError: String?
     @State private var sentCount = 0
@@ -73,6 +74,10 @@ struct PatientDetailView: View {
                     .disabled(access != .allowed)
             }
             ToolbarItem(placement: .secondaryAction) {
+                Button { showSummary = true } label: { Label("Visit summary", systemImage: "doc.text") }
+                    .disabled(access != .allowed)
+            }
+            ToolbarItem(placement: .secondaryAction) {
                 Button {
                     Task { await export { try await DiaryExport.foodFile(for: $0) } }
                 } label: {
@@ -90,6 +95,12 @@ struct PatientDetailView: View {
             }
         }
         .sheet(isPresented: $sending, onDismiss: { sentCount += 1 }) { SendRecommendationView(patient: patient) }
+        .sheet(isPresented: $showSummary) {
+            NavigationStack {
+                VisitSummaryView(patient: patient)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showSummary = false } } }
+            }
+        }
         .sheet(item: $exported) { ShareSheet(url: $0.url) }
         .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
             Button("OK") { exportError = nil }

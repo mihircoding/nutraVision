@@ -143,7 +143,8 @@ export function fdcFoodToItem(food: FdcFood): FoodItem {
   if (labeled) {
     const text = food.householdServingFullText;
     const hh = text && !/^[\d.\s]+(g|grm|ml|mlt)$/i.test(text) ? text : undefined;  // "45 GRM" only repeats the weight
-    item.serving_desc = hh ? `${hh} (${size} g)` : `${size} g`;
+    const shown = unit?.startsWith("ml") ? "ml" : "g";  // the app reads the unit from here
+    item.serving_desc = hh ? `${hh} (${size} ${shown})` : `${size} ${shown}`;
     item.serving_grams = size;
     item.per_serving = scale(per100, size / 100);
   }

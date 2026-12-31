@@ -314,6 +314,8 @@ private struct EditLogSheet: View {
         NumberInput.parse(text, in: NumberInput.grams).flatMap { $0 > 0 ? $0 : nil }
     }
 
+    private var measure: String { AmountUnit.of(servingDesc: row.servingDesc) }
+
     private var amountValid: Bool { Self.servingGrams(row) == nil || Self.grams(gramsText) != nil }
 
     private var steppedServings: Binding<Double> {
@@ -342,10 +344,10 @@ private struct EditLogSheet: View {
                         HStack {
                             Text("Amount")
                             Spacer()
-                            TextField("g", text: typedGrams)
+                            TextField(measure, text: typedGrams)
                                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
-                                .accessibilityLabel("Amount in grams")
-                            Text("g").foregroundStyle(.secondary)
+                                .accessibilityLabel(measure == "ml" ? "Amount in milliliters" : "Amount in grams")
+                            Text(measure).foregroundStyle(.secondary)
                         }
                     }
                     Picker("Meal", selection: $meal) {

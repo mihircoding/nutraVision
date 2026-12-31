@@ -45,6 +45,9 @@ struct FoodDetailView: View {
         }
     }
 
+    private var measure: String { AmountUnit.of(servingDesc: item.servingDesc) }
+    private var measureName: String { measure == "ml" ? "Milliliters" : "Grams" }
+
     private var total: Nutrients { item.perServing.scaled(by: factor) }
 
     var body: some View {
@@ -58,15 +61,15 @@ struct FoodDetailView: View {
                 Picker("Serving", selection: $unit) {
                     Text(item.servingDesc).tag(Unit.labeled)
                     if item.servingGrams != nil {
-                        Text("100 g").tag(Unit.hundredG)
-                        Text("Grams").tag(Unit.grams)
+                        Text("100 \(measure)").tag(Unit.hundredG)
+                        Text(measureName).tag(Unit.grams)
                     }
                 }
                 if unit == .grams {
                     HStack {
-                        Text("Grams")
+                        Text(measureName)
                         Spacer()
-                        TextField("g", text: $gramsText)
+                        TextField(measure, text: $gramsText)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 80)

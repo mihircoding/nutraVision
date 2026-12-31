@@ -72,17 +72,17 @@ private struct ScanItemRow: View {
                     Text("\(Int(item.nutrients.kcal.rounded())) kcal · \(item.confidence.rawValue) confidence")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    Text("Enter the grams, or remove it").font(.footnote).foregroundStyle(Theme.bad)
+                    Text("Enter the amount, or remove it").font(.footnote).foregroundStyle(Theme.bad)
                 }
             }
             Spacer()
-            TextField("g", text: $text)
-                .accessibilityLabel("Grams")
+            TextField(item.unit, text: $text)
+                .accessibilityLabel(item.unit == "ml" ? "Milliliters" : "Grams")
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 64)
                 .textFieldStyle(.roundedBorder)
-            Text("g").foregroundStyle(.secondary)
+            Text(item.unit).foregroundStyle(.secondary)
         }
         .onChange(of: text) { _, newValue in
             guard let grams = NumberInput.parse(newValue, in: NumberInput.grams), grams > 0 else {

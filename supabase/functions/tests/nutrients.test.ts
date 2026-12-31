@@ -75,6 +75,12 @@ test("a serving that only repeats its weight is shown once", () => {
   assert.equal(fdcFoodToItem({ ...food, householdServingFullText: "1 packet" }).serving_desc, "1 packet (45 g)");
 });
 
+test("a drink's serving is in ml", () => {
+  const cola = { fdcId: 1, description: "COLA", dataType: "Branded", servingSize: 355, servingSizeUnit: "MLT", foodNutrients: [] };
+  assert.equal(fdcFoodToItem({ ...cola, householdServingFullText: "1 can" }).serving_desc, "1 can (355 ml)");
+  assert.equal(fdcFoodToItem({ ...cola, servingSizeUnit: "ml" }).serving_desc, "355 ml");
+});
+
 test("a product says which nutrients its entry leaves out", () => {
   const nutrients = [1008, 1005, 1258, 1093].map((nutrientId) => ({ nutrientId, value: 0 }));
   const branded = { fdcId: 1, description: "SOUP", dataType: "Branded" };

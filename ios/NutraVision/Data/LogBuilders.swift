@@ -17,7 +17,7 @@ extension FoodLogRow {
     /// One row per analyzed item: servings 1, the serving is the item's grams, nutrients as given.
     init(analyzed: AnalyzedItem, userId: UUID, date: Date, meal: Meal, source: FoodSource, scanId: UUID) {
         self.init(userId: userId, loggedAt: Self.loggedAt(for: date), meal: meal, name: analyzed.name, brand: nil,
-                  servingDesc: "\(Int(analyzed.grams)) g", servingGrams: analyzed.grams, servings: 1,
+                  servingDesc: "\(Int(analyzed.grams.rounded())) \(analyzed.unit)", servingGrams: analyzed.grams, servings: 1,
                   perServing: analyzed.nutrients, source: source, sourceRef: analyzed.sourceRef,
                   aiConfidence: analyzed.confidence.rawValue, scanId: scanId)
     }

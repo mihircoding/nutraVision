@@ -138,6 +138,21 @@ final class ScreenTourTests: XCTestCase {
             }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        // The page to take to an appointment.
+        let summary = app.buttons["Visit summary"].firstMatch
+        if !summary.waitForExistence(timeout: 3) { app.swipeUp() }
+        summary.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Average")).firstMatch
+            .waitForExistence(timeout: 20), "the visit summary is empty")
+        snap("28d-patient-visit-summary")
+        app.navigationBars["Visit summary"].buttons["Share as PDF"].tap()
+        sleep(3)
+        snap("28e-patient-visit-summary-share")
+        let closeShare = app.buttons["Close"].firstMatch
+        if closeShare.waitForExistence(timeout: 5) { closeShare.tap() } else { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(app.navigationBars["Visit summary"].buttons.element(boundBy: 0).waitForExistence(timeout: 5))
+        sleep(1)
+        app.navigationBars["Visit summary"].buttons.element(boundBy: 0).tap()
         // A digestive condition, with its recipe ideas.
         let conditions = app.buttons["Conditions"].firstMatch
         if conditions.waitForExistence(timeout: 3) {

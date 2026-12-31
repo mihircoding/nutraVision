@@ -47,6 +47,11 @@ enum DiaryExport {
         return try write(CSV.document(header: titles, rows: rows), patient: patient, marker: readingsMarker)
     }
 
+    /// The visit summary as a one-page PDF.
+    static func summaryFile(_ report: VisitReport, patient: ProfileRow) throws -> URL {
+        try write(report.pdf(), patient: patient, marker: summaryMarker, type: "pdf")
+    }
+
     /// The last `days` days, today included.
     private static var period: (from: Date, end: Date) {
         let end = Backend.dayInterval(Date()).end
@@ -54,23 +59,29 @@ enum DiaryExport {
     }
 
     private static func write(_ csv: String, patient: ProfileRow, marker: String) throws -> URL {
+        try write(Data(csv.utf8), patient: patient, marker: marker, type: "csv")
+    }
+
+    private static func write(_ data: Data, patient: ProfileRow, marker: String, type: String) throws -> URL {
         let name = (patient.fullName.isEmpty ? "patient" : patient.fullName)
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(name)\(marker)\(DayKey.key(for: Date())).csv")
-        try csv.write(to: url, atomically: true, encoding: .utf8)
+            .appendingPathComponent("\(name)\(marker)\(DayKey.key(for: Date())).\(type)")
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
         return url
     }
 
     private static let foodMarker = "-food-log-"
     private static let readingsMarker = "-readings-"
+    private static let summaryMarker = "-visit-summary-"
 
     /// Deletes exported files, so copies of health data don't stay on the phone.
     static func removeFiles() {
         let folder = FileManager.default.temporaryDirectory
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension == "csv"
-            && (file.lastPathComponent.contains(foodMarker) || file.lastPathComponent.contains(readingsMarker)) {
+        let markers = [foodMarker, readingsMarker, summaryMarker]
+        for file in files where ["csv", "pdf"].contains(file.pathExtension)
+            && markers.contains(where: { file.lastPathComponent.contains($0) }) {
             try? FileManager.default.removeItem(at: file)
         }
     }

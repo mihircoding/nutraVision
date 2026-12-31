@@ -44,6 +44,7 @@ struct MoreView: View {
                             NavigationLink("Weight history") { WeightHistoryView() }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
+                            NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
                             NavigationLink("Reminders") { RemindersView() }
                             NavigationLink("Conditions") { ConditionLibraryView() }
                             NavigationLink("Diet Plans") { DietPlansView() }
