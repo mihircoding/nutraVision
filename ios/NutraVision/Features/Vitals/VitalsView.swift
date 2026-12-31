@@ -13,6 +13,7 @@ struct VitalsView: View {
     @State private var logging: VitalKind?
     @State private var exported: ExportFile?
     @State private var exporting = false
+    @State private var exportTask: Task<Void, Never>?
 
     private var bloodPressure: [VitalLogRow] { vitals.filter { $0.kind == .bloodPressure } }
     private var glucose: [VitalLogRow] { vitals.filter { $0.kind == .glucose } }
@@ -77,13 +78,14 @@ struct VitalsView: View {
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button {
-                    Task { await export() }
+                    exportTask = Task { await export() }
                 } label: {
                     Label("Export \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
                 }
                 .disabled(exporting)
             }
         }
+        .onDisappear { exportTask?.cancel() }  // no sheet would open to clean its file up
         .sheet(item: $exported, onDismiss: { DiaryExport.removeFiles() }) { ShareSheet(url: $0.url) }
         .sheet(item: $logging) { kind in LogVitalView(kind: kind) }
         .task(id: app.vitalsVersion) { await load() }
@@ -122,6 +124,7 @@ struct VitalsView: View {
             exported = ExportFile(url: try await DiaryExport.readingsFile(for: profile))
             error = nil
         } catch {
+            if Task.isCancelled { return }
             self.error = error.localizedDescription
         }
     }

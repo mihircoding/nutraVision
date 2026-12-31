@@ -48,7 +48,7 @@ struct SendRecommendationView: View {
                     TextField("Message to the patient", text: $message, axis: .vertical).lineLimit(2...6)
                 }
                 if let error {
-                    Section { InlineError(message: error) { send() } }
+                    Section { InlineError(message: error) { trySend() } }
                 }
             }
             .keyboardDoneButton()
@@ -63,19 +63,23 @@ struct SendRecommendationView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
-                        sending = true
-                        Task {
-                            await Keyboard.commit()  // or the patient gets the number from before the last edit
-                            if unusual.isEmpty {
-                                send()
-                            } else {
-                                sending = false
-                                confirming = true
-                            }
-                        }
-                    }.disabled(sending || !canSend)
+                    Button("Send") { trySend() }.disabled(sending || !canSend)
                 }
+            }
+        }
+    }
+
+    /// Send and Retry both come through here.
+    private func trySend() {
+        guard canSend, !sending else { return }
+        sending = true
+        Task {
+            await Keyboard.commit()  // or the patient gets the number from before the last edit
+            if unusual.isEmpty {
+                send()
+            } else {
+                sending = false
+                confirming = true
             }
         }
     }

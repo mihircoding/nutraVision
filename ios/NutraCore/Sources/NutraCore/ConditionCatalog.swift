@@ -12,7 +12,8 @@ public enum KeywordFlag: Sendable {
               "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry", "pastries",
               "donut", "doughnut", "biscuit", "waffle", "crouton", "panko", "sandwich", "seitan", "soy sauce",
               "malt", "bulgur", "semolina", "farro", "spelt", "muffin", "bun", "toast", "pita", "naan", "baguette",
-              "ciabatta", "focaccia", "brioche", "brownie", "dumpling", "vermicelli"]
+              "ciabatta", "focaccia", "brioche", "brownie", "dumpling", "vermicelli", "pancake", "hamburger", "cheeseburger",
+              "stuffing", "flatbread"]
     case .highFodmap:
       return ["onion", "garlic", "bean", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
               "wheat", "milk", "ice cream", "honey", "leek", "shallot", "hummus", "cauliflower", "asparagus", "artichoke",
@@ -45,7 +46,7 @@ public enum KeywordFlag: Sendable {
   private var exceptions: [String] {
     switch self {
     case .eoeTriggers: return ["eggplant", "butternut"]
-    case .gluten: return ["maltodextrin", "maltitol", "pitaya", "bunch", "toasted"]
+    case .gluten: return ["maltodextrin", "maltitol", "pitaya", "bunch", "bunless", "toasted"]
     case .highFodmap: return ["pearl"]
     case .pregnancyAvoid: return ["delici", "delicata", "delight"]
     case .alcohol, .rawShellfish: return []
@@ -57,10 +58,10 @@ public enum KeywordFlag: Sendable {
   private var harmless: [String] {
     switch self {
     case .alcohol: return ["root beer", "ginger beer", "ginger ale"]
-    case .gluten: return ["root beer", "ginger beer", "ginger ale", "spaghetti squash"]
+    case .gluten: return ["root beer", "ginger beer", "ginger ale", "spaghetti squash", "buckwheat pancake", "hamburger patt", "hamburger meat"]
     case .highFodmap:
       return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "lactose free milk", "almond milk",
-              "rice milk", "coconut milk"]
+              "rice milk", "coconut milk", "cherry tomato", "bean sprout"]
     case .eoeTriggers: return ["rice cake"]
     case .pregnancyAvoid, .rawShellfish: return []
     }
@@ -80,7 +81,10 @@ public enum KeywordFlag: Sendable {
     words.contains { list.contains($0) || ($0.hasSuffix("s") && list.contains(String($0.dropLast()))) }
   }
 
+  /// `foodName` is one food, or one per line: a word that clears one food must not clear the others on the plate.
   public func matches(_ foodName: String) -> Bool {
+    let foods = foodName.split(whereSeparator: \.isNewline)
+    if foods.count > 1 { return foods.contains { matches(String($0)) } }
     let n = foodName.lowercased()
     if self == .gluten && (n.contains("gluten-free") || n.contains("gluten free")) { return false }
     var words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
@@ -98,7 +102,7 @@ public enum KeywordFlag: Sendable {
       let none = ["vinegar", "non alcoholic", "nonalcoholic", "alcohol free", "dealcoholized"]
       if none.contains(where: { text.contains($0) }) { return false }
       // Whole words: "rump" isn't rum and "ginger" isn't gin.
-      return words.contains { keywords.contains($0) }
+      return Self.contains(words, anyOf: keywords)
         || ["hard cider", "hard seltzer", "hard lemonade"].contains { Self.firstRange(of: $0, in: words) != nil }
     case .rawShellfish:
       return isRaw && Self.contains(words, anyOf: shellfish)
@@ -106,9 +110,9 @@ public enum KeywordFlag: Sendable {
       if KeywordFlag.alcohol.matches(foodName) { return true }
       let animal = ["fish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "milk", "cheese"]
       if isRaw && Self.contains(words, anyOf: animal + shellfish) { return true }
-      if words.contains("smoked") && Self.contains(words, anyOf: ["fish", "salmon", "trout"]) { return true }
+      if words.contains("smoked") && Self.contains(words, anyOf: ["fish", "salmon", "trout", "mackerel", "whitefish"]) { return true }
     case .gluten:
-      if Self.contains(words, anyOf: ["ale", "lager", "stout", "ipa"]) { return true }
+      if Self.contains(words, anyOf: ["ale", "lager", "stout", "ipa", "pie"]) { return true }
     case .highFodmap, .eoeTriggers:
       break
     }

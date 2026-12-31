@@ -37,4 +37,11 @@ final class RetryMemoryTests: XCTestCase {
         let tomorrow = start.addingTimeInterval(86_400)
         XCTAssertFalse(memory.attempt([Drink(at: tomorrow, ml: 250)], now: tomorrow).isRetry)
     }
+
+    func testARowKeptOnScreenIsARetryHoweverLate() {
+        let memory = RetryMemory<Drink>()
+        let drink = Drink(at: start, ml: 250)
+        _ = memory.attempt([drink], now: start)
+        XCTAssertTrue(memory.attempt([drink], now: start.addingTimeInterval(5_000)).isRetry)
+    }
 }

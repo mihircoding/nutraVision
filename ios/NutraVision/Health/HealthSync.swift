@@ -59,17 +59,10 @@ final class HealthSync {
 
     // MARK: Import
 
-    /// What an import changed about the user's weigh-ins.
-    struct WeightChanges {
-        /// The newest imported weigh-in, if there was one.
-        var newest: WeightLogRow?
-        /// The latest weigh-in's weight, when that one was deleted in Health.
-        var removedLatestKg: Double?
-    }
-
     /// Pulls workouts and weights added since the stored anchors. An anchor is saved only after its upsert succeeded,
     /// and the weights' one only after `adopt` too: the next import doesn't return the same weigh-in again.
-    func importNew(userId: UUID, adopt: (WeightChanges) async throws -> Void) async throws {
+    /// It gets the newest imported weigh-in, or nil when weigh-ins were only deleted.
+    func importNew(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
         guard Self.isAvailable, isAuthorized, !importing else { return }
         importing = true
         defer { importing = false }
@@ -92,7 +85,7 @@ final class HealthSync {
         saveAnchor(result.newAnchor, key: Self.workoutsAnchorPrefix + userId.uuidString)
     }
 
-    private func importWeights(userId: UUID, adopt: (WeightChanges) async throws -> Void) async throws {
+    private func importWeights(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
         let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
                                                     anchor: loadAnchor(Self.bodyMassAnchorPrefix + userId.uuidString))
         let result = try await query.result(for: store)
@@ -102,15 +95,15 @@ final class HealthSync {
                          weightKg: s.quantity.doubleValue(for: .gramUnit(with: .kilo)),
                          source: .healthkit, healthkitUuid: s.uuid.uuidString)
         }
-        var changes = WeightChanges(newest: rows.max { $0.measuredAt < $1.measuredAt }, removedLatestKg: nil)
+        let newest = rows.max { $0.measuredAt < $1.measuredAt }
         let deleted = result.deletedObjects.map(\.uuid.uuidString)
         if !deleted.isEmpty, let latest = try await Backend.shared.latestWeight(userId: userId),
            let id = latest.healthkitUuid, deleted.contains(id) {
-            changes.removedLatestKg = latest.weightKg
+            DroppedWeight.remember(latest.weightKg, userId: userId)
         }
         try await Backend.shared.upsertWeights(rows)
         try await Backend.shared.deleteHealthWeights(userId: userId, healthkitUuids: deleted)
-        if changes.newest != nil || !deleted.isEmpty { try await adopt(changes) }
+        if newest != nil || !deleted.isEmpty { try await adopt(newest) }
         saveAnchor(result.newAnchor, key: Self.bodyMassAnchorPrefix + userId.uuidString)
     }
 

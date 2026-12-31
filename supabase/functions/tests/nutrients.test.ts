@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromFdc, fromOff, scale, sum, barcodeVariants, titleCase, fdcFoodToItem, offProductToItem } from "../_shared/nutrients.ts";
+import { ZERO, fromFdcOr, fromFdc, fromOff, scale, sum, barcodeVariants, titleCase, fdcFoodToItem, offProductToItem } from "../_shared/nutrients.ts";
 
 test("fromFdc energy fallbacks and missing fields", () => {
   assert.deepEqual(fromFdc([{ nutrientId: 1008, value: 52 }, { nutrientId: 1003, value: 0.3 }, { nutrientId: 1093, value: 1 }]),
@@ -96,4 +96,10 @@ test("a plain food without listed calories gets them from its macros, and says w
   const beans = fdcFoodToItem({ fdcId: 1, description: "Beans", dataType: "Foundation", foodNutrients: [n(1003, 20), n(1004, 0.9), n(1005, 60)] });
   assert.equal(beans.per_serving.kcal, 328.1);
   assert.deepEqual(beans.missing, ["sodium"]);
+});
+
+test("an estimated part of the fat is never more than the listed fat", () => {
+  const list = [[1008, 40], [1003, 5], [1004, 0.5], [1005, 4]].map(([nutrientId, value]) => ({ nutrientId, value }));
+  const n = fromFdcOr(list, 300, { ...ZERO, sat_fat_g: 12, sugar_g: 30, sodium_mg: 500 })!;
+  assert.deepEqual([n.fat_g, n.sat_fat_g, n.carbs_g, n.sugar_g, n.sodium_mg], [1.5, 1.5, 12, 12, 500]);
 });

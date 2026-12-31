@@ -53,6 +53,12 @@ struct FluidCard: View {
             }
             if let unsaved {
                 InlineError(message: "\(Int(unsaved.ml)) ml isn't saved yet. \(error ?? "")") { Task { await save(unsaved) } }
+                Button("Discard it") {
+                    self.unsaved = nil
+                    error = nil
+                    Task { await load() }  // it may have been stored, with only the reply lost
+                }
+                .font(.footnote).disabled(busy)
             } else if let error {
                 InlineError(message: error) { Task { await load() } }
             }

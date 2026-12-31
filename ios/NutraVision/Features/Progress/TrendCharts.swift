@@ -132,6 +132,7 @@ struct TrendCharts: View {
         do {
             let w = try await Backend.shared.weights(userId: userId, from: from90, to: end)
             let logs = try await Backend.shared.foodLogs(userId: userId, from: from30, to: end)
+            try await Backend.shared.requireAccess(to: userId)
             if Task.isCancelled { return }
             weights = w
             days = Dictionary(grouping: logs, by: { cal.startOfDay(for: $0.loggedAt) })

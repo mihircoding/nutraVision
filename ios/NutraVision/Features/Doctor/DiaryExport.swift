@@ -63,6 +63,7 @@ enum DiaryExport {
     }
 
     private static func write(_ data: Data, patient: ProfileRow, marker: String, type: String) throws -> URL {
+        try Task.checkCancellation()
         let name = (patient.fullName.isEmpty ? "patient" : patient.fullName)
             .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
         let url = FileManager.default.temporaryDirectory

@@ -63,6 +63,7 @@ struct WeightHistoryView: View {
             let rows = try await Backend.shared.weights(userId: userId, from: now.addingTimeInterval(-366 * 86_400),
                                                         to: now.addingTimeInterval(86_400))
             weights = rows.reversed()
+            try await app.dropProfileWeight(userId: userId)  // when the connection was lost right after a delete
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -73,12 +74,13 @@ struct WeightHistoryView: View {
 
     private func delete(_ weight: WeightLogRow) async {
         do {
-            try await Backend.shared.deleteWeight(id: weight.id)
             let wasNewest = weights.first?.id == weight.id
+            try await Backend.shared.deleteWeight(id: weight.id)
+            if wasNewest { DroppedWeight.remember(weight.weightKg, userId: weight.userId) }
             weights.removeAll { $0.id == weight.id }
             app.weightsVersion += 1  // the dashboard sparkline and trend charts reload
             // Logging it made it the profile weight, so a mistyped one must not go on setting the targets.
-            if wasNewest { try await app.dropProfileWeight(weight.weightKg, userId: weight.userId) }
+            if wasNewest { try await app.dropProfileWeight(userId: weight.userId) }
         } catch {
             self.error = error.localizedDescription
         }

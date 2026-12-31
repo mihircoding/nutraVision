@@ -67,4 +67,13 @@ final class TargetCalculatorTests: XCTestCase {
     XCTAssertEqual([t.kcal, t.sodiumMg, t.fatG], [10_000, 0, 0])
     XCTAssertEqual(t.unusual, ["Calories 10000 kcal", "Sodium 0 mg"])
   }
+  func testEditingOneTargetKeepsTheDoctorsOthers() {
+    let base = Targets(kcal: 1790, proteinG: 90, carbsG: 220, fatG: 60, satFatG: 13, sodiumMg: 2300, fiberG: 28)
+    var edited = base
+    edited.sodiumMg = 2000
+    let doctors = Targets(kcal: 1800, proteinG: 60, carbsG: 250, fatG: 62, satFatG: 13, sodiumMg: 2300, fiberG: 28)
+    var expected = doctors
+    expected.sodiumMg = 2000
+    XCTAssertEqual(doctors.applyingChanges(from: base, to: edited), expected)
+  }
 }

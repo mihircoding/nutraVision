@@ -25,6 +25,7 @@ struct PatientDetailView: View {
     @State private var exported: ExportFile?
     @State private var showSummary = false
     @State private var exporting = false
+    @State private var exportTask: Task<Void, Never>?
     @State private var exportError: String?
     @State private var sentCount = 0
     private let drafts: PatientsModel
@@ -70,7 +71,12 @@ struct PatientDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { sending = true } label: { Label("Send recommendation", systemImage: "paperplane") }
+                Button {
+                    Task {
+                        await checkAccess()  // start from today's targets, or sending would undo newer ones
+                        if access == .allowed { sending = true }
+                    }
+                } label: { Label("Send recommendation", systemImage: "paperplane") }
                     .disabled(access != .allowed)
             }
             ToolbarItem(placement: .secondaryAction) {
@@ -79,7 +85,7 @@ struct PatientDetailView: View {
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button {
-                    Task { await export { try await DiaryExport.foodFile(for: $0) } }
+                    exportTask = Task { await export { try await DiaryExport.foodFile(for: $0) } }
                 } label: {
                     Label("Export \(DiaryExport.days) days of food (CSV)", systemImage: "square.and.arrow.up")
                 }
@@ -87,7 +93,7 @@ struct PatientDetailView: View {
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button {
-                    Task { await export { try await DiaryExport.readingsFile(for: $0) } }
+                    exportTask = Task { await export { try await DiaryExport.readingsFile(for: $0) } }
                 } label: {
                     Label("Export \(DiaryExport.days) days of readings (CSV)", systemImage: "square.and.arrow.up")
                 }
@@ -107,7 +113,10 @@ struct PatientDetailView: View {
         } message: {
             Text(exportError ?? "")
         }
-        .onDisappear { DiaryExport.removeFiles() }
+        .onDisappear {
+            exportTask?.cancel()  // or it would leave its file behind after this
+            DiaryExport.removeFiles()
+        }
     }
 
     private var sections: some View {
@@ -157,7 +166,7 @@ struct PatientDetailView: View {
             }
             exported = ExportFile(url: try await file(patient))
         } catch {
-            exportError = error.localizedDescription
+            if !Task.isCancelled { exportError = error.localizedDescription }
         }
         exporting = false
     }
@@ -298,6 +307,7 @@ private struct PatientBodyList: View {
             async let drinkRows = Backend.shared.fluids(userId: userId, from: fluidsFrom, to: end)
             async let symptomRows = Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
             let rows = try await (weightRows, workoutRows, vitalRows, drinkRows, symptomRows)
+            try await Backend.shared.requireAccess(to: userId)
             weights = rows.0
             workouts = rows.1
             vitals = rows.2
@@ -327,6 +337,8 @@ private struct PatientPlanHistory: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var plan: DietPlanRow?
+    /// As of the last load: another doctor's targets may have been accepted since the chart was opened.
+    @State private var current: ProfileRow?
     @State private var sent: [RecommendationRow] = []
     @State private var error: String?
     @State private var loaded = false
@@ -337,7 +349,7 @@ private struct PatientPlanHistory: View {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
             Section {
-                Text(numbers(patient.targets))
+                Text(numbers((current ?? patient).targets))
             } header: {
                 Text("Current targets")
             } footer: {
@@ -402,6 +414,7 @@ private struct PatientPlanHistory: View {
         do {
             let plans = try await Backend.shared.dietPlans(userId: userId)
             let all = try await Backend.shared.recommendations()
+            current = try await Backend.shared.requireAccess(to: userId)
             plan = plans.first { $0.isActive }
             sent = all.filter { $0.patientId == userId }
             loaded = true

@@ -133,7 +133,12 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Runs a voice command or button tap through VoiceFlow and carries out its effects.
     func handle(_ command: VoiceCommand) {
-        if case .add = command, state == .awaitingConfirm, pending.contains(where: { $0.grams <= 0 }) {
+        let adds: Bool
+        switch command {
+        case .add, .addThenScan: adds = true
+        default: adds = false
+        }
+        if adds, state == .awaitingConfirm, pending.contains(where: { $0.grams <= 0 }) {
             speak(SpokenText.setAmount)  // a grams field on the card is empty or invalid
             return
         }
@@ -282,7 +287,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         scanId = UUID()
         selectedMeal = MealSlot.meal(at: Date())
         let total = items.map(\.nutrients).sum()
-        let verdict = app.verdict(name: items.map(\.name).joined(separator: ", "), item: total)
+        let verdict = app.verdict(name: items.map(\.name).joined(separator: "\n"), item: total)
         self.verdict = verdict
         state = .awaitingConfirm
         discardAfter60s()

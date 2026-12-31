@@ -145,8 +145,13 @@ extension ProfileRow {
         take(\.addExerciseKcal)
         take(\.fluidLimitMl)
         // Automatic targets follow the body and are worked out again; typed ones, or a reset to automatic, are a choice.
-        if edited.targetsSource != base.targetsSource || (edited.targetsSource != .auto && edited.targets != base.targets) {
-            out.targets = edited.targets
+        if edited.targetsSource == .auto {
+            if base.targetsSource != .auto {
+                out.targets = edited.targets
+                out.targetsSource = .auto
+            }
+        } else if edited.targetsSource != base.targetsSource || edited.targets != base.targets {
+            out.targets = targets.applyingChanges(from: base.targets, to: edited.targets)
             out.targetsSource = edited.targetsSource
         }
         return out

@@ -236,3 +236,10 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N13 (P2) Visit summary.** More > **Visit summary**, and as a doctor in a patient's ... menu. **Expect:** the last 30 days on one
   page. Share it to Files and open it: the PDF says the same, in black on white even in dark mode.
 - [ ] **N14 (P3) Drinks in ml.** Scan a soda. **Expect:** the amount says ml, not g. Needs the updated food search.
+- [ ] **N15 (P1) Taking food back by voice.** With a scan on screen, say "remove it from the log". **Expect:** "Skipped.", nothing logged.
+  Scan again and say "add it and scan this". **Expect:** the first food is in the Diary and a second photo is taken.
+  Scan again and say "I'm not sure". **Expect:** the scan stays on screen.
+- [ ] **N16 (P1) One target changed after the doctor's.** Change only sodium in Profile & Goals without saving, accept a doctor's targets from
+  the Dashboard, go back and save. **Expect:** your sodium, and the doctor's other targets. *(Fixed.)*
+- [ ] **N17 (P2) Access ends while the chart is open.** As the patient, revoke the doctor who has your chart open; as the doctor, pull to
+  refresh. **Expect:** "no longer shares", never "nothing logged". *(Fixed.)*

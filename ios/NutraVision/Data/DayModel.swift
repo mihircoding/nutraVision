@@ -29,6 +29,7 @@ final class DayModel {
         let ticket = newestLoad
         let logs = try await Backend.shared.foodLogs(userId: userId, from: day.start, to: day.end)
         let workouts = try await Backend.shared.workouts(userId: userId, from: day.start, to: day.end)
+        try await Backend.shared.requireAccess(to: userId)
         // The diary moved on to another day meanwhile: these belong to the old one.
         guard ticket == newestLoad, Backend.dayInterval(date) == day else { return }
         self.logs = logs

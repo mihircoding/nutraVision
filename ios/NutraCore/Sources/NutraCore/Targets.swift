@@ -84,6 +84,15 @@ extension Targets {
     self[keyPath: path] = value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : range.lowerBound
   }
 
+  /// These targets with only the ones that differ between `base` and `edited`. A patient who edits sodium keeps the
+  /// protein limit a doctor set meanwhile.
+  public func applyingChanges(from base: Targets, to edited: Targets) -> Targets {
+    var out = self
+    let paths: [WritableKeyPath<Targets, Double>] = [\.kcal, \.proteinG, \.carbsG, \.fatG, \.satFatG, \.sodiumMg, \.fiberG]
+    for path in paths where edited[keyPath: path] != base[keyPath: path] { out[keyPath: path] = edited[keyPath: path] }
+    return out
+  }
+
   /// Targets a doctor probably mistyped, to confirm before they reach the patient.
   public var unusual: [String] {
     var out: [String] = []

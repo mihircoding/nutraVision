@@ -88,6 +88,19 @@ final class ConditionCatalogTests: XCTestCase {
     XCTAssertTrue(KeywordFlag.gluten.matches("Root beer and pizza"))
     XCTAssertTrue(KeywordFlag.gluten.matches("Spaghetti squash with breadcrumbs"))
   }
+  func testEachFoodOnAPlateIsJudgedAlone() {
+    XCTAssertTrue(KeywordFlag.gluten.matches("Gluten-free bread\nBeer"))
+    XCTAssertFalse(KeywordFlag.gluten.matches("Gluten-free bread\nRice"))
+    XCTAssertTrue(KeywordFlag.alcohol.matches("Red wine\nSalad with balsamic vinegar"))
+    XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches("Raw oysters\nMushrooms"))
+    XCTAssertTrue(KeywordFlag.rawShellfish.matches("Raw oysters\nMushrooms"))
+    XCTAssertTrue(KeywordFlag.highFodmap.matches("Rice\nMilk"))
+    for food in ["Margaritas", "Lagers"] { XCTAssertTrue(KeywordFlag.alcohol.matches(food), food) }
+    for food in ["Pancakes", "Cheeseburger", "Apple pie", "Stuffing"] { XCTAssertTrue(KeywordFlag.gluten.matches(food), food) }
+    for food in ["Bunless burger", "Hamburger patty", "Chicken pieces"] { XCTAssertFalse(KeywordFlag.gluten.matches(food), food) }
+    for food in ["Cherry tomatoes", "Bean sprouts"] { XCTAssertFalse(KeywordFlag.highFodmap.matches(food), food) }
+    XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches("Smoked mackerel"))
+  }
   func testCommonFoodsTheKeywordsUsedToMiss() {
     for food in ["Danish pastries", "Blueberry muffin", "Hamburger bun", "Toast with jam", "Pita", "Baguette", "Flour tortillas"] {
       XCTAssertTrue(KeywordFlag.gluten.matches(food), food)

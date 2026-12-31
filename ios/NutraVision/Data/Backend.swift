@@ -116,6 +116,17 @@ final class Backend {
         return try await run { try await client.from("profiles").select().in("id", values: ids).execute().value }
     }
 
+    /// Call after reading someone else's rows: a doctor whose access has ended gets empty lists, not an error, and
+    /// those would read as "nothing logged". Returns their current profile, or nil for the user's own.
+    @discardableResult
+    func requireAccess(to userId: UUID) async throws -> ProfileRow? {
+        guard userId != self.userId else { return nil }
+        guard let profile = try await profiles(ids: [userId]).first else {
+            throw BackendError.message("This patient no longer shares their records with you.")
+        }
+        return profile
+    }
+
     func updateProfile(_ profile: ProfileRow) async throws {
         try await run { try await client.from("profiles").update(profile).eq("id", value: profile.id).execute() }
     }

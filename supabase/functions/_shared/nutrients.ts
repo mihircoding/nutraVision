@@ -66,6 +66,9 @@ export function fromFdcOr(list: FdcNutrients, grams: number, estimate: Nutrients
   const ids: [keyof Nutrients, number[]][] = [["protein_g", [1003]], ["carbs_g", [1005]], ["fat_g", [1004]],
     ["sat_fat_g", [1258]], ["sodium_mg", [1093]], ["fiber_g", [1079]], ["sugar_g", [2000, 1063]]];
   for (const [key, from] of ids) if (!hasNutrient(list, ...from)) out[key] = r1(estimate[key]);
+  // Part of the listed fat and carbs, so never more, however different the estimate.
+  out.sat_fat_g = Math.min(out.sat_fat_g, out.fat_g);
+  out.sugar_g = Math.min(out.sugar_g, out.carbs_g);
   return out;
 }
 
