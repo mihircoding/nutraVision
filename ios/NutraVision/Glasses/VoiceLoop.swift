@@ -133,6 +133,10 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Runs a voice command or button tap through VoiceFlow and carries out its effects.
     func handle(_ command: VoiceCommand) {
+        if case .add = command, state == .awaitingConfirm, pending.contains(where: { $0.grams <= 0 }) {
+            speak(SpokenText.setAmount)  // a grams field on the card is empty or invalid
+            return
+        }
         let (next, effects) = VoiceFlow.next(state, command)
         state = next
         for effect in effects {

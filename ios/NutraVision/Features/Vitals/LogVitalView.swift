@@ -30,14 +30,27 @@ struct LogVitalView: View {
     private var pulseValue: Int? { int(pulse, in: 20...250) }
     private var pulseOK: Bool { pulse.trimmingCharacters(in: .whitespaces).isEmpty || pulseValue != nil }
 
+    private var typedGlucose: Double? { Double(glucose.replacingOccurrences(of: ",", with: ".")) }
+
     private var mgDl: Double? {
-        guard let v = Double(glucose.replacingOccurrences(of: ",", with: ".")), v > 0 else { return nil }
+        guard let v = typedGlucose, v > 0 else { return nil }
         let mg = unit.mgDl(fromEntered: v)
         return (10...1000).contains(mg) ? mg : nil
     }
 
-    /// Under 35 mg/dL is rare; the same number in mmol/L is common, and there it's a high reading, not a low one.
-    private var mayBeMmol: Bool { kind == .glucose && unit == .mgDl && (mgDl.map { $0 < 35 } ?? false) }
+    /// The unit the meter more likely shows. In the wrong one a low reading gets the advice for a very high one.
+    private var likelyUnit: GlucoseUnit? {
+        guard kind == .glucose, let typedGlucose,
+              GlucoseUnitCheck.looksLikeOtherUnit(typedGlucose, isMmol: unit == .mmolL) else { return nil }
+        return unit == .mgDl ? .mmolL : .mgDl
+    }
+
+    /// For someone whose reading really is that extreme.
+    private var ifUnitIsRight: String {
+        unit == .mgDl
+            ? "If it really is \(unit.rawValue), this is dangerously low: treat it now with 15 g of fast-acting carbs, and get help if you can't safely eat or drink."
+            : "If it really is \(unit.rawValue), this is dangerously high: contact your doctor now, or call 911 if you're vomiting, confused, very drowsy or breathing fast."
+    }
 
     private var canSave: Bool {
         switch kind {
@@ -81,14 +94,14 @@ struct LogVitalView: View {
                     }
                 }
 
-                if mayBeMmol {
+                if let likelyUnit {
                     Section {
-                        Text("That's extremely low for mg/dL. Does your meter show mmol/L?").font(.subheadline)
-                        Button("Change to mmol/L") { unit = .mmolL }
+                        Text("That's extremely \(unit == .mgDl ? "low" : "high") for \(unit.rawValue). Does your meter show \(likelyUnit.rawValue)?")
+                            .font(.subheadline)
+                        Button("Change to \(likelyUnit.rawValue)") { unit = likelyUnit }
+                        if mgDl != nil { Text(ifUnitIsRight).font(.footnote) }
                     }
-                }
-
-                if let advice {
+                } else if let advice {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
                             CategoryChip(title: advice.title, color: advice.color)

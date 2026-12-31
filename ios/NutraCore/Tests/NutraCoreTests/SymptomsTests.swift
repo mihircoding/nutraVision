@@ -80,12 +80,12 @@ final class SymptomsTests: XCTestCase {
       SymptomEntry(time: at(day: 3, hour: 9), symptoms: [.bloating], severity: 3),
       SymptomEntry(time: at(day: 5, hour: 9), symptoms: [.bloodInStool], severity: 5),
     ]
-    XCTAssertEqual(SymptomFlags.flags(entries: entries, days: 7, calendar: calendar), [
+    XCTAssertEqual(SymptomFlags.flags(entries: entries, days: 7, calendar: calendar).map(\.text), [
       "Blood in stool reported 2 times",
       "Food stuck when swallowing once",
       "Severe symptoms (8+ of 10) once",
       "Symptoms on 4 of the last 7 days",
     ])
-    XCTAssertEqual(SymptomFlags.flags(entries: Array(entries[3...3]), days: 7, calendar: calendar), [])
+    XCTAssertEqual(SymptomFlags.flags(entries: Array(entries[3...3]), days: 7, calendar: calendar).map(\.text), [])
   }
 }

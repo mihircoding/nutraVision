@@ -15,7 +15,9 @@ struct AddFoodView: View {
     private struct Entry: Identifiable {
         var item: FoodItem
         var source: FoodSource
-        var id: String { "\(source.rawValue)/\(item.id)" }
+        /// The log or plan row it came from: two foods from a photo can match the same database entry.
+        var rowId: UUID?
+        var id: String { rowId?.uuidString ?? "\(source.rawValue)/\(item.id)" }
     }
 
     private enum Segment: String, CaseIterable { case search = "Search", recent = "Recent", mine = "My Foods", plan = "Plan" }
@@ -37,6 +39,15 @@ struct AddFoodView: View {
     @State private var customFailed = false
     /// The last barcode scan found nothing: offer to create the food instead of a pointless Retry.
     @State private var barcodeNotFound = false
+
+    private var search: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// Recent and Plan load whole lists, filtered here; the other two are searched on the server.
+    private var filtersHere: Bool { segment == .recent || segment == .plan }
+
+    private var shown: [Entry] {
+        filtersHere && !search.isEmpty ? entries.filter { $0.item.name.localizedCaseInsensitiveContains(search) } : entries
+    }
 
     var body: some View {
         NavigationStack {
@@ -62,7 +73,7 @@ struct AddFoodView: View {
                         .accessibilityLabel("Scan barcode")
                 }
             }
-            .task(id: "\(segment.rawValue)|\(query)|\(retryTick)") { await load() }
+            .task(id: "\(segment.rawValue)|\(filtersHere ? "" : query)|\(retryTick)") { await load() }
             .sheet(isPresented: $showBarcode) {
                 BarcodeScanSheet { code in Task { await lookUp(code) } }
             }
@@ -104,7 +115,7 @@ struct AddFoodView: View {
                 }
             } else if loading || lookingUp {
                 ProgressView().frame(maxWidth: .infinity)
-            } else if entries.isEmpty {
+            } else if shown.isEmpty {
                 Text(emptyText).foregroundStyle(.secondary)
             }
             if customFailed, error == nil {
@@ -114,7 +125,7 @@ struct AddFoodView: View {
                     Button("Retry") { retryTick += 1 }.buttonStyle(.bordered)
                 }
             }
-            ForEach(entries) { entry in
+            ForEach(shown) { entry in
                 NavigationLink {
                     FoodDetailView(item: entry.item, meal: meal, date: date, source: entry.source,
                                    onLogged: { dismiss() }, onPick: onPick)
@@ -139,8 +150,9 @@ struct AddFoodView: View {
     }
 
     private var emptyText: String {
+        if segment == .mine && !search.isEmpty || !entries.isEmpty { return "No matching foods." }
         switch segment {
-        case .search: return query.trimmingCharacters(in: .whitespaces).count < 2 ? "Type at least 2 characters to search." : "No foods found."
+        case .search: return search.count < 2 ? "Type at least 2 characters to search." : "No foods found."
         case .recent: return "Foods you log will show up here."
         case .mine: return "No custom foods yet."
         case .plan: return "No active diet plan. Start one from Conditions & Diet Plans."
@@ -158,14 +170,15 @@ struct AddFoodView: View {
             entries = []
             shownSegment = segment
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let q = search
+        // A cancelled load leaves the spinner to the one that replaced it.
+        defer { if !Task.isCancelled { loading = false } }
         do {
             switch segment {
             case .search:
                 guard q.count >= 2 else { entries = []; return }
+                loading = true  // from the first keystroke, or it says "No foods found." before looking
                 try await Task.sleep(for: .milliseconds(400))  // debounce: a newer keystroke cancels this task
-                loading = true
-                defer { loading = false }
                 var custom: [CustomFoodRow] = []
                 do {
                     custom = try await Backend.shared.customFoods(matching: q)
@@ -179,16 +192,13 @@ struct AddFoodView: View {
                 entries = custom.map(Self.entry(custom:)) + found.map { Entry(item: $0, source: .search) }
             case .recent:
                 loading = true
-                defer { loading = false }
                 guard let userId = Backend.shared.userId else { return }
                 entries = try await Backend.shared.recentFoods(userId: userId).map(Self.entry(log:))
             case .mine:
                 loading = true
-                defer { loading = false }
                 entries = try await Backend.shared.customFoods(matching: q).map(Self.entry(custom:))
             case .plan:
                 loading = true
-                defer { loading = false }
                 guard let userId = Backend.shared.userId else { return }
                 let plan = try await Backend.shared.dietPlans(userId: userId).first { $0.isActive }
                 entries = (plan?.meals.flatMap { $0.items } ?? []).map(Self.entry(plan:))
@@ -246,12 +256,12 @@ struct AddFoodView: View {
     private static func entry(log: FoodLogRow) -> Entry {
         Entry(item: FoodItem(name: log.name, brand: log.brand, source: log.source == .barcode ? .off : .usda,
                              sourceRef: log.sourceRef ?? log.id.uuidString, servingDesc: log.servingDesc,
-                             servingGrams: log.servingGrams, perServing: log.perServing), source: log.source)
+                             servingGrams: log.servingGrams, perServing: log.perServing), source: log.source, rowId: log.id)
     }
 
     private static func entry(plan: PlanItem) -> Entry {
         Entry(item: FoodItem(name: plan.name, brand: nil, source: .usda, sourceRef: plan.id.uuidString,
                              servingDesc: plan.servingDesc, servingGrams: plan.servingGrams,
-                             perServing: plan.nutrients), source: .plan)
+                             perServing: plan.nutrients), source: .plan, rowId: plan.id)
     }
 }

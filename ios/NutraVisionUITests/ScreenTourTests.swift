@@ -102,6 +102,15 @@ final class ScreenTourTests: XCTestCase {
                     sleep(1)
                     snap("29-patient-log-blood-pressure")  // crisis advice; cancelled, never saved
                 }
+                // 6.1 is an ordinary reading in mmol/L and an impossible one in mg/dL: the form must ask.
+                app.buttons["Blood sugar"].firstMatch.tap()
+                let sugar = app.textFields["Blood sugar in mg/dL"]
+                if sugar.waitForExistence(timeout: 3) {
+                    sugar.enter("6.1")
+                    let question = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Does your meter show mmol/L")).firstMatch
+                    XCTAssertTrue(question.waitForExistence(timeout: 5), "a mmol/L number typed as mg/dL isn't questioned")
+                    snap("29b-patient-log-glucose-unit")
+                }
                 app.buttons["Cancel"].tap()
             }
             app.navigationBars.buttons.element(boundBy: 0).tap()

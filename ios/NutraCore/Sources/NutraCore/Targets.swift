@@ -76,6 +76,27 @@ public struct Targets: Codable, Equatable, Sendable {
                                        sodiumMg: 2300, fiberG: 28)
 }
 
+extension Targets {
+  /// Sets one target, held to what a day can hold: a key held down must not store a 20-digit number, which every
+  /// screen that shows it as an `Int` would crash on.
+  public mutating func set(_ path: WritableKeyPath<Targets, Double>, to value: Double) {
+    let range = path == \Targets.kcal ? NumberInput.kcal : path == \Targets.sodiumMg ? NumberInput.milligrams : NumberInput.grams
+    self[keyPath: path] = value.isFinite ? min(max(value, range.lowerBound), range.upperBound) : range.lowerBound
+  }
+
+  /// Targets a doctor probably mistyped, to confirm before they reach the patient.
+  public var unusual: [String] {
+    var out: [String] = []
+    func check(_ name: String, _ value: Double, _ range: ClosedRange<Double>, _ unit: String) {
+      if !range.contains(value) { out.append("\(name) \(Int(value.rounded())) \(unit)") }
+    }
+    check("Calories", kcal, 800...5000, "kcal")
+    check("Protein", proteinG, 20...400, "g")
+    check("Sodium", sodiumMg, 500...5000, "mg")
+    return out
+  }
+}
+
 public enum TargetCalculator {
   /// Mifflin-St Jeor BMR; nil when height, weight or birth date is missing.
   public static func bmr(_ s: BodyStats, now: Date) -> Double? {
@@ -102,28 +123,37 @@ public enum TargetCalculator {
     !conditionIds.contains("pregnancy") && (age(stats, now: now) ?? 18) >= 18
   }
 
+  /// Calories a day before rounding, and the weekly change they really give: the lowest safe intake, pregnancy and
+  /// being under 18 all hold back the pace asked for. Nil when height, weight or birth date is missing.
+  private static func plan(stats: BodyStats, ids: [String], weeklyRateKg: Double, now: Date) -> (kcal: Double, rateKg: Double)? {
+    guard let bmr = bmr(stats, now: now) else { return nil }
+    let rate = weeklyRateKg < 0 && !allowsWeightLoss(stats: stats, conditionIds: ids, now: now) ? 0 : weeklyRateKg
+    let maintenance = bmr * stats.activity.multiplier
+    let floor: Double
+    switch stats.sex {
+    case .male: floor = 1500
+    case .female: floor = 1200
+    case .unspecified: floor = 1350
+    }
+    let wanted = maintenance + rate * 7700 / 7
+    let real = wanted < floor ? min((floor - maintenance) * 7 / 7700, max(rate, 0)) : rate
+    return (max(wanted + (ids.contains("pregnancy") ? 300 : 0), floor), real)
+  }
+
+  /// The weekly change the calorie target gives, which can be slower than the pace asked for.
+  public static func realWeeklyRateKg(stats: BodyStats, conditionIds: [String], weeklyRateKg: Double,
+                                      now: Date = Date()) -> Double {
+    plan(stats: stats, ids: ConditionCatalog.normalized(conditionIds), weeklyRateKg: weeklyRateKg, now: now)?.rateKg
+      ?? weeklyRateKg
+  }
+
   public static func targets(stats: BodyStats, conditionIds: [String], weeklyRateKg: Double,
                              now: Date = Date()) -> Targets {
     let ids = ConditionCatalog.normalized(conditionIds)
     let conds = ids.map { ConditionCatalog.condition(id: $0) }
     let primary = conds[0]
 
-    var rawKcal = 2000.0
-    if let bmr = bmr(stats, now: now) {
-      var rate = weeklyRateKg
-      let pregnant = ids.contains("pregnancy")
-      if rate < 0 && !allowsWeightLoss(stats: stats, conditionIds: ids, now: now) { rate = 0 }
-      var kcal = bmr * stats.activity.multiplier + rate * 7700 / 7
-      if pregnant { kcal += 300 }
-      let floor: Double
-      switch stats.sex {
-      case .male: floor = 1500
-      case .female: floor = 1200
-      case .unspecified: floor = 1350
-      }
-      rawKcal = max(kcal, floor)
-    }
-
+    let rawKcal = plan(stats: stats, ids: ids, weeklyRateKg: weeklyRateKg, now: now)?.kcal ?? 2000
     let kcal = (rawKcal / 10).rounded() * 10
     // Kidney disease limits protein even when another condition is primary and sets the split. What that
     // frees goes to carbs and fat in the primary's own proportion.

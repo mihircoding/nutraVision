@@ -69,6 +69,7 @@ final class Backend {
     }
 
     func signOut() async throws {
+        MealReminders.removeAll()  // or the next person on this phone gets them, and a doctor has no screen to stop them
         try await run { try await client.auth.signOut() }
     }
 
@@ -264,11 +265,13 @@ final class Backend {
     // MARK: Weights
 
     func weights(userId: UUID, from: Date, to: Date) async throws -> [WeightLogRow] {
-        try await run {
+        // Newest first on the wire: the server sends at most 1000 rows, and the latest weigh-ins must be among them.
+        let rows: [WeightLogRow] = try await run {
             try await client.from("weight_logs").select().eq("user_id", value: userId)
                 .gte("measured_at", value: from).lt("measured_at", value: to)
-                .order("measured_at").execute().value
+                .order("measured_at", ascending: false).execute().value
         }
+        return rows.reversed()
     }
 
     /// The most recent weigh-in, if any.

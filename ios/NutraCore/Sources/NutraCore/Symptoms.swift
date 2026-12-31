@@ -138,16 +138,16 @@ public enum SymptomTriggers {
 
 /// Doctor-facing flag lines from a patient's recent symptom entries, like `VitalFlags`.
 public enum SymptomFlags {
-  public static func flags(entries: [SymptomEntry], days: Int, calendar: Calendar = .current) -> [String] {
-    var out: [String] = []
+  public static func flags(entries: [SymptomEntry], days: Int, calendar: Calendar = .current) -> [DoctorFlag] {
+    var out: [DoctorFlag] = []
     let blood = entries.filter { $0.symptoms.contains(.bloodInStool) }.count
-    if blood > 0 { out.append("Blood in stool reported \(times(blood))") }
+    if blood > 0 { out.append(DoctorFlag("Blood in stool reported \(times(blood))", urgent: true)) }
     let stuck = entries.filter { $0.symptoms.contains(.foodStuck) }.count
-    if stuck > 0 { out.append("Food stuck when swallowing \(times(stuck))") }
+    if stuck > 0 { out.append(DoctorFlag("Food stuck when swallowing \(times(stuck))", urgent: true)) }
     let severe = entries.filter { $0.severity >= SymptomSeverity.severe }.count
-    if severe > 0 { out.append("Severe symptoms (\(SymptomSeverity.severe)+ of 10) \(times(severe))") }
+    if severe > 0 { out.append(DoctorFlag("Severe symptoms (\(SymptomSeverity.severe)+ of 10) \(times(severe))")) }
     let symptomDays = Set(entries.map { calendar.startOfDay(for: $0.time) }).count
-    if symptomDays >= 4 { out.append("Symptoms on \(symptomDays) of the last \(days) days") }
+    if symptomDays >= 4 { out.append(DoctorFlag("Symptoms on \(symptomDays) of the last \(days) days")) }
     return out
   }
 

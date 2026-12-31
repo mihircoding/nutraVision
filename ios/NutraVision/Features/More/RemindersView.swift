@@ -36,7 +36,7 @@ enum MealReminders {
         try? await center.add(request)
     }
 
-    /// Turns every reminder off, for when the account is deleted.
+    /// Turns every reminder off, for when the user signs out or deletes the account.
     static func removeAll() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: meals.map(id))
         for meal in meals {

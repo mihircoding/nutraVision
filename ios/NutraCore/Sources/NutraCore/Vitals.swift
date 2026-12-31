@@ -73,37 +73,82 @@ public enum GlucoseCategory: Int, Sendable, Comparable {
   public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
+/// Catches a glucose number typed in the other unit, which would turn a low reading into a very high one or back.
+public enum GlucoseUnitCheck {
+  /// Under 35 mg/dL is rare, and the same number in mmol/L is common and high. Over 33.3 mmol/L is beyond what
+  /// most meters show, and the same number in mg/dL can be dangerously low.
+  public static func looksLikeOtherUnit(_ entered: Double, isMmol: Bool) -> Bool {
+    entered > 0 && (isMmol ? entered > 33.3 : entered < 35)
+  }
+}
+
+/// One doctor-facing line about a patient's recent days.
+public struct DoctorFlag: Equatable, Sendable, Hashable {
+  public let text: String
+  /// Worth a look today rather than at the next visit.
+  public let isUrgent: Bool
+
+  public init(_ text: String, urgent: Bool = false) {
+    self.text = text
+    isUrgent = urgent
+  }
+}
+
 /// Doctor-facing flag lines from a patient's recent readings and fluid totals, like `PatientFlags`.
 public enum VitalFlags {
   public static func flags(bloodPressure: [(systolic: Int, diastolic: Int)],
                            glucose: [(mgDl: Double, context: GlucoseContext)],
-                           fluidDays: [Double], fluidLimitMl: Double?) -> [String] {
-    var out: [String] = []
+                           fluidDays: [Double], fluidLimitMl: Double?) -> [DoctorFlag] {
+    var out: [DoctorFlag] = []
     let bp = bloodPressure.map { BloodPressureCategory.classify(systolic: $0.systolic, diastolic: $0.diastolic) }
     let crises = bp.filter { $0 == .crisis }.count
     if crises > 0 {
-      out.append("Blood pressure over 180/120 \(times(crises))")
+      out.append(DoctorFlag("Blood pressure over 180/120 \(times(crises))", urgent: true))
     }
     let stage2 = bp.filter { $0 >= .stage2 }.count
     if stage2 > crises {  // counts the crises too, but adds nothing when there is only those
-      out.append("Blood pressure 140/90 or higher on \(stage2) of \(bp.count) readings")
+      out.append(DoctorFlag("Blood pressure 140/90 or higher on \(stage2) of \(bp.count) readings"))
     }
     let low = bp.filter { $0 == .low }.count
-    if low > 0 { out.append("Blood pressure under 90/60 \(times(low))") }
+    if low > 0 { out.append(DoctorFlag("Blood pressure under 90/60 \(times(low))")) }
     let g = glucose.map { GlucoseCategory.classify(mgDl: $0.mgDl, context: $0.context) }
     let lows = g.filter { $0 <= .low }.count
     let veryLow = g.filter { $0 == .veryLow }.count
     if lows > 0 {
-      out.append("Low glucose (under 70) \(times(lows))" + (veryLow > 0 ? ", including \(veryLow) under 54" : ""))
+      out.append(DoctorFlag("Low glucose (under 70) \(times(lows))" + (veryLow > 0 ? ", including \(veryLow) under 54" : ""),
+                            urgent: veryLow > 0))
     }
     let veryHigh = g.filter { $0 == .veryHigh }.count
-    if veryHigh > 0 { out.append("Glucose 250 or higher \(times(veryHigh))") }
+    if veryHigh > 0 { out.append(DoctorFlag("Glucose 250 or higher \(times(veryHigh))", urgent: true)) }
     if let limit = fluidLimitMl, limit > 0 {
       let over = fluidDays.filter { $0 > limit }.count
-      if over > 0 { out.append("Fluids over limit on \(over) of \(fluidDays.count) logged days") }
+      if over > 0 { out.append(DoctorFlag("Fluids over limit on \(over) of \(fluidDays.count) logged days")) }
     }
     return out
   }
 
   private static func times(_ n: Int) -> String { n == 1 ? "once" : "\(n) times" }
+}
+
+/// What a doctor works out by hand from a list of readings.
+public enum ReadingSummary {
+  /// "Average 134/82 over 12 readings"; nil without readings.
+  public static func bloodPressure(_ readings: [(systolic: Int, diastolic: Int)]) -> String? {
+    guard !readings.isEmpty else { return nil }
+    func mean(_ values: [Int]) -> Int { Int((Double(values.reduce(0, +)) / Double(values.count)).rounded()) }
+    return "Average \(mean(readings.map(\.systolic)))/\(mean(readings.map(\.diastolic))) over \(count(readings.count))"
+  }
+
+  /// "75% from 70 to 180 (9 of 12 readings), 1 low"; nil without readings. The share of finger-stick or typed readings,
+  /// not a sensor's "time in range". `format` writes a mg/dL value in the reader's unit.
+  public static func glucose(mgDl readings: [Double], format: (Double) -> String) -> String? {
+    guard !readings.isEmpty else { return nil }
+    let inRange = readings.filter { (70...180).contains($0) }.count
+    let lows = readings.filter { $0 < 70 }.count
+    let percent = Int((Double(inRange) / Double(readings.count) * 100).rounded())
+    return "\(percent)% from \(format(70)) to \(format(180)) (\(inRange) of \(count(readings.count)))"
+      + (lows > 0 ? ", \(lows) low" : "")
+  }
+
+  private static func count(_ n: Int) -> String { n == 1 ? "1 reading" : "\(n) readings" }
 }

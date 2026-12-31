@@ -50,8 +50,7 @@ struct AppleHealthView: View {
 
     private func sync() async throws {
         guard let userId = Backend.shared.userId else { return }
-        let weighIn = try await HealthSync.shared.importNew(userId: userId)
-        if let weighIn { try await app.adoptImported(weighIn) }
+        try await HealthSync.shared.importNew(userId: userId) { try await app.adoptImported($0, userId: userId) }
         try? await app.reloadToday()
         message = "Synced just now."
     }

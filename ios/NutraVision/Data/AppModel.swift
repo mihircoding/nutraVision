@@ -106,21 +106,22 @@ final class AppModel {
         // Best-effort: a failed import keeps its anchors and is retried on the next refresh.
         if profile?.role == .patient, HealthSync.shared.isAuthorized {
             do {
-                let weighIn = try await HealthSync.shared.importNew(userId: userId)
-                try await reloadToday()
-                if let weighIn { try await adoptImported(weighIn) }
+                try await HealthSync.shared.importNew(userId: userId) { try await adoptImported($0, userId: userId) }
             } catch {
                 #if DEBUG
                 print("Health import skipped: \(error)")
                 #endif
             }
+            try? await reloadToday()  // imported workouts, even when the weights failed
         }
     }
 
     /// A weigh-in from a smart scale counts like one typed here: the charts reload, and a recent one that is
     /// the newest on record becomes the profile weight, which recomputes automatic targets.
-    func adoptImported(_ weighIn: WeightLogRow) async throws {
+    func adoptImported(_ changes: HealthSync.WeightChanges, userId: UUID) async throws {
         weightsVersion += 1
+        if let removed = changes.removedLatestKg { try await dropProfileWeight(removed, userId: userId) }
+        guard let weighIn = changes.newest else { return }
         guard weighIn.measuredAt > Date().addingTimeInterval(-7 * 86_400),
               NumberInput.bodyWeightKg.contains(weighIn.weightKg),
               try await Backend.shared.latestWeight(userId: weighIn.userId)?.healthkitUuid == weighIn.healthkitUuid,
@@ -128,6 +129,17 @@ final class AppModel {
         // The server's copy: a save sends every column, and a stale one could undo targets a doctor just set.
         var current = try await Backend.shared.profile(id: weighIn.userId)
         current.weightKg = weighIn.weightKg
+        try await saveProfile(current)
+    }
+
+    /// The latest weigh-in, of `kg`, was deleted (a slip, or someone else on the smart scale). If it had become the
+    /// profile weight, the one before it takes over, or it would go on setting the calorie target.
+    func dropProfileWeight(_ kg: Double, userId: UUID) async throws {
+        var current = try await Backend.shared.profile(id: userId)
+        guard let weight = current.weightKg, abs(weight - kg) < 0.05,
+              let previous = try await Backend.shared.latestWeight(userId: userId),
+              NumberInput.bodyWeightKg.contains(previous.weightKg) else { return }
+        current.weightKg = previous.weightKg
         try await saveProfile(current)
     }
 

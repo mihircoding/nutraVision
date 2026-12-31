@@ -126,6 +126,33 @@ extension ProfileRow {
     }
 }
 
+extension ProfileRow {
+    /// This profile with only what was changed between `base` and `edited`. A form left open must not undo a weigh-in
+    /// or a doctor's targets that arrived meanwhile: a save sends every column.
+    func applyingChanges(from base: ProfileRow, to edited: ProfileRow) -> ProfileRow {
+        var out = self
+        func take<T: Equatable>(_ path: WritableKeyPath<ProfileRow, T>) {
+            if edited[keyPath: path] != base[keyPath: path] { out[keyPath: path] = edited[keyPath: path] }
+        }
+        take(\.birthDate)
+        take(\.sex)
+        take(\.heightCm)
+        take(\.weightKg)
+        take(\.activity)
+        take(\.conditions)
+        take(\.goalWeightKg)
+        take(\.weeklyRateKg)
+        take(\.addExerciseKcal)
+        take(\.fluidLimitMl)
+        // Automatic targets follow the body and are worked out again; typed ones, or a reset to automatic, are a choice.
+        if edited.targetsSource != base.targetsSource || (edited.targetsSource != .auto && edited.targets != base.targets) {
+            out.targets = edited.targets
+            out.targetsSource = edited.targetsSource
+        }
+        return out
+    }
+}
+
 // MARK: - food_logs, custom_foods
 
 struct FoodLogRow: Codable, Identifiable, Equatable {

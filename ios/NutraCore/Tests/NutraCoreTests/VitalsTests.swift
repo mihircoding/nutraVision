@@ -15,7 +15,7 @@ final class VitalsTests: XCTestCase {
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 110, diastolic: 55), .low)
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 90, diastolic: 60), .normal)
     XCTAssertEqual(BloodPressureCategory.classify(systolic: 85, diastolic: 95), .stage2)  // high outranks low
-    XCTAssertEqual(VitalFlags.flags(bloodPressure: [(82, 50), (118, 76)], glucose: [], fluidDays: [], fluidLimitMl: nil),
+    XCTAssertEqual(VitalFlags.flags(bloodPressure: [(82, 50), (118, 76)], glucose: [], fluidDays: [], fluidLimitMl: nil).map(\.text),
                    ["Blood pressure under 90/60 once"])
   }
 
@@ -35,7 +35,8 @@ final class VitalsTests: XCTestCase {
       bloodPressure: [(150, 95), (122, 78), (185, 100)],
       glucose: [(64, .bedtime), (110, .fasting), (270, .afterMeal), (52, .fasting)],
       fluidDays: [1400, 1700, 1800], fluidLimitMl: 1500)
-    XCTAssertEqual(flags, [
+    XCTAssertEqual(flags.map(\.isUrgent), [true, false, true, true, false])
+    XCTAssertEqual(flags.map(\.text), [
       "Blood pressure over 180/120 once",
       "Blood pressure 140/90 or higher on 2 of 3 readings",
       "Low glucose (under 70) 2 times, including 1 under 54",
@@ -44,5 +45,21 @@ final class VitalsTests: XCTestCase {
     ])
     XCTAssertEqual(VitalFlags.flags(bloodPressure: [(118, 76)], glucose: [(100, .fasting)],
                                     fluidDays: [3000], fluidLimitMl: nil), [])
+  }
+
+  func testGlucoseTypedInTheOtherUnit() {
+    XCTAssertTrue(GlucoseUnitCheck.looksLikeOtherUnit(45, isMmol: true))    // 45 mg/dL is dangerously low
+    XCTAssertTrue(GlucoseUnitCheck.looksLikeOtherUnit(110, isMmol: true))
+    XCTAssertFalse(GlucoseUnitCheck.looksLikeOtherUnit(28, isMmol: true))
+    XCTAssertTrue(GlucoseUnitCheck.looksLikeOtherUnit(6.1, isMmol: false))
+    XCTAssertFalse(GlucoseUnitCheck.looksLikeOtherUnit(45, isMmol: false))
+  }
+
+  func testReadingSummary() {
+    XCTAssertNil(ReadingSummary.bloodPressure([]))
+    XCTAssertEqual(ReadingSummary.bloodPressure([(150, 95), (121, 78)]), "Average 136/87 over 2 readings")
+    XCTAssertEqual(ReadingSummary.glucose(mgDl: [60, 70, 180, 200], format: { "\(Int($0))" }),
+                   "50% from 70 to 180 (2 of 4 readings), 1 low")
+    XCTAssertEqual(ReadingSummary.glucose(mgDl: [100], format: { "\(Int($0))" }), "100% from 70 to 180 (1 of 1 reading)")
   }
 }

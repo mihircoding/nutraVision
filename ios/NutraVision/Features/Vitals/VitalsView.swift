@@ -32,6 +32,7 @@ struct VitalsView: View {
             }
             if !bloodPressure.isEmpty {
                 Section {
+                    BloodPressureSummary(readings: bloodPressure)
                     BloodPressureChart(readings: bloodPressure)
                     ForEach(bloodPressure.reversed()) { row($0) }
                 } header: {
@@ -42,6 +43,7 @@ struct VitalsView: View {
             }
             if !glucose.isEmpty {
                 Section {
+                    GlucoseSummary(readings: glucose, unit: unit)
                     GlucoseChart(readings: glucose, unit: unit)
                     ForEach(glucose.reversed()) { row($0) }
                 } header: {

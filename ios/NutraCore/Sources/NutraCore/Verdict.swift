@@ -113,7 +113,7 @@ public enum HealthVerdict {
   }
 }
 
-/// Nutrients a packaged product's database entry leaves out. They count as 0, so a "Good fit" can be wrong.
+/// Nutrients a food's database entry leaves out. They count as 0, so a "Good fit" can be wrong.
 public enum MissingNutrients {
   /// Nil when nothing is missing.
   public static func note(_ names: [String]) -> String? {
@@ -121,6 +121,6 @@ public enum MissingNutrients {
     let unique = names.filter { seen.insert($0).inserted }
     guard let last = unique.last else { return nil }
     let list = unique.count == 1 ? last : unique.dropLast().joined(separator: ", ") + " or " + last
-    return "No \(list) listed for this product, so check the package."
+    return "No \(list) listed for this food, so check the label if it has one."
   }
 }

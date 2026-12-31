@@ -78,11 +78,7 @@ struct WeightHistoryView: View {
             weights.removeAll { $0.id == weight.id }
             app.weightsVersion += 1  // the dashboard sparkline and trend charts reload
             // Logging it made it the profile weight, so a mistyped one must not go on setting the targets.
-            if wasNewest, let previous = weights.first, var profile = app.profile,
-               let current = profile.weightKg, abs(current - weight.weightKg) < 0.05 {
-                profile.weightKg = previous.weightKg
-                try await app.saveProfile(profile)
-            }
+            if wasNewest { try await app.dropProfileWeight(weight.weightKg, userId: weight.userId) }
         } catch {
             self.error = error.localizedDescription
         }

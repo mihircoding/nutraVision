@@ -244,15 +244,17 @@ struct DiaryView: View {
     /// Logs the same foods as the day before's `meal` on this day: most people eat the same breakfast often.
     private func copyFromPreviousDay(_ meal: Meal) async {
         guard let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return }
+        // Both now: the user can move to another day while the foods load, and they belong to this one.
+        let loggedAt = FoodLogRow.loggedAt(for: date)
+        let sourceName = previousDayName
         copying = meal
         defer { copying = nil }
         do {
             let source = try await Backend.shared.foodLogs(userId: userId, day: previous).filter { $0.meal == meal }
             guard !source.isEmpty else {
-                error = "Nothing was logged for \(meal.title.lowercased()) \(previousDayName)."
+                error = "Nothing was logged for \(meal.title.lowercased()) \(sourceName)."
                 return
             }
-            let loggedAt = FoodLogRow.loggedAt(for: date)
             let copies = source.map { row in
                 var copy = row
                 copy.id = UUID()
@@ -279,7 +281,7 @@ struct DiaryView: View {
     }
 }
 
-/// Change servings and meal of one logged food.
+/// Change the amount and meal of one logged food.
 private struct EditLogSheet: View {
     let row: FoodLogRow
     let onSaved: () async -> Void
@@ -287,6 +289,8 @@ private struct EditLogSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var servings: Double
+    /// The amount in grams, for foods whose serving has a weight: 10 g of butter can't be reached in quarter servings.
+    @State private var gramsText: String
     @State private var meal: Meal
     @State private var error: String?
     @State private var saving = false
@@ -295,15 +299,54 @@ private struct EditLogSheet: View {
         self.row = row
         self.onSaved = onSaved
         _servings = State(initialValue: row.servings)
+        _gramsText = State(initialValue: Self.gramsText(row, servings: row.servings))
         _meal = State(initialValue: row.meal)
+    }
+
+    private static func servingGrams(_ row: FoodLogRow) -> Double? { row.servingGrams.flatMap { $0 > 0 ? $0 : nil } }
+
+    private static func gramsText(_ row: FoodLogRow, servings: Double) -> String {
+        guard let each = servingGrams(row) else { return "" }
+        return (each * servings).formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+    }
+
+    private static func grams(_ text: String) -> Double? {
+        NumberInput.parse(text, in: NumberInput.grams).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    private var amountValid: Bool { Self.servingGrams(row) == nil || Self.grams(gramsText) != nil }
+
+    private var steppedServings: Binding<Double> {
+        Binding(get: { servings }, set: {
+            servings = $0
+            gramsText = Self.gramsText(row, servings: $0)
+        })
+    }
+
+    private var typedGrams: Binding<String> {
+        Binding(get: { gramsText }, set: {
+            guard $0 != gramsText else { return }
+            gramsText = $0
+            if let each = Self.servingGrams(row), let grams = Self.grams($0) { servings = grams / each }
+        })
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section(row.name) {
-                    Stepper(value: $servings, in: 0.25...50, step: 0.25) {
+                    Stepper(value: steppedServings, in: min(0.25, row.servings)...max(50, row.servings), step: 0.25) {
                         Text("Servings: \(servings.formatted(.number.precision(.fractionLength(0...2))))")
+                    }
+                    if Self.servingGrams(row) != nil {
+                        HStack {
+                            Text("Amount")
+                            Spacer()
+                            TextField("g", text: typedGrams)
+                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                                .accessibilityLabel("Amount in grams")
+                            Text("g").foregroundStyle(.secondary)
+                        }
                     }
                     Picker("Meal", selection: $meal) {
                         ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -321,7 +364,7 @@ private struct EditLogSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving || !amountValid) }
             }
         }
         .presentationDetents([.medium])

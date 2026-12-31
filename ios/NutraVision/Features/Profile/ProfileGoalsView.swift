@@ -5,6 +5,7 @@ private let dayFormatter: DateFormatter = {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = "yyyy-MM-dd"
+    f.isLenient = true  // where clocks change at midnight, a day can lack 00:00, and a strict formatter returns nil
     return f
 }()
 
@@ -46,7 +47,7 @@ struct BodySection: View {
 
     private var birth: Binding<Date> {
         Binding(
-            get: { draft.birthDate.flatMap { dayFormatter.date(from: $0) } ?? dayFormatter.date(from: "1990-01-01")! },
+            get: { draft.birthDate.flatMap { dayFormatter.date(from: $0) } ?? dayFormatter.date(from: "1990-01-01") ?? latestBirth },
             set: { draft.birthDate = dayFormatter.string(from: $0) })
     }
 
@@ -142,6 +143,15 @@ struct GoalSection: View {
             return "NutraVision doesn't set weight-loss targets during pregnancy or under 18. Talk to your doctor first."
         }
         guard let weight = draft.weightKg, let goal = draft.goalWeightKg else { return nil }
+        // A calorie target never goes below a safe minimum, which can make the real pace slower than the slider's.
+        let real = TargetCalculator.realWeeklyRateKg(stats: draft.bodyStats, conditionIds: draft.conditions,
+                                                     weeklyRateKg: draft.weeklyRateKg)
+        if draft.weeklyRateKg < 0, real > draft.weeklyRateKg + 0.01, goal < weight, draft.targetsSource == .auto {
+            guard real < -0.05, case .weeks(let n) = GoalForecast(weightKg: weight, goalKg: goal, weeklyRateKg: real) else {
+                return "Your calorie target is already at the lowest NutraVision sets, so it won't reach this pace. Talk to your doctor before eating less."
+            }
+            return "Your calorie target stops at the lowest NutraVision sets, so expect a slower pace: about \(n) week\(n == 1 ? "" : "s") to your goal."
+        }
         switch GoalForecast(weightKg: weight, goalKg: goal, weeklyRateKg: draft.weeklyRateKg) {
         case .atGoal: return nil
         case .holding: return "Your targets will keep your weight the same. Move the slider to work toward your goal."
@@ -171,6 +181,13 @@ struct GoalSection: View {
     }
 }
 
+extension Binding where Value == Targets {
+    /// One target, held to what a day can hold.
+    func held(_ path: WritableKeyPath<Targets, Double>) -> Binding<Double> {
+        Binding<Double>(get: { wrappedValue[keyPath: path] }, set: { wrappedValue.set(path, to: $0) })
+    }
+}
+
 /// Editable daily targets; any edit makes them custom.
 struct TargetsSection: View {
     @Binding var draft: ProfileRow
@@ -181,7 +198,7 @@ struct TargetsSection: View {
             Spacer()
             TextField(unit, value: Binding(
                 get: { draft.targets[keyPath: path] },
-                set: { draft.targets[keyPath: path] = $0; draft.targetsSource = .custom }),
+                set: { draft.targets.set(path, to: $0); draft.targetsSource = .custom }),
                 format: .number.precision(.fractionLength(0...1)))
                 .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
             Text(unit).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
@@ -204,7 +221,7 @@ struct TargetsSection: View {
                     Spacer()
                     TextField("None", value: Binding(
                         get: { draft.fluidLimitMl },
-                        set: { draft.fluidLimitMl = ($0 ?? 0) > 0 ? $0 : nil }),
+                        set: { ml in draft.fluidLimitMl = ml.flatMap { $0 > 0 ? min($0, NumberInput.milliliters.upperBound) : nil } }),
                         format: .number.precision(.fractionLength(0)))
                         .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90)
                         .accessibilityLabel("Daily fluid limit in milliliters")
@@ -324,6 +341,8 @@ struct WeightUnitPicker: View {
 struct ProfileGoalsView: View {
     @Environment(AppModel.self) private var app
     @State private var draft: ProfileRow
+    /// What the draft started from, to tell the user's changes from what changed elsewhere.
+    @State private var base: ProfileRow
     @State private var saving = false
     @State private var error: String?
     @State private var saved = false
@@ -332,6 +351,17 @@ struct ProfileGoalsView: View {
         var start = profile
         start.recomputeTargets()
         _draft = State(initialValue: start)
+        _base = State(initialValue: start)
+    }
+
+    /// Continues from `profile`, keeping what was changed in the form since `start`.
+    private func rebase(onto profile: ProfileRow, from start: ProfileRow) {
+        var fresh = profile
+        fresh.recomputeTargets()
+        var next = fresh.applyingChanges(from: start, to: draft)
+        next.recomputeTargets()
+        base = fresh
+        draft = next
     }
 
     var body: some View {
@@ -357,8 +387,12 @@ struct ProfileGoalsView: View {
         .navigationTitle("Profile & Goals")
         .keyboardDoneButton()
         .onChange(of: draft) { _, _ in
-            saved = false
+            if draft != base { saved = false }
             draft.recomputeTargets()
+        }
+        // A weigh-in or a doctor's targets, accepted while this form was left open in its tab.
+        .onChange(of: app.profile) { _, profile in
+            if !saving, let profile, profile.id == base.id { rebase(onto: profile, from: base) }
         }
     }
 
@@ -372,8 +406,11 @@ struct ProfileGoalsView: View {
         }
         let sent = draft
         do {
-            try await app.saveProfile(sent)
-            saved = draft == sent  // something typed while it was saving still needs saving
+            let current = try await Backend.shared.profile(id: sent.id)
+            try await app.saveProfile(current.applyingChanges(from: base, to: sent))
+            let unchanged = draft == sent  // something typed while it was saving still needs saving
+            if let profile = app.profile, profile.id == sent.id { rebase(onto: profile, from: sent) }
+            saved = unchanged
         } catch {
             self.error = error.localizedDescription
         }

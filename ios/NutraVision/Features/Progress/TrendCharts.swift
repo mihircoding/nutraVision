@@ -33,8 +33,8 @@ struct TrendCharts: View {
             lineChart("Sodium (mg)", value: \.sodiumMg, limit: targets.sodiumMg)
             lineChart("Saturated fat (g)", value: \.satFatG, limit: targets.satFatG)
         }
-        // Reloads when a weight is logged elsewhere in the app.
-        .task(id: app.weightsVersion) { await load() }
+        // Reloads when a weight or food is logged elsewhere in the app.
+        .task(id: "\(app.weightsVersion)|\(app.logsVersion)") { await load() }
     }
 
     // MARK: Charts

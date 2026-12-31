@@ -49,4 +49,22 @@ final class TargetCalculatorTests: XCTestCase {
     XCTAssertEqual(t.carbsG / 40 * 4, t.fatG / 35 * 9, accuracy: 0.3)
     XCTAssertEqual(t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9, t.kcal, accuracy: 10)
   }
+  func testRealPaceStopsAtTheLowestSafeIntake() {
+    let s = BodyStats(sex: .female, birthDate: d("1986-01-15"), heightCm: 160, weightKg: 60, activity: .sedentary)
+    let slow = TargetCalculator.realWeeklyRateKg(stats: s, conditionIds: [], weeklyRateKg: -0.5, now: now)
+    XCTAssertEqual(slow, -0.27, accuracy: 0.02)
+    XCTAssertEqual(slow, TargetCalculator.realWeeklyRateKg(stats: s, conditionIds: [], weeklyRateKg: -1, now: now))
+    XCTAssertEqual(TargetCalculator.realWeeklyRateKg(stats: man, conditionIds: [], weeklyRateKg: -0.5, now: now), -0.5)
+    XCTAssertEqual(TargetCalculator.realWeeklyRateKg(stats: man, conditionIds: ["pregnancy"], weeklyRateKg: -0.5, now: now), 0)
+    // Maintenance is already below the floor: the target can't lose weight at all.
+    let small = BodyStats(sex: .female, birthDate: d("1946-01-15"), heightCm: 145, weightKg: 40, activity: .sedentary)
+    XCTAssertEqual(TargetCalculator.realWeeklyRateKg(stats: small, conditionIds: [], weeklyRateKg: -0.5, now: now), 0)
+  }
+  func testTargetsAreHeldToSaneNumbers() {
+    var t = Targets.defaults
+    XCTAssertEqual(t.unusual, [])
+    t.set(\.kcal, to: 1e20); t.set(\.sodiumMg, to: -5); t.set(\.fatG, to: .infinity)
+    XCTAssertEqual([t.kcal, t.sodiumMg, t.fatG], [10_000, 0, 0])
+    XCTAssertEqual(t.unusual, ["Calories 10000 kcal", "Sodium 0 mg"])
+  }
 }

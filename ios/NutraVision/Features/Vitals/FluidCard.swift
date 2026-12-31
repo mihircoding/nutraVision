@@ -12,6 +12,8 @@ struct FluidCard: View {
     /// The day `drinks` belong to.
     @State private var shownDay: DateInterval?
     @State private var error: String?
+    /// A drink that couldn't be saved. Retry sends the same row, so it's stored once even if only the reply was lost.
+    @State private var unsaved: FluidLogRow?
 
     private static let amounts = [150, 250, 500]
 
@@ -45,11 +47,13 @@ struct FluidCard: View {
                         .accessibilityLabel("Undo last drink, \(Int(last.ml)) milliliters")
                 }
             }
-            .disabled(busy)
+            .disabled(busy || unsaved != nil)
             if over, let limit {
                 Text("Over your daily limit of \(Int(limit)) ml.").font(.caption).foregroundStyle(Theme.bad)
             }
-            if let error {
+            if let unsaved {
+                InlineError(message: "\(Int(unsaved.ml)) ml isn't saved yet. \(error ?? "")") { Task { await save(unsaved) } }
+            } else if let error {
                 InlineError(message: error) { Task { await load() } }
             }
         }
@@ -87,15 +91,22 @@ struct FluidCard: View {
 
     private func add(_ ml: Double) async {
         guard let userId = Backend.shared.userId else { return }
+        await save(FluidLogRow(userId: userId, loggedAt: Date(), ml: ml))
+    }
+
+    private func save(_ row: FluidLogRow) async {
+        guard !busy else { return }
         busy = true
         defer { busy = false }
-        let row = FluidLogRow(userId: userId, loggedAt: Date(), ml: ml)
         do {
             let saved = try await Backend.shared.insertFluid(row)
-            drinks.append(saved)
+            unsaved = nil
             error = nil
+            let isToday = shownDay.map { $0.start <= saved.loggedAt && saved.loggedAt < $0.end } ?? false
+            if isToday, !drinks.contains(where: { $0.id == saved.id }) { drinks.append(saved) }
             if !loaded { await load() }
         } catch {
+            unsaved = row
             self.error = error.localizedDescription
         }
     }

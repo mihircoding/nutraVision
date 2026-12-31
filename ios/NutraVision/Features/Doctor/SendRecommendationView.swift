@@ -11,6 +11,8 @@ struct SendRecommendationView: View {
     @State private var plan: DietPlanDraft
     @State private var message = ""
     @State private var sending = false
+    @State private var planEdited = false
+    @State private var confirming = false
     @State private var error: String?
 
     init(patient: ProfileRow) {
@@ -52,6 +54,12 @@ struct SendRecommendationView: View {
             .keyboardDoneButton()
             .navigationTitle("For \(patient.displayName)")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("Send these targets?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Send anyway") { send() }
+                Button("Go back", role: .cancel) {}
+            } message: {
+                Text("Unusual for a day: \(unusual.joined(separator: ", ")).")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -59,11 +67,25 @@ struct SendRecommendationView: View {
                         sending = true
                         Task {
                             await Keyboard.commit()  // or the patient gets the number from before the last edit
-                            send()
+                            if unusual.isEmpty {
+                                send()
+                            } else {
+                                sending = false
+                                confirming = true
+                            }
                         }
                     }.disabled(sending || !canSend)
                 }
             }
+        }
+    }
+
+    /// Numbers that are probably a slip; the patient's limits and warnings would follow them.
+    private var unusual: [String] {
+        switch kind {
+        case .targets: return targets.unusual
+        case .dietPlan: return plan.targets.unusual
+        case .note: return []
         }
     }
 
@@ -77,21 +99,28 @@ struct SendRecommendationView: View {
 
     private var targetsSection: some View {
         Section("New daily targets") {
-            field("Calories (kcal)", $targets.kcal)
-            field("Protein (g)", $targets.proteinG)
-            field("Carbs (g)", $targets.carbsG)
-            field("Fat (g)", $targets.fatG)
-            field("Saturated fat (g)", $targets.satFatG)
-            field("Sodium (mg)", $targets.sodiumMg)
-            field("Fiber (g)", $targets.fiberG)
+            field("Calories (kcal)", \.kcal)
+            field("Protein (g)", \.proteinG)
+            field("Carbs (g)", \.carbsG)
+            field("Fat (g)", \.fatG)
+            field("Saturated fat (g)", \.satFatG)
+            field("Sodium (mg)", \.sodiumMg)
+            field("Fiber (g)", \.fiberG)
         }
     }
 
-    private func field(_ title: String, _ value: Binding<Double>) -> some View {
-        HStack {
-            Text(title)
+    /// The number to send, with the patient's current one under the name once they differ.
+    private func field(_ title: String, _ path: WritableKeyPath<Targets, Double>) -> some View {
+        let now = patient.targets[keyPath: path]
+        return HStack {
+            VStack(alignment: .leading) {
+                Text(title)
+                if now != targets[keyPath: path] {
+                    Text("Now \(now.formatted(.number.precision(.fractionLength(0...1))))").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Spacer()
-            TextField(title, value: value, format: .number)
+            TextField(title, value: $targets.held(path), format: .number)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 100)
@@ -105,11 +134,13 @@ struct SendRecommendationView: View {
                 DietPlanEditorView(plan: planRow) { edited in
                     plan = DietPlanDraft(name: edited.name, conditionId: plan.conditionId, notes: plan.notes,
                                          targets: edited.targets, meals: edited.meals)
+                    planEdited = true
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(plan.name)
-                    Text("Starts from the \(ConditionCatalog.condition(id: plan.conditionId).name) sample plan. Tap to edit.")
+                    Text(planEdited ? "Includes your changes. Tap to edit again."
+                         : "The \(ConditionCatalog.condition(id: plan.conditionId).name) sample plan, unchanged. Tap to edit.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

@@ -45,7 +45,7 @@ struct ScanResultCard: View {
                 Button("Skip", role: .cancel, action: onSkip).buttonStyle(.bordered)
                 Button { onAdd(selectedMeal.wrappedValue) } label: { Text("Add").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).tint(Theme.accent)
-                    .disabled(items.isEmpty)
+                    .disabled(items.isEmpty || items.contains { $0.grams <= 0 })
             }
         }
         .padding()
@@ -68,8 +68,12 @@ private struct ScanItemRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(item.name).font(.subheadline.bold())
-                Text("\(Int(item.nutrients.kcal.rounded())) kcal · \(item.confidence.rawValue) confidence")
-                    .font(.footnote).foregroundStyle(.secondary)
+                if item.grams > 0 {
+                    Text("\(Int(item.nutrients.kcal.rounded())) kcal · \(item.confidence.rawValue) confidence")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("Enter the grams, or remove it").font(.footnote).foregroundStyle(Theme.bad)
+                }
             }
             Spacer()
             TextField("g", text: $text)
@@ -81,7 +85,12 @@ private struct ScanItemRow: View {
             Text("g").foregroundStyle(.secondary)
         }
         .onChange(of: text) { _, newValue in
-            guard let grams = NumberInput.parse(newValue, in: NumberInput.grams), grams > 0 else { return }
+            guard let grams = NumberInput.parse(newValue, in: NumberInput.grams), grams > 0 else {
+                // Not the last valid amount: the field no longer shows it. 0 keeps the card from being added.
+                item.grams = 0
+                item.nutrients = .zero
+                return
+            }
             item.grams = grams
             item.nutrients = base.grams > 0 ? base.nutrients.scaled(by: grams / base.grams) : base.nutrients
         }

@@ -59,11 +59,11 @@ func testSpokenText() {
 }
 func testMissingNutrients() {
   XCTAssertNil(MissingNutrients.note([]))
-  XCTAssertEqual(MissingNutrients.note(["sodium"]), "No sodium listed for this product, so check the package.")
+  XCTAssertEqual(MissingNutrients.note(["sodium"]), "No sodium listed for this food, so check the label if it has one.")
   XCTAssertEqual(MissingNutrients.note(["carbs", "saturated fat", "sodium", "carbs"]),
-    "No carbs, saturated fat or sodium listed for this product, so check the package.")
+    "No carbs, saturated fat or sodium listed for this food, so check the label if it has one.")
   XCTAssertEqual(SpokenText.scanResult(itemNames: ["Soup"], total: Nutrients(kcal: 90, proteinG: 3), lowConfidence: false,
     verdict: Verdict(level: .goodFit, reasons: []), conditionName: nil, missing: ["sodium"]),
-    "Soup, about 90 calories and 3 grams of protein. Good fit. No sodium listed for this product, so check the package. Say add it or skip.")
+    "Soup, about 90 calories and 3 grams of protein. Good fit. No sodium listed for this food, so check the label if it has one. Say add it or skip.")
 }
 }

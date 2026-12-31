@@ -209,3 +209,25 @@ cd ~/Desktop/NutraVision/ios/NutraCore && swift test
 ```bash
 cd ~/Desktop/NutraVision && PATH=~/.local/node-v24.22.3-darwin-arm64/bin:$PATH npm test
 ```
+
+## Added 31 December (after the five-part review)
+
+Say the phrases in G with a scan result on screen.
+
+- [ ] **N1 (P1) Refusing by voice.** Say "I won't add that". **Expect:** "Skipped." and nothing in the Diary. Then "cancel the scan":
+  no new photo is taken. *(Fixed: both used to do the opposite.)*
+- [ ] **N2 (P1) Naming the meal.** Say "add it to dinner, not lunch". **Expect:** it lands in Dinner. *(Fixed.)*
+- [ ] **N3 (P2) Amounts by voice.** Say "add half of it". **Expect:** it asks you to set the amount on the phone; nothing is logged yet.
+- [ ] **N4 (P1) Glucose in the wrong unit.** Vitals > + > Blood sugar, choose mmol/L and type 45. **Expect:** it asks if your meter shows
+  mg/dL. Tap Change: the advice is now for a *low* reading. Cancel. *(Fixed: it gave the advice for a very high one.)*
+- [ ] **N5 (P1) Drink saved after a dropped connection.** With a fluid limit set, turn on Airplane Mode and tap +250 ml. Turn it off and tap
+  Retry. **Expect:** the 250 ml is added once. *(Fixed.)*
+- [ ] **N6 (P1) Doctor's plan edits.** As a doctor: Send recommendation > Diet plan, change the sodium, tap Cancel. **Expect:** it asks before
+  discarding. Tap Done instead: the row says it includes your changes. *(Fixed.)*
+- [ ] **N7 (P2) Targets that look like a slip.** As a doctor, send 150 kcal. **Expect:** it asks first. Go back.
+- [ ] **N8 (P2) Editing by grams.** Tap a logged food whose serving has a weight. **Expect:** an Amount field in grams next to the stepper.
+- [ ] **N9 (P2) A form left open.** Open More > Profile & Goals, then log a new weight with +. Go back to More. **Expect:** the form shows
+  the new weight. *(Fixed: saving used to bring the old one back.)*
+- [ ] **N10 (P2) Reminders after signing out.** Turn one on, sign out, sign in as someone else. **Expect:** it is off. *(Fixed.)*
+- [ ] **N11 (P2) Weight deleted in Health.** Delete the newest weigh-in in Apple Health and reopen the app. **Expect:** the profile weight
+  goes back to the one before it. *(Fixed.)*

@@ -26,10 +26,15 @@ struct PatientDetailView: View {
     @State private var exporting = false
     @State private var exportError: String?
     @State private var sentCount = 0
-    @State private var noteDraft = ""
+    private let drafts: PatientsModel
+    private var noteDraft: Binding<String> {
+        let id = listed.id
+        return Binding(get: { drafts.noteDrafts[id] ?? "" }, set: { drafts.noteDrafts[id] = $0.isEmpty ? nil : $0 })
+    }
 
-    init(patient: ProfileRow) {
+    init(patient: ProfileRow, drafts: PatientsModel) {
         listed = patient
+        self.drafts = drafts
     }
 
     var body: some View {
@@ -102,9 +107,9 @@ struct PatientDetailView: View {
             case .bodyLog:
                 PatientBodyList(patient: patient)
             case .plan:
-                PatientPlanHistory(userId: patient.id).id(sentCount)  // reload after sending
+                PatientPlanHistory(patient: patient).id(sentCount)  // reload after sending
             case .notes:
-                ClinicalNotesView(patient: patient, draft: $noteDraft)
+                ClinicalNotesView(patient: patient, draft: noteDraft)
             }
         }
     }
@@ -160,6 +165,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
 private struct PatientBodyList: View {
     let patient: ProfileRow
     private var userId: UUID { patient.id }
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.localDefault
     @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
@@ -190,12 +196,14 @@ private struct PatientBodyList: View {
             }
             Section("Blood pressure") {
                 if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
+                BloodPressureSummary(readings: bloodPressure)
                 if bloodPressure.count >= 2 { BloodPressureChart(readings: bloodPressure) }
                 ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
                 newestNote(of: bloodPressure.count)
             }
             Section("Blood sugar") {
                 if glucose.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
+                GlucoseSummary(readings: glucose, unit: unit)
                 if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit) }
                 ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
                 newestNote(of: glucose.count)
@@ -264,6 +272,9 @@ private struct PatientBodyList: View {
             }
         }
         .task { await load() }
+        .refreshable { await load() }
+        // New readings while the phone was away: a list from yesterday must not pass for today's.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
     }
 
     /// Says that a list is cut short; the chart above it has every reading.
@@ -293,6 +304,7 @@ private struct PatientBodyList: View {
             symptoms = rows.4
             loaded = true
             error = nil
+            if symptoms.isEmpty { triggers = .empty }
             if !symptoms.isEmpty,
                let logs = try? await Backend.shared.foodLogs(userId: userId, from: symptomsFrom, to: end) {
                 triggers = SymptomTriggers.analyze(meals: logs.map { (name: $0.name, time: $0.loggedAt) },
@@ -307,7 +319,9 @@ private struct PatientBodyList: View {
 
 /// The patient's active plan and what this doctor has recommended, with each status.
 private struct PatientPlanHistory: View {
-    let userId: UUID
+    let patient: ProfileRow
+    private var userId: UUID { patient.id }
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var plan: DietPlanRow?
     @State private var sent: [RecommendationRow] = []
@@ -319,6 +333,13 @@ private struct PatientPlanHistory: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            Section {
+                Text(numbers(patient.targets))
+            } header: {
+                Text("Current targets")
+            } footer: {
+                Text("The diary and warnings use these.")
+            }
             Section("Active plan") {
                 if let plan {
                     VStack(alignment: .leading, spacing: 4) {
@@ -326,7 +347,7 @@ private struct PatientPlanHistory: View {
                         if let notes = plan.notes, !notes.isEmpty {
                             Text(notes).font(.footnote).foregroundStyle(.secondary)
                         }
-                        Text("\(Int(plan.targets.kcal.rounded())) kcal · sodium \(Int(plan.targets.sodiumMg.rounded())) mg")
+                        Text("Written in the plan: \(numbers(plan.targets))")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 } else {
@@ -350,6 +371,12 @@ private struct PatientPlanHistory: View {
             }
         }
         .task { await load() }
+        .refreshable { await load() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
+    }
+
+    private func numbers(_ t: Targets) -> String {
+        "\(Int(t.kcal.rounded())) kcal · sodium \(Int(t.sodiumMg.rounded())) mg"
     }
 
     private func title(_ kind: RecommendationKind) -> String {

@@ -80,6 +80,7 @@ struct LogWeightView: View {
                     let saved = try await Backend.shared.insertWeight(weightRow)
                     await HealthSync.shared.save(saved)
                     inserted = true
+                    app.weightsVersion += 1  // stored, even if the profile update below fails and the user cancels
                     newest = isNewest
                 }
                 if newest {

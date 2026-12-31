@@ -22,6 +22,8 @@ struct QuickAddView: View {
         NumberInput.parse(text, in: range)
     }
 
+    private var macrosValid: Bool { [protein, carbs, fat].allSatisfy { NumberInput.isValidOptional($0, in: NumberInput.grams) } }
+
     private var calories: Double? { Self.value(kcal, in: NumberInput.kcal).flatMap { $0 > 0 ? $0 : nil } }
 
     var body: some View {
@@ -38,10 +40,14 @@ struct QuickAddView: View {
                 } footer: {
                     Text("Required.")
                 }
-                Section("Optional") {
+                Section {
                     number("Protein", "g", $protein)
                     number("Carbs", "g", $carbs)
                     number("Fat", "g", $fat)
+                } header: {
+                    Text("Optional")
+                } footer: {
+                    if !macrosValid { Text("One of these isn't a number of grams. Fix or clear it.").foregroundStyle(Theme.bad) }
                 }
                 if let error { Text(error).foregroundStyle(Theme.bad).font(.footnote) }
             }
@@ -50,7 +56,7 @@ struct QuickAddView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { Task { await save() } }.disabled(saving || calories == nil)
+                    Button("Add") { Task { await save() } }.disabled(saving || calories == nil || !macrosValid)
                 }
             }
         }

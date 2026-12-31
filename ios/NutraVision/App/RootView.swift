@@ -5,12 +5,13 @@ struct RootView: View {
 
     var body: some View {
         Group {
+            // `.id`: a reset link can switch accounts without a sign-out, and no screen may keep the last one's data.
             switch app.phase {
             case .loading: LoadingView()
             case .signedOut: WelcomeView()
             case .onboarding: OnboardingView()
-            case .patient: PatientTabs().onAppear { startupLog.debug("patient tabs appeared") }
-            case .doctor: DoctorTabs()
+            case .patient: PatientTabs().id(app.profile?.id).onAppear { startupLog.debug("patient tabs appeared") }
+            case .doctor: DoctorTabs().id(app.profile?.id)
             }
         }
         .tint(Theme.accent)

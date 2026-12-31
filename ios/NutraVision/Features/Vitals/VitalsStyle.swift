@@ -105,6 +105,59 @@ struct VitalRowView: View {
     }
 }
 
+private extension Array where Element == VitalLogRow {
+    /// Readings of the last `days` days.
+    func inLast(days: Int) -> [VitalLogRow] {
+        let from = Date().addingTimeInterval(-Double(days) * 86_400)
+        return filter { $0.measuredAt >= from }
+    }
+
+    var pressures: [(systolic: Int, diastolic: Int)] {
+        compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } }
+    }
+}
+
+/// The averages of the last 7 and 30 days, which clinics ask for at a visit.
+struct BloodPressureSummary: View {
+    let readings: [VitalLogRow]
+
+    var body: some View {
+        SummaryLines(week: ReadingSummary.bloodPressure(readings.inLast(days: 7).pressures),
+                     month: ReadingSummary.bloodPressure(readings.inLast(days: 30).pressures))
+    }
+}
+
+struct GlucoseSummary: View {
+    let readings: [VitalLogRow]
+    let unit: GlucoseUnit
+
+    var body: some View {
+        SummaryLines(week: line(7), month: line(30))
+    }
+
+    private func line(_ days: Int) -> String? {
+        ReadingSummary.glucose(mgDl: readings.inLast(days: days).compactMap(\.glucoseMgDl)) {
+            unit.value($0).formatted(.number.precision(.fractionLength(unit == .mgDl ? 0...0 : 0...1)))
+        }
+    }
+}
+
+private struct SummaryLines: View {
+    let week: String?
+    let month: String?
+
+    var body: some View {
+        if let month {
+            VStack(alignment: .leading, spacing: 2) {
+                if let week { Text("Last 7 days: \(week)") }
+                Text("Last 30 days: \(month)")
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 /// Systolic and diastolic over time, with the 130/80 goal most adults are given.
 struct BloodPressureChart: View {
     /// Oldest first.

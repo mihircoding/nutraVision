@@ -21,9 +21,13 @@ struct PatientSummary: Identifiable {
     let profile: ProfileRow
     /// Nil when nothing is logged today.
     let todayKcal: Double?
-    /// Average kcal over the days that have any log; nil when nothing was logged in 7 days.
+    /// Average kcal over the earlier days of the week that have any log; nil when none has. Today isn't over yet,
+    /// and counting it would look like undereating every morning.
     let averageKcal: Double?
-    let flags: [String]
+    let averagedDays: Int
+    /// Urgent ones first.
+    let flags: [DoctorFlag]
+    var urgentCount: Int { flags.filter(\.isUrgent).count }
     var id: UUID { profile.id }
 }
 
@@ -41,6 +45,8 @@ final class PatientsModel {
     var patients: [PatientSummary] = []
     var error: String?
     var loaded = false
+    /// Half-written notes by patient, so looking at someone else first doesn't lose one. Never stored.
+    var noteDrafts: [UUID: String] = [:]
 
     func load() async {
         do {
@@ -77,16 +83,19 @@ final class PatientsModel {
                 let fluidDays = Dictionary(grouping: week.fluids, by: { DayKey.key(for: $0.loggedAt) })
                     .sorted { $0.key < $1.key }.map { $0.value.reduce(0) { $0 + $1.ml } }
                 // ponytail: goal ignores exercise here (list view); the diary shows the exact figure.
-                let symptomFlags: [String] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
-                let flags: [String] = VitalFlags.flags(
+                let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
+                let flags: [DoctorFlag] = VitalFlags.flags(
                     bloodPressure: week.vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
                     glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl)
                     + symptomFlags
                     + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal)
                 let todayKcal: Double? = byDay[todayKey].map { $0.map(\.total).sum().kcal }
-                let average: Double? = totals.isEmpty ? nil : totals.reduce(0) { $0 + $1.kcal } / Double(totals.count)
-                result.append(PatientSummary(profile: profile, todayKcal: todayKcal, averageKcal: average, flags: flags))
+                let earlier: [Double] = byDay.filter { $0.key != todayKey }.map { $0.value.map(\.total).sum().kcal }
+                let average: Double? = earlier.isEmpty ? nil : earlier.reduce(0, +) / Double(earlier.count)
+                result.append(PatientSummary(profile: profile, todayKcal: todayKcal, averageKcal: average,
+                                             averagedDays: earlier.count,
+                                             flags: flags.filter(\.isUrgent) + flags.filter { !$0.isUrgent }))
             }
             patients = result
             error = nil
@@ -105,7 +114,7 @@ struct PatientsView: View {
     @State private var query = ""
     @State private var flaggedFirst = false
 
-    /// Filtered by name or email; optionally the patients with the most flags first.
+    /// Filtered by name or email; optionally the patients with urgent flags, then the most flags, first.
     private var shown: [PatientSummary] {
         let q = query.trimmingCharacters(in: .whitespaces)
         let matching = q.isEmpty ? model.patients : model.patients.filter {
@@ -113,7 +122,9 @@ struct PatientsView: View {
         }
         guard flaggedFirst else { return matching }
         return matching.enumerated()
-            .sorted { ($0.element.flags.count, -$0.offset) > ($1.element.flags.count, -$1.offset) }
+            .sorted {
+                ($0.element.urgentCount, $0.element.flags.count, -$0.offset) > ($1.element.urgentCount, $1.element.flags.count, -$1.offset)
+            }
             .map(\.element)
     }
 
@@ -132,7 +143,7 @@ struct PatientsView: View {
                     Section { Text("No patients match \u{201C}\(query)\u{201D}.").foregroundStyle(.secondary) }
                 }
                 ForEach(shown) { patient in
-                    NavigationLink { PatientDetailView(patient: patient.profile) } label: { row(patient) }
+                    NavigationLink { PatientDetailView(patient: patient.profile, drafts: model) } label: { row(patient) }
                 }
             }
             .overlay { if !model.loaded { ProgressView() } }
@@ -165,15 +176,19 @@ struct PatientsView: View {
     }
 
     private func row(_ patient: PatientSummary) -> some View {
-        let avg = patient.averageKcal.map { "7-day avg \(Int($0.rounded()).formatted()) kcal" } ?? "nothing in 7 days"
+        let avg = patient.averageKcal.map { 
+            "avg \(Int($0.rounded()).formatted()) kcal over \(patient.averagedDays) earlier day\(patient.averagedDays == 1 ? "" : "s")"
+        } ?? "nothing in the 6 days before"
         let today = patient.todayKcal.map { "Today \(Int($0.rounded()).formatted()) kcal" } ?? "Nothing logged today"
         return VStack(alignment: .leading, spacing: 4) {
             Text(patient.profile.displayName).font(.headline)
             Text("\(today) · \(avg)")
                 .font(.footnote).foregroundStyle(.secondary)
             ForEach(patient.flags, id: \.self) { flag in
-                Label(flag, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(Theme.moderation)
+                Label(flag.text, systemImage: flag.isUrgent ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .font(flag.isUrgent ? .footnote.bold() : .footnote)
+                    .foregroundStyle(flag.isUrgent ? Theme.bad : Theme.moderation)
+                    .accessibilityLabel(flag.isUrgent ? "Urgent: \(flag.text)" : flag.text)
             }
         }
     }
