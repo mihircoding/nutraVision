@@ -194,7 +194,7 @@ The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has 
   advice shows.
 - [ ] **I7 (P2) Quick add.** + > Quick add, 350 kcal, no name. It logs to the chosen meal. A 20-digit number is
   rejected. *(Bounded here today too.)*
-- [ ] **I8 (P2) Doctor tools.** As the doctor, open Maria: **Export last 30 days (CSV)** shares a file that
+- [ ] **I8 (P2) Doctor tools.** As the doctor, open Maria: **Export 30 days of food (CSV)** shares a file that
   opens in Numbers. **Notes** saves a clinical note that the patient can't see.
 - [ ] **I9 (P2) AI scan quota.** Photo-scan many times in one day. **Expect:** after the daily limit, a clear
   "limit reached" message, not a generic failure.
@@ -231,3 +231,5 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N10 (P2) Reminders after signing out.** Turn one on, sign out, sign in as someone else. **Expect:** it is off. *(Fixed.)*
 - [ ] **N11 (P2) Weight deleted in Health.** Delete the newest weigh-in in Apple Health and reopen the app. **Expect:** the profile weight
   goes back to the one before it. *(Fixed.)*
+- [ ] **N12 (P2) Export readings.** Vitals > ... > **Export 30 days (CSV)**, and as a doctor in a patient's ... menu. **Expect:** a file with
+  blood pressure, blood sugar, symptoms and drinks, one row each, that opens in Numbers or Excel.

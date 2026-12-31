@@ -176,7 +176,7 @@ struct PatientsView: View {
     }
 
     private func row(_ patient: PatientSummary) -> some View {
-        let avg = patient.averageKcal.map { 
+        let avg = patient.averageKcal.map {
             "avg \(Int($0.rounded()).formatted()) kcal over \(patient.averagedDays) earlier day\(patient.averagedDays == 1 ? "" : "s")"
         } ?? "nothing in the 6 days before"
         let today = patient.todayKcal.map { "Today \(Int($0.rounded()).formatted()) kcal" } ?? "Nothing logged today"

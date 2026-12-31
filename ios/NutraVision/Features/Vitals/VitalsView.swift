@@ -11,6 +11,8 @@ struct VitalsView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var logging: VitalKind?
+    @State private var exported: ExportFile?
+    @State private var exporting = false
 
     private var bloodPressure: [VitalLogRow] { vitals.filter { $0.kind == .bloodPressure } }
     private var glucose: [VitalLogRow] { vitals.filter { $0.kind == .glucose } }
@@ -73,7 +75,16 @@ struct VitalsView: View {
                 }
                 .accessibilityLabel("Log a reading")
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    Task { await export() }
+                } label: {
+                    Label("Export \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
+                }
+                .disabled(exporting)
+            }
         }
+        .sheet(item: $exported, onDismiss: { DiaryExport.removeFiles() }) { ShareSheet(url: $0.url) }
         .sheet(item: $logging) { kind in LogVitalView(kind: kind) }
         .task(id: app.vitalsVersion) { await load() }
         .refreshable { await load() }
@@ -100,6 +111,19 @@ struct VitalsView: View {
             self.error = error.localizedDescription
         }
         loaded = true
+    }
+
+    /// Readings, symptoms and drinks, for a doctor who doesn't use NutraVision.
+    private func export() async {
+        guard let profile = app.profile else { return }
+        exporting = true
+        defer { exporting = false }
+        do {
+            exported = ExportFile(url: try await DiaryExport.readingsFile(for: profile))
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func delete(_ vital: VitalLogRow) async {
