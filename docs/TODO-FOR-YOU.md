@@ -12,8 +12,9 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
 4. **Get a free USDA key** at api.data.gov/signup, then run `npx supabase secrets set FDC_API_KEY=<key>`. Until then, food search uses a shared demo key that allows few searches an hour, so it will fail once several people use the app.
 
-5. **Update the food search on the server** (steps 1 to 3 in [TEST-ON-MAC.md](TEST-ON-MAC.md)). Until then, some branded foods show about
-   four times their real calories, because their USDA entry has kilojoules in the calorie field.
+5. **Update the live food search** with steps 1 to 3 in [TEST-ON-MAC.md](TEST-ON-MAC.md). Until then, some branded foods show about four times
+   their real calories (their USDA entry has kilojoules in the calorie field), and short barcodes such as those on soda cans aren't found.
+   Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
 
 ## Before you publish
 
@@ -21,7 +22,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 7. **Turn on the website:** repo Settings > Pages > Source: GitHub Actions. Apple requires the privacy and support links to load.
 8. **Supabase settings:** turn off *Write audit logs to the database* (it keeps the emails of deleted accounts), add an email provider (custom SMTP), and add `nutravision://auth/reset` to the redirect URLs. Password reset doesn't work without that last one.
 9. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
-10. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera, voice and Apple Health don't work in a simulator.
+10. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera and voice don't work in a simulator.
 11. **Upload the app from a Mac** with Xcode 26 or later.
 
 ## Decide
