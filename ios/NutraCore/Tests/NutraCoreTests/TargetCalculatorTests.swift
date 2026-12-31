@@ -41,4 +41,12 @@ final class TargetCalculatorTests: XCTestCase {
     let json = String(data: try JSONEncoder().encode(Targets.defaults), encoding: .utf8)!
     XCTAssertTrue(json.contains("\"kcal_target\":2000"))
   }
+  func testKidneyDiseaseCapsProteinWhateverIsPrimary() {
+    let t = TargetCalculator.targets(stats: man, conditionIds: ["t2_diabetes", "ckd"], weeklyRateKg: 0, now: now)
+    XCTAssertEqual(t.kcal, 2760)
+    XCTAssertEqual(t.proteinG, 83)  // 12 %, not diabetes' 25 %
+    // The rest keeps diabetes' 40:35 carbs to fat.
+    XCTAssertEqual(t.carbsG / 40 * 4, t.fatG / 35 * 9, accuracy: 0.3)
+    XCTAssertEqual(t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9, t.kcal, accuracy: 10)
+  }
 }

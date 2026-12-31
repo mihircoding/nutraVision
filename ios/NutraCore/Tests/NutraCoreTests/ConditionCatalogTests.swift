@@ -80,4 +80,36 @@ final class ConditionCatalogTests: XCTestCase {
     let json = String(data: try JSONEncoder().encode(item), encoding: .utf8)!
     XCTAssertTrue(json.contains("\"fiber_g\":8") && !json.contains("nutrients"))
   }
+  func testHarmlessWordsDontHideAnAlcoholicOrGlutenFood() {
+    for drink in ["Vodka and ginger ale", "Rum with ginger beer", "Whiskey, root beer"] {
+      XCTAssertTrue(KeywordFlag.alcohol.matches(drink), drink)
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(drink), drink)
+    }
+    XCTAssertTrue(KeywordFlag.gluten.matches("Root beer and pizza"))
+    XCTAssertTrue(KeywordFlag.gluten.matches("Spaghetti squash with breadcrumbs"))
+  }
+  func testCommonFoodsTheKeywordsUsedToMiss() {
+    for food in ["Danish pastries", "Blueberry muffin", "Hamburger bun", "Toast with jam", "Pita", "Baguette", "Flour tortillas"] {
+      XCTAssertTrue(KeywordFlag.gluten.matches(food), food)
+    }
+    for food in ["Hard cider", "Hard seltzer", "Chardonnay", "Merlot", "IPA", "Pina colada"] {
+      XCTAssertTrue(KeywordFlag.alcohol.matches(food), food)
+    }
+    for food in ["Apple cider", "Seltzer water", "Cocktail sauce", "Shrimp cocktail"] {
+      XCTAssertFalse(KeywordFlag.alcohol.matches(food), food)
+    }
+    for food in ["Ceviche", "Beef carpaccio", "Steak tartare", "Pate, chicken liver", "Prosciutto", "Smoked salmon", "Bigeye tuna"] {
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+    XCTAssertFalse(KeywordFlag.pregnancyAvoid.matches("Tartar sauce"))
+    for food in ["Black bean soup", "Leek and potato soup", "Hummus", "Cauliflower, steamed", "Cashews"] {
+      XCTAssertTrue(KeywordFlag.highFodmap.matches(food), food)
+    }
+    for food in ["Green beans, cooked", "Beans, snap, green, cooked", "Lactose-free milk", "Almond milk"] {
+      XCTAssertFalse(KeywordFlag.highFodmap.matches(food), food)
+    }
+    for food in ["Mozzarella sticks", "Clam chowder", "Whey protein shake", "Chocolate cake", "Macaroni"] {
+      XCTAssertTrue(KeywordFlag.eoeTriggers.matches(food), food)
+    }
+  }
 }

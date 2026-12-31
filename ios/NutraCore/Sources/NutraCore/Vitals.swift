@@ -84,15 +84,18 @@ public enum VitalFlags {
     if crises > 0 {
       out.append("Blood pressure over 180/120 \(times(crises))")
     }
-    let stage2 = bp.filter { $0 == .stage2 }.count
-    if stage2 > 0 {
+    let stage2 = bp.filter { $0 >= .stage2 }.count
+    if stage2 > crises {  // counts the crises too, but adds nothing when there is only those
       out.append("Blood pressure 140/90 or higher on \(stage2) of \(bp.count) readings")
     }
     let low = bp.filter { $0 == .low }.count
     if low > 0 { out.append("Blood pressure under 90/60 \(times(low))") }
     let g = glucose.map { GlucoseCategory.classify(mgDl: $0.mgDl, context: $0.context) }
     let lows = g.filter { $0 <= .low }.count
-    if lows > 0 { out.append("Low glucose (under 70) \(times(lows))") }
+    let veryLow = g.filter { $0 == .veryLow }.count
+    if lows > 0 {
+      out.append("Low glucose (under 70) \(times(lows))" + (veryLow > 0 ? ", including \(veryLow) under 54" : ""))
+    }
     let veryHigh = g.filter { $0 == .veryHigh }.count
     if veryHigh > 0 { out.append("Glucose 250 or higher \(times(veryHigh))") }
     if let limit = fluidLimitMl, limit > 0 {

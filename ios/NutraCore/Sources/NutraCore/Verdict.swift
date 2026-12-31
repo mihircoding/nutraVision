@@ -40,6 +40,22 @@ public enum HealthVerdict {
     var out: [VerdictReason] = []
     func add(_ s: Severity, _ t: String) { out.append(VerdictReason(severity: s, text: t)) }
 
+    // keyword flags, first so that two sodium lines can't push an allergy or alcohol warning past the cap
+    for id in idList {
+      guard let flag = ConditionCatalog.condition(id: id).flag, flag.matches(name) else { continue }
+      switch flag {
+      case .gluten: add(.bad, "May contain gluten")
+      case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
+      case .highFodmap: add(.caution, "High-FODMAP ingredient")
+      case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
+      case .eoeTriggers: add(.caution, "Common EoE trigger food")
+      case .rawShellfish: add(.bad, "Raw shellfish is risky with liver disease")
+      }
+    }
+    if has("liver") && KeywordFlag.rawShellfish.matches(name) {
+      add(.bad, "Raw shellfish is risky with liver disease")
+    }
+
     // item sodium / day sodium
     let sodiumSev: Severity = has("hypertension", "heart_disease", "ckd", "liver") ? .bad : .caution
     if item.sodiumMg > 0.4 * targets.sodiumMg {
@@ -78,20 +94,8 @@ public enum HealthVerdict {
       add(sev, "Puts you \(n(total - dailyGoalKcal)) kcal over today's goal")
     }
 
-    // keyword flags
-    for id in idList {
-      guard let flag = ConditionCatalog.condition(id: id).flag, flag.matches(name) else { continue }
-      switch flag {
-      case .gluten: add(.bad, "May contain gluten")
-      case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
-      case .highFodmap: add(.caution, "High-FODMAP ingredient")
-      case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
-      case .eoeTriggers: add(.caution, "Common EoE trigger food")
-      }
-    }
-
     // positives
-    if has("bodybuilding", "endurance") && item.kcal > 0 && item.proteinG * 100 / item.kcal >= 10 {
+    if has("bodybuilding", "endurance") && !has("ckd") && item.kcal > 0 && item.proteinG * 100 / item.kcal >= 10 {
       add(.good, "Great protein source")
     }
     if has("endurance") && item.kcal > 0 && item.carbsG * 4 / item.kcal >= 0.5 {

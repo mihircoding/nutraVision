@@ -1,7 +1,7 @@
 import Foundation
 
 public enum KeywordFlag: Sendable {
-  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol
+  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol, rawShellfish
 
   // ponytail: word-start keyword match — misses unnamed ingredients and fused compounds like "wholewheat".
   public var keywords: [String] {
@@ -9,26 +9,35 @@ public enum KeywordFlag: Sendable {
     case .gluten:
       return ["bread", "pasta", "wheat", "flour", "bagel", "pizza", "cracker", "cake", "cookie", "beer",
               "barley", "rye", "couscous", "noodle", "tortilla", "spaghetti", "macaroni", "lasagna", "ravioli",
-              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry",
+              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry", "pastries",
               "donut", "doughnut", "biscuit", "waffle", "crouton", "panko", "sandwich", "seitan", "soy sauce",
-              "malt", "bulgur", "semolina", "farro", "spelt"]
+              "malt", "bulgur", "semolina", "farro", "spelt", "muffin", "bun", "toast", "pita", "naan", "baguette",
+              "ciabatta", "focaccia", "brioche", "brownie", "dumpling", "vermicelli"]
     case .highFodmap:
-      return ["onion", "garlic", "beans", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
-              "wheat", "milk", "ice cream", "honey"]
+      return ["onion", "garlic", "bean", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
+              "wheat", "milk", "ice cream", "honey", "leek", "shallot", "hummus", "cauliflower", "asparagus", "artichoke",
+              "mushroom", "cashew", "pistachio", "peach", "plum", "apricot", "nectarine", "cherry", "cherries"]
     case .pregnancyAvoid:
-      // Alcohol and raw animal foods are checked in `matches`.
+      // Alcohol, raw animal foods and smoked fish are checked in `matches`.
       return ["sushi", "sashimi", "unpasteurized", "deli", "salami", "pâté", "swordfish",
-              "king mackerel", "shark", "tilefish"]
+              "king mackerel", "shark", "tilefish", "marlin", "orange roughy", "bigeye", "pate", "prosciutto",
+              "ceviche", "carpaccio", "tartare", "lox"]
     case .eoeTriggers:
       // The six foods most often removed: milk, wheat, egg, soy, nuts, fish and shellfish.
       return ["milk", "cheese", "yogurt", "yoghurt", "butter", "cream", "latte", "egg", "omelet", "mayonnaise",
               "wheat", "bread", "pasta", "bagel", "pizza", "cracker", "noodle", "tortilla", "soy", "tofu", "edamame",
               "peanut", "almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut", "fish", "salmon", "tuna",
-              "cod", "shrimp", "prawn", "crab", "lobster", "sushi"]
+              "cod", "shrimp", "prawn", "crab", "lobster", "sushi", "clam", "oyster", "scallop", "mussel", "anchov",
+              "sardine", "trout", "tilapia", "halibut", "mozzarella", "cheddar", "parmesan", "ricotta", "whey", "custard",
+              "cake", "cookie", "muffin", "pastry", "pastries", "croissant", "spaghetti", "macaroni", "lasagna", "ramen",
+              "tempeh", "miso", "macadamia"]
     case .alcohol:
       return ["beer", "beers", "ale", "lager", "stout", "wine", "wines", "champagne", "prosecco", "vodka", "whiskey",
               "whisky", "bourbon", "tequila", "rum", "gin", "brandy", "cognac", "liquor", "liqueur", "sake",
-              "margarita", "mojito", "martini", "sangria"]
+              "margarita", "mojito", "martini", "sangria", "daiquiri", "colada", "schnapps", "vermouth", "absinthe", "soju",
+              "mead", "ipa", "chardonnay", "merlot", "cabernet", "sauvignon", "riesling", "pinot"]
+    case .rawShellfish:
+      return []  // all in `matches`
     }
   }
 
@@ -36,47 +45,74 @@ public enum KeywordFlag: Sendable {
   private var exceptions: [String] {
     switch self {
     case .eoeTriggers: return ["eggplant", "butternut"]
-    case .gluten: return ["maltodextrin", "maltitol"]
+    case .gluten: return ["maltodextrin", "maltitol", "pitaya", "bunch", "toasted"]
     case .highFodmap: return ["pearl"]
     case .pregnancyAvoid: return ["delici", "delicata", "delight"]
-    case .alcohol: return []
+    case .alcohol, .rawShellfish: return []
     }
+  }
+
+  /// Phrases that hold a keyword but are harmless. Only the phrase is ignored, not the rest of the name:
+  /// "vodka and ginger ale" is still alcohol.
+  private var harmless: [String] {
+    switch self {
+    case .alcohol: return ["root beer", "ginger beer", "ginger ale"]
+    case .gluten: return ["root beer", "ginger beer", "ginger ale", "spaghetti squash"]
+    case .highFodmap:
+      return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "lactose free milk", "almond milk",
+              "rice milk", "coconut milk"]
+    case .eoeTriggers: return ["rice cake"]
+    case .pregnancyAvoid, .rawShellfish: return []
+    }
+  }
+
+  /// Where `phrase` first appears in `words`; each of its words may be the start of a longer one.
+  private static func firstRange(of phrase: String, in words: [String]) -> Range<Int>? {
+    let parts = phrase.split(separator: " ")
+    guard !parts.isEmpty, words.count >= parts.count else { return nil }
+    return (0...(words.count - parts.count))
+      .first { i in parts.indices.allSatisfy { words[i + $0].hasPrefix(parts[$0]) } }
+      .map { $0..<($0 + parts.count) }
+  }
+
+  /// Whole words, singular or plural.
+  private static func contains(_ words: [String], anyOf list: [String]) -> Bool {
+    words.contains { list.contains($0) || ($0.hasSuffix("s") && list.contains(String($0.dropLast()))) }
   }
 
   public func matches(_ foodName: String) -> Bool {
     let n = foodName.lowercased()
     if self == .gluten && (n.contains("gluten-free") || n.contains("gluten free")) { return false }
-    let words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+    var words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
       .map(String.init)
       .filter { word in !exceptions.contains { word.hasPrefix($0) } }
     let text = words.joined(separator: " ")
+    for phrase in harmless {
+      while let range = Self.firstRange(of: phrase, in: words) { words.removeSubrange(range) }
+    }
+    let shellfish = ["shellfish", "oyster", "clam", "mussel", "scallop", "shrimp"]
+    // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
+    let isRaw = words.contains("raw") && !text.contains("mushroom")  // "Mushrooms, oyster, raw"
     switch self {
     case .alcohol:
+      let none = ["vinegar", "non alcoholic", "nonalcoholic", "alcohol free", "dealcoholized"]
+      if none.contains(where: { text.contains($0) }) { return false }
       // Whole words: "rump" isn't rum and "ginger" isn't gin.
-      let harmless = ["root beer", "ginger beer", "ginger ale", "vinegar", "non alcoholic", "nonalcoholic",
-                      "alcohol free", "dealcoholized"]
-      return !harmless.contains { text.contains($0) } && words.contains { keywords.contains($0) }
+      return words.contains { keywords.contains($0) }
+        || ["hard cider", "hard seltzer", "hard lemonade"].contains { Self.firstRange(of: $0, in: words) != nil }
+    case .rawShellfish:
+      return isRaw && Self.contains(words, anyOf: shellfish)
     case .pregnancyAvoid:
       if KeywordFlag.alcohol.matches(foodName) { return true }
-      // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
-      let animal = ["fish", "shellfish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "oyster",
-                    "clam", "mussel", "scallop", "shrimp", "milk", "cheese"]
-      if words.contains("raw"), !text.contains("mushroom"),  // "Mushrooms, oyster, raw"
-         words.contains(where: { animal.contains($0) || ($0.hasSuffix("s") && animal.contains(String($0.dropLast()))) }) {
-        return true
-      }
+      let animal = ["fish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "milk", "cheese"]
+      if isRaw && Self.contains(words, anyOf: animal + shellfish) { return true }
+      if words.contains("smoked") && Self.contains(words, anyOf: ["fish", "salmon", "trout"]) { return true }
     case .gluten:
-      if ["root beer", "ginger beer", "spaghetti squash"].contains(where: { text.contains($0) }) { return false }
+      if Self.contains(words, anyOf: ["ale", "lager", "stout", "ipa"]) { return true }
     case .highFodmap, .eoeTriggers:
       break
     }
-    return keywords.contains { keyword in
-      let kw = keyword.split(separator: " ")
-      guard !kw.isEmpty, words.count >= kw.count else { return false }
-      return (0...(words.count - kw.count)).contains { i in
-        kw.indices.allSatisfy { j in words[i + j].hasPrefix(kw[j]) }
-      }
-    }
+    return keywords.contains { Self.firstRange(of: $0, in: words) != nil }
   }
 }
 

@@ -125,12 +125,17 @@ public enum TargetCalculator {
     }
 
     let kcal = (rawKcal / 10).rounded() * 10
+    // Kidney disease limits protein even when another condition is primary and sets the split. What that
+    // frees goes to carbs and fat in the primary's own proportion.
+    var proteinPct = primary.proteinPct
+    if ids.contains("ckd") { proteinPct = min(proteinPct, ConditionCatalog.condition(id: "ckd").proteinPct) }
+    let rest = (100 - proteinPct) / (100 - primary.proteinPct)
     let satPct = conds.map(\.satFatPctMax).min() ?? 10
     return Targets(
       kcal: kcal,
-      proteinG: (kcal * primary.proteinPct / 100 / 4).rounded(),
-      carbsG: (kcal * primary.carbsPct / 100 / 4).rounded(),
-      fatG: (kcal * primary.fatPct / 100 / 9).rounded(),
+      proteinG: (kcal * proteinPct / 100 / 4).rounded(),
+      carbsG: (kcal * primary.carbsPct * rest / 100 / 4).rounded(),
+      fatG: (kcal * primary.fatPct * rest / 100 / 9).rounded(),
       satFatG: (kcal * satPct / 100 / 9).rounded(),
       sodiumMg: conds.map(\.sodiumMg).min() ?? 2300,
       fiberG: conds.map(\.fiberG).max() ?? 28)

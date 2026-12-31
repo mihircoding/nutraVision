@@ -28,9 +28,12 @@ public enum MealSlot {
 }
 
 public enum DayKey {
-    /// "yyyy-MM-dd" in the calendar's time zone.
+    /// "yyyy-MM-dd" in the calendar's time zone, always in Gregorian years: a phone set to the Buddhist
+    /// calendar would otherwise write 2569 for 2026.
     public static func key(for date: Date, calendar: Calendar = .current) -> String {
-        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let c = gregorian.dateComponents([.year, .month, .day], from: date)
         let y = c.year ?? 0, m = c.month ?? 0, d = c.day ?? 0
         func pad(_ n: Int, _ width: Int) -> String {
             let s = String(n)
