@@ -23,6 +23,8 @@ struct AddFoodView: View {
     @State private var segment = Segment.search
     @State private var query = ""
     @State private var entries: [Entry] = []
+    /// The segment `entries` belongs to.
+    @State private var shownSegment = Segment.search
     @State private var loading = false
     @State private var error: String?
     @State private var retryTick = 0
@@ -33,6 +35,8 @@ struct AddFoodView: View {
     /// Set while the visible error came from a barcode lookup, so Retry repeats that lookup.
     @State private var lastCode: String?
     @State private var customFailed = false
+    /// The last barcode scan found nothing: offer to create the food instead of a pointless Retry.
+    @State private var barcodeNotFound = false
 
     var body: some View {
         NavigationStack {
@@ -83,7 +87,20 @@ struct AddFoodView: View {
             if let error {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(error).foregroundStyle(Theme.bad).font(.footnote)
-                    Button("Retry") { retry() }.buttonStyle(.bordered)
+                    if !barcodeNotFound { Button("Retry") { retry() }.buttonStyle(.bordered) }
+                }
+                if barcodeNotFound {
+                    // Unknown products are common (store brands, imports): let the user add it once.
+                    NavigationLink {
+                        CreateFoodView(onSaved: {
+                            self.error = nil
+                            barcodeNotFound = false
+                            segment = .mine
+                            retryTick += 1
+                        })
+                    } label: {
+                        Label("Create this food", systemImage: "plus.circle")
+                    }
                 }
             } else if loading || lookingUp {
                 ProgressView().frame(maxWidth: .infinity)
@@ -109,6 +126,13 @@ struct AddFoodView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+                .swipeActions {
+                    if segment == .mine, let id = UUID(uuidString: entry.item.sourceRef) {
+                        Button(role: .destructive) { deleteCustomFood(id: id) } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+                }
             }
         }
         .listStyle(.plain)
@@ -129,6 +153,11 @@ struct AddFoodView: View {
         error = nil
         lastCode = nil
         customFailed = false
+        barcodeNotFound = false
+        if shownSegment != segment {
+            entries = []
+            shownSegment = segment
+        }
         let q = query.trimmingCharacters(in: .whitespaces)
         do {
             switch segment {
@@ -144,6 +173,8 @@ struct AddFoodView: View {
                     if Task.isCancelled { return }  // stale search, not a failure
                     customFailed = true  // still show USDA/OFF results, with a Retry note
                 }
+                // Shown before the online search, and kept if it fails: the user's own foods don't depend on it.
+                entries = custom.map(Self.entry(custom:))
                 let found = try await Backend.shared.searchFoods(query: q)
                 entries = custom.map(Self.entry(custom:)) + found.map { Entry(item: $0, source: .search) }
             case .recent:
@@ -173,13 +204,14 @@ struct AddFoodView: View {
         lookingUp = true
         lastCode = nil
         error = nil
+        barcodeNotFound = false
         defer { lookingUp = false }
         do {
             if let product = try await Backend.shared.lookupBarcode(code).first {
                 scanned = Entry(item: product, source: .barcode)
             } else {
                 error = "No product found for barcode \(code)."
-                lastCode = code
+                barcodeNotFound = true
             }
         } catch {
             self.error = error.localizedDescription
@@ -194,6 +226,17 @@ struct AddFoodView: View {
 
     // NutrientSource has no "manual" case; the placeholder only feeds FoodItem.id, and the log row records
     // its own FoodSource and source_ref.
+    private func deleteCustomFood(id: UUID) {
+        Task {
+            do {
+                try await Backend.shared.deleteCustomFood(id: id)
+                entries.removeAll { $0.item.sourceRef == id.uuidString }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
     private static func entry(custom: CustomFoodRow) -> Entry {
         Entry(item: FoodItem(name: custom.name, brand: custom.brand, source: .usda, sourceRef: custom.id.uuidString,
                              servingDesc: custom.servingDesc, servingGrams: custom.servingGrams,

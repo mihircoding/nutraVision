@@ -23,6 +23,16 @@ final class TargetCalculatorTests: XCTestCase {
     let s = BodyStats(sex: .female, birthDate: d("1998-03-10"), heightCm: 165, weightKg: 60, activity: .light)
     XCTAssertEqual(TargetCalculator.targets(stats: s, conditionIds: ["pregnancy"], weeklyRateKg: -0.5, now: now).kcal, 2130)
   }
+  func testNoDeficitUnder18() {
+    var s = BodyStats(sex: .male, birthDate: d("2010-01-15"), heightCm: 170, weightKg: 70, activity: .light)
+    let keep = TargetCalculator.targets(stats: s, conditionIds: [], weeklyRateKg: 0, now: now).kcal
+    XCTAssertEqual(TargetCalculator.targets(stats: s, conditionIds: [], weeklyRateKg: -1, now: now).kcal, keep)
+    XCTAssertGreaterThan(TargetCalculator.targets(stats: s, conditionIds: [], weeklyRateKg: 0.5, now: now).kcal, keep)
+    XCTAssertFalse(TargetCalculator.allowsWeightLoss(stats: s, conditionIds: [], now: now))
+    s.birthDate = d("2008-11-03")  // 18 yesterday
+    XCTAssertTrue(TargetCalculator.allowsWeightLoss(stats: s, conditionIds: [], now: now))
+    XCTAssertFalse(TargetCalculator.allowsWeightLoss(stats: s, conditionIds: ["pregnancy"], now: now))
+  }
   func testMissingStats() {
     let s = BodyStats(sex: .unspecified, birthDate: nil, heightCm: nil, weightKg: 70, activity: .light)
     XCTAssertEqual(TargetCalculator.targets(stats: s, conditionIds: [], weeklyRateKg: -1, now: now).kcal, 2000)

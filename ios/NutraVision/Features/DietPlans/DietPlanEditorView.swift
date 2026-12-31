@@ -77,9 +77,16 @@ struct DietPlanEditorView: View {
         }
         .navigationTitle(draft.name.isEmpty ? "Diet plan" : draft.name)
         .navigationBarTitleDisplayMode(.inline)
+        .keyboardDoneButton()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(onDone == nil ? "Save" : "Done") { save() }
+                Button(onDone == nil ? "Save" : "Done") {
+                    saving = true
+                    Task {
+                        await Keyboard.commit()
+                        save()
+                    }
+                }
                     .disabled(saving || draft.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
@@ -168,6 +175,7 @@ struct DietPlanEditorView: View {
     private func save() {
         if let onDone {
             onDone(draft)
+            saving = false
             dismiss()
             return
         }

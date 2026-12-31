@@ -19,9 +19,27 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var reply = ""
     /// A start-up problem (permissions, camera, glasses), shown until the next start.
     private(set) var error: String?
+    /// The camera's start-up failure, when that's what `error` describes; the screen offers its fix.
+    private(set) var cameraError: CameraSourceError?
     private(set) var isRunning = false
+    /// False when voice commands can't work, so the screen doesn't claim to be listening. The buttons still work.
+    private(set) var hearsVoice = true
+    /// The microphone, speech or camera permission is off: only Settings can fix that.
+    private(set) var needsSettings = false
     /// The scan waiting for "add it" or "skip". ScanResultCard edits its grams through a binding.
-    var pending: [AnalyzedItem] = []
+    /// Removing the last item ends the scan; any other edit gives the user another 60 s.
+    var pending: [AnalyzedItem] = [] {
+        didSet {
+            guard state == .awaitingConfirm else { return }
+            if pending.isEmpty {
+                state = .idle
+                expiry?.cancel()
+                verdict = nil
+            } else {
+                discardAfter60s()
+            }
+        }
+    }
     /// The card's meal picker; on-screen Add uses it. Reset to the time-of-day meal for each scan.
     var selectedMeal: Meal = MealSlot.meal(at: Date())
     private(set) var pendingSource: FoodSource = .glassesAI
@@ -40,6 +58,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
+    private static let voiceNotWorking =
+        "Voice commands aren't working. Check that Siri or Dictation is on in the iPhone's Settings. The buttons still work."
     private static let saveFailed = "Couldn't save. Say add it to try again."
     // ponytail: fixed wait after speaking so the end of our own sentence, still in the Bluetooth buffer, isn't
     // heard as "skip"; raise it if the glasses react to "...or skip".
@@ -58,10 +78,20 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         guard !isRunning else { return }
         isRunning = true
         error = nil
+        cameraError = nil
+        hearsVoice = true
+        needsSettings = false
         reply = ""
         source.onBarcode = { [weak self] code in self?.barcodeSeen(code) }
-        (source as? GlassesSession)?.onDisconnect = { [weak self] in self?.disconnected() }
-        speech.onPartial = { [weak self] text in self?.transcript = text }
+        #if canImport(MWDATCore)
+        (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
+        #endif
+        speech.onPartial = { [weak self] text in self?.hearing(text) }
+        speech.onInterrupted = { [weak self] in self?.interrupted() }
+        speech.onNotWorking = { [weak self] in
+            self?.hearsVoice = false
+            self?.error = Self.voiceNotWorking
+        }
 
         let allowed = await SpeechRecognizer.requestAuthorization()
         guard isRunning else { return }
@@ -70,8 +100,11 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
                 try speech.start { [weak self] text in self?.heard(text) }
             } catch {
                 self.error = error.localizedDescription
+                hearsVoice = false
             }
         } else {
+            hearsVoice = false
+            needsSettings = true
             self.error = "Voice commands need Microphone and Speech Recognition access. Allow them for NutraVision in Settings."
         }
 
@@ -82,6 +115,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         } catch {
             guard isRunning else { return }
             self.error = error.localizedDescription
+            cameraError = error as? CameraSourceError
+            if cameraError == .phoneCameraDenied { needsSettings = true }
             let notConnected = (error as? CameraSourceError) == .glassesNotConnected
             halt(saying: notConnected ? SpokenText.glassesDisconnected : nil)
         }
@@ -119,6 +154,21 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     // MARK: Events
 
+    private func hearing(_ text: String) {
+        transcript = text
+        if !hearsVoice {  // it works after all
+            hearsVoice = true
+            if error == Self.voiceNotWorking { error = nil }
+        }
+    }
+
+    /// A call or Siri cut the app off mid-sentence. The synthesizer may never report that, and listening waits for it.
+    private func interrupted() {
+        guard let current = utterance else { return }
+        synth.stopSpeaking(at: .immediate)
+        doneSpeaking(ObjectIdentifier(current))
+    }
+
     private func heard(_ text: String) {
         transcript = text
         handle(VoiceCommand.parse(text))
@@ -130,10 +180,14 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         work = Task { await lookUp(code) }
     }
 
-    private func disconnected() {
+    #if canImport(MWDATCore)
+    /// `reason` is the SDK's explanation when it gave one: the glasses may still be connected (e.g. no Wi-Fi to them).
+    private func disconnected(_ reason: String?) {
         guard isRunning else { return }
-        halt(saying: SpokenText.glassesDisconnected)  // `reply` shows it
+        if let reason { error = "The glasses camera stopped: \(reason)" }
+        halt(saying: reason == nil ? SpokenText.glassesDisconnected : SpokenText.glassesCameraStopped)  // `reply` shows it
     }
+    #endif
 
     /// Stops the camera and listening but lets `text` play out; the screen keeps showing the error.
     private func halt(saying text: String?) {
@@ -148,10 +202,23 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     // MARK: Effects
 
+    /// How a photo scan is logged: through the glasses, or (always, without the Meta SDK) the phone camera.
+    private var photoSource: FoodSource {
+        #if canImport(MWDATCore)
+        return source is GlassesSession ? .glassesAI : .photoAI
+        #else
+        return .photoAI
+        #endif
+    }
+
     private func captureAndAnalyze() async {
         let image = await source.capturePhoto()
         guard !Task.isCancelled, state == .analyzing else { return }
-        guard let image, let jpeg = ImagePrep.jpegForUpload(image) else {
+        guard let image else {
+            failed(SpokenText.cameraNotReady)  // still starting, or it never started: say so, not "couldn't analyze"
+            return
+        }
+        guard let jpeg = ImagePrep.jpegForUpload(image) else {
             failed(SpokenText.analyzeFailed)
             return
         }
@@ -159,14 +226,21 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             let result = try await Backend.shared.analyzePhoto(jpeg: jpeg)
             guard !Task.isCancelled, state == .analyzing else { return }
             if result.isFood && !result.items.isEmpty {
-                present(result.items, from: source is GlassesSession ? .glassesAI : .photoAI)
+                present(result.items, from: photoSource)
             } else {
                 failed(SpokenText.notFood)
             }
         } catch {
             guard !Task.isCancelled, state == .analyzing else { return }
-            failed(SpokenText.analyzeFailed)
+            failed(Self.spokenFailure(error))
         }
+    }
+
+    /// The server's own words when they're written for people (AI busy, daily limit, sign in); otherwise the short
+    /// generic line. "AI analysis failed (…)" carries API codes for the logs, not for reading aloud.
+    private static func spokenFailure(_ error: Error) -> String {
+        if case BackendError.message(let text) = error, !text.hasPrefix("AI analysis failed") { return text }
+        return SpokenText.analyzeFailed
     }
 
     private func lookUp(_ code: String) async {
@@ -237,7 +311,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         } catch {
             guard isRunning else {
                 // Closed meanwhile, so nobody hears it: report it in the app-wide banner instead.
-                app.banner = "Couldn't save your Glasses Mode scan: \(error.localizedDescription)"
+                app.banner = "Couldn't save your hands-free scan: \(error.localizedDescription)"
                 return
             }
             if state == .idle && pending.isEmpty {  // nothing newer arrived: offer the same scan again
@@ -271,8 +345,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     /// The primary condition's name, or nil for no condition.
     private var primaryConditionName: String? {
-        guard let id = app.profile?.conditions.first else { return nil }
-        let condition = ConditionCatalog.condition(id: id)
+        guard let ids = app.profile?.conditions else { return nil }
+        let condition = ConditionCatalog.condition(id: ConditionCatalog.primaryId(ids))
         return condition.id == "general" ? nil : condition.name
     }
 

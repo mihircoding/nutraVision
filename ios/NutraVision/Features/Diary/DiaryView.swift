@@ -1,3 +1,4 @@
+import Combine
 import NutraCore
 import SwiftUI
 
@@ -16,6 +17,8 @@ struct DiaryView: View {
     @State private var addTarget: AddTarget?
     @State private var editing: FoodLogRow?
     @State private var showExercise = false
+    /// The meal being copied from the day before, while it runs.
+    @State private var copying: Meal?
 
     private struct AddTarget: Identifiable {
         let meal: Meal
@@ -32,7 +35,8 @@ struct DiaryView: View {
 
     /// Today's shared model when it is the signed-in user's today, so edits elsewhere show here too.
     private var day: DayModel {
-        if let t = app.today, t.userId == userId, Calendar.current.isDateInToday(date) { return t }
+        if let t = app.today, t.userId == userId, Calendar.current.isDateInToday(date),
+           Calendar.current.isDate(t.date, inSameDayAs: date) { return t }
         return own
     }
 
@@ -53,12 +57,14 @@ struct DiaryView: View {
             Section {
                 dateStepper
                 equation
-                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }
+                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }.disabled(!day.loaded)
+            } footer: {
+                if readOnly { Text("Days follow this phone's time zone, which may differ from the patient's.") }
             }
             ForEach(Meal.allCases, id: \.self) { meal in mealSection(meal) }
             Section("Exercise") {
                 if day.workouts.isEmpty {
-                    Text("No exercise logged").foregroundStyle(.secondary)
+                    EmptyNote("No exercise logged", loaded: day.loaded, failed: error != nil)
                 }
                 ForEach(day.workouts) { w in
                     HStack {
@@ -68,17 +74,33 @@ struct DiaryView: View {
                         Text("\(Int(w.durationMin.rounded())) min · \(Int(w.kcal.rounded())) kcal")
                             .foregroundStyle(.secondary)
                     }
+                    .swipeActions {
+                        if !readOnly {
+                            Button(role: .destructive) { Task { await delete(w) } } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
+                    }
                 }
                 if !readOnly {
                     Button("Add exercise") { showExercise = true }
                 }
             }
         }
-        .navigationTitle("Diary")
+        .navigationTitle(subject?.displayName ?? "Diary")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: date) { await reload() }
+        // Left open past midnight: follow today, or breakfast would be logged to yesterday.
+        .onChange(of: app.today?.date) { old, new in
+            if !readOnly, let old, let new, Calendar.current.isDate(date, inSameDayAs: old) { date = new }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            if readOnly, Calendar.current.isDateInYesterday(date) { date = Date() }  // a doctor has no `app.today`
+        }
+        .refreshable { await reload() }
         .sheet(item: $addTarget, onDismiss: { Task { await reload() } }) { target in
             AddFoodView(meal: target.meal, date: date)
+                .environment(\.logDay, Calendar.current.isDateInToday(date) ? nil : day)
         }
         .sheet(isPresented: $showExercise) {
             LogExerciseView(date: date) { await reload() }
@@ -106,19 +128,19 @@ struct DiaryView: View {
         HStack {
             term(targets.kcal, "Goal")
             Text("−")
-            term(day.consumed.kcal, "Food")
+            term(day.loaded ? day.consumed.kcal : nil, "Food")
             Text("+")
-            term(AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day), "Exercise")
+            term(day.loaded ? AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day) : nil, "Exercise")
             Text("=")
-            term(remaining, "Remaining").foregroundStyle(remaining < 0 ? Theme.bad : Theme.accent)
+            term(day.loaded ? remaining : nil, "Remaining", color: remaining < 0 ? Theme.bad : Theme.accent)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
 
-    private func term(_ value: Double, _ label: String) -> some View {
+    private func term(_ value: Double?, _ label: String, color: Color = .primary) -> some View {
         VStack(spacing: 2) {
-            Text("\(Int(value.rounded()))").font(.headline)
+            Text(value.map { "\(Int($0.rounded()))" } ?? "–").font(.headline).foregroundStyle(color)
             Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -143,9 +165,17 @@ struct DiaryView: View {
             }
             if !readOnly {
                 Button("Add Food") { addTarget = AddTarget(meal: meal) }
+                if day.loaded && rows.isEmpty {
+                    Button {
+                        Task { await copyFromPreviousDay(meal) }
+                    } label: {
+                        Label("Copy from \(previousDayName)", systemImage: "doc.on.doc")
+                    }
+                    .disabled(copying != nil)
+                }
             }
         } header: {
-            HStack { Text(meal.title); Spacer(); Text("\(Int(kcal.rounded())) kcal") }
+            HStack { Text(meal.title); Spacer(); Text(day.loaded ? "\(Int(kcal.rounded())) kcal" : "–") }
         }
     }
 
@@ -158,13 +188,20 @@ struct DiaryView: View {
             Circle().fill(verdict.level.color).frame(width: 10, height: 10).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
-                Text("\(row.servingDesc) × \(row.servings.formatted(.number.precision(.fractionLength(0...2))))")
+                Text(row.servings == 1 ? row.servingDesc
+                     : "\(row.servingDesc) × \(row.servings.formatted(.number.precision(.fractionLength(0...2))))")
                     .font(.footnote).foregroundStyle(.secondary)
+                // Say why a food is flagged; the dot alone left patients and doctors guessing.
+                if verdict.level != .goodFit, let reason = verdict.reasons.first {
+                    Text(reason.text).font(.caption).foregroundStyle(verdict.level.color)
+                }
             }
             Spacer()
             Text("\(Int(row.total.kcal.rounded()))").foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(verdict.level.rawValue)
     }
 
     // MARK: Actions
@@ -174,6 +211,11 @@ struct DiaryView: View {
     }
 
     private func reload() async {
+        if !Calendar.current.isDate(own.date, inSameDayAs: date) {
+            own.logs = []  // never show another day's food under this date, not even while loading
+            own.workouts = []
+            own.loaded = false
+        }
         own.date = date
         do {
             try await day.load()
@@ -188,6 +230,47 @@ struct DiaryView: View {
         do {
             try await Backend.shared.deleteFoodLog(id: row.id)
             await HealthSync.shared.remove(row.id)
+            await reload()
+            if userId == Backend.shared.userId { await app.refresh() }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private var previousDayName: String {
+        Calendar.current.isDateInToday(date) ? "yesterday" : "the day before"
+    }
+
+    /// Logs the same foods as the day before's `meal` on this day: most people eat the same breakfast often.
+    private func copyFromPreviousDay(_ meal: Meal) async {
+        guard let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return }
+        copying = meal
+        defer { copying = nil }
+        do {
+            let source = try await Backend.shared.foodLogs(userId: userId, day: previous).filter { $0.meal == meal }
+            guard !source.isEmpty else {
+                error = "Nothing was logged for \(meal.title.lowercased()) \(previousDayName)."
+                return
+            }
+            let loggedAt = FoodLogRow.loggedAt(for: date)
+            let copies = source.map { row in
+                var copy = row
+                copy.id = UUID()
+                copy.loggedAt = loggedAt
+                copy.scanId = nil
+                return copy
+            }
+            try await app.addLogs(copies)
+            await reload()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Removes a workout. One imported from Apple Health stays deleted: imports only pick up new ones.
+    private func delete(_ workout: WorkoutRow) async {
+        do {
+            try await Backend.shared.deleteWorkout(id: workout.id)
             await reload()
             if userId == Backend.shared.userId { await app.refresh() }
         } catch {
@@ -254,6 +337,8 @@ private struct EditLogSheet: View {
             defer { saving = false }
             do {
                 try await Backend.shared.updateFoodLog(updated)
+                await HealthSync.shared.remove(updated.id)  // Health has no update: replace the entry
+                await HealthSync.shared.save(updated)
                 await onSaved()
                 if row.userId == Backend.shared.userId { await app.refresh() }
                 dismiss()

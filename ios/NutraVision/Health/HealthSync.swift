@@ -28,10 +28,10 @@ final class HealthSync {
         return requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false
     }
 
-    /// Requested, and the user did not tap "Don't Allow" (HealthKit hides read access, so write status is the proxy).
+    /// Requested, and the user allowed saving at least one type (HealthKit hides read access, so this is the proxy).
     var isAuthorized: Bool {
         Self.isAvailable && requested
-            && store.authorizationStatus(for: HKQuantityType(.dietaryEnergyConsumed)) == .sharingAuthorized
+            && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
     }
 
     nonisolated static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -60,12 +60,14 @@ final class HealthSync {
     // MARK: Import
 
     /// Pulls workouts and weights added since the stored anchors. An anchor is saved only after its upsert succeeded.
-    func importNew(userId: UUID) async throws {
-        guard Self.isAvailable, isAuthorized, !importing else { return }
+    /// Returns the newest imported weigh-in, if there was one.
+    @discardableResult
+    func importNew(userId: UUID) async throws -> WeightLogRow? {
+        guard Self.isAvailable, isAuthorized, !importing else { return nil }
         importing = true
         defer { importing = false }
         try await importWorkouts(userId: userId)
-        try await importWeights(userId: userId)
+        return try await importWeights(userId: userId)
     }
 
     private func importWorkouts(userId: UUID) async throws {
@@ -77,10 +79,13 @@ final class HealthSync {
                        source: .healthkit, healthkitUuid: w.uuid.uuidString)
         }
         try await Backend.shared.upsertWorkouts(rows)
+        // Workouts deleted in Health (a forgotten Watch session) must leave the diary too.
+        try await Backend.shared.deleteHealthWorkouts(userId: userId,
+                                                      healthkitUuids: result.deletedObjects.map(\.uuid.uuidString))
         saveAnchor(result.newAnchor, key: Self.workoutsAnchorPrefix + userId.uuidString)
     }
 
-    private func importWeights(userId: UUID) async throws {
+    private func importWeights(userId: UUID) async throws -> WeightLogRow? {
         let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
                                                     anchor: loadAnchor(Self.bodyMassAnchorPrefix + userId.uuidString))
         let result = try await query.result(for: store)
@@ -90,7 +95,10 @@ final class HealthSync {
                          source: .healthkit, healthkitUuid: s.uuid.uuidString)
         }
         try await Backend.shared.upsertWeights(rows)
+        try await Backend.shared.deleteHealthWeights(userId: userId,
+                                                     healthkitUuids: result.deletedObjects.map(\.uuid.uuidString))
         saveAnchor(result.newAnchor, key: Self.bodyMassAnchorPrefix + userId.uuidString)
+        return rows.max { $0.measuredAt < $1.measuredAt }
     }
 
     /// Samples this app wrote itself (its own weights) must not come back as duplicates.
@@ -174,7 +182,10 @@ final class HealthSync {
         ]
         // The id goes on every sample too, so `remove` finds them whether or not deleting the correlation works.
         let metadata: [String: Any] = [HKMetadataKeyExternalUUID: log.id.uuidString]
-        let samples: [HKSample] = values.filter { $0.2 > 0 }.map { id, unit, value in
+        // HealthKit rejects the whole food entry if one nutrient type wasn't allowed, so skip those types.
+        let samples: [HKSample] = values.filter { id, _, value in
+            value > 0 && store.authorizationStatus(for: HKQuantityType(id)) == .sharingAuthorized
+        }.map { id, unit, value in
             HKQuantitySample(type: HKQuantityType(id), quantity: HKQuantity(unit: unit, doubleValue: value),
                              start: log.loggedAt, end: log.loggedAt, metadata: metadata)
         }

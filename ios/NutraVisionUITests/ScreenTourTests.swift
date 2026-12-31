@@ -6,7 +6,6 @@ import XCTest
 /// DEMO_BACKEND=1, i.e. when the app was built against a seeded Supabase project.
 final class ScreenTourTests: XCTestCase {
     private let app = XCUIApplication()
-    private let demoPassword = "demo1234"  // supabase/seed.sql
 
     override func setUp() {
         continueAfterFailure = false
@@ -68,8 +67,7 @@ final class ScreenTourTests: XCTestCase {
         app.buttons["Search food"].tap()
         let search = app.searchFields.firstMatch
         if search.waitForExistence(timeout: 5) {
-            search.tap()
-            search.typeText("oatmeal\n")
+            search.enter("oatmeal\n")
             sleep(6)
             snap("25-patient-food-search")
         }
@@ -82,7 +80,142 @@ final class ScreenTourTests: XCTestCase {
             app.staticTexts["Care Team"].firstMatch.tap()
             sleep(3)
             snap("27-patient-care-team")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        let vitals = app.buttons["Vitals"].firstMatch
+        if vitals.waitForExistence(timeout: 3) || app.staticTexts["Vitals"].exists {
+            (vitals.exists ? vitals : app.staticTexts["Vitals"].firstMatch).tap()
+            sleep(3)
+            snap("28-patient-vitals")
+            let log = app.navigationBars["Vitals"].buttons["Log a reading"]
+            if log.waitForExistence(timeout: 3) { log.tap() }
+            if app.buttons["Blood pressure"].waitForExistence(timeout: 3) {
+                app.buttons["Blood pressure"].tap()
+                sleep(1)
+                let systolic = app.textFields["Systolic in millimeters of mercury"]
+                if systolic.waitForExistence(timeout: 3) {
+                    systolic.enter("185")
+                    app.textFields["Diastolic in millimeters of mercury"].tap()
+                    app.textFields["Diastolic in millimeters of mercury"].typeText("112")
+                    let done = app.toolbars.buttons["Done"].firstMatch
+                    if done.exists { done.tap() }  // the advice sits under the keyboard
+                    sleep(1)
+                    snap("29-patient-log-blood-pressure")  // crisis advice; cancelled, never saved
+                }
+                app.buttons["Cancel"].tap()
+            }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        // The symptom diary, and the advice for a red-flag symptom (cancelled, never saved).
+        let symptoms = app.buttons["Symptoms"].firstMatch
+        if symptoms.waitForExistence(timeout: 3) {
+            symptoms.tap()
+            sleep(3)
+            snap("28b-patient-symptoms")
+            let log = app.navigationBars["Symptoms"].buttons["Log symptoms"]
+            if log.waitForExistence(timeout: 3) {
+                log.tap()
+                let stuck = app.buttons["Food stuck in throat or chest"]
+                if stuck.waitForExistence(timeout: 3) {
+                    app.buttons["Bloating"].tap()
+                    stuck.tap()
+                    for _ in 0..<3 where !app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "emergency room")).firstMatch.isHittable {
+                        app.swipeUp()
+                    }
+                    sleep(1)
+                    snap("28c-patient-log-symptoms")
+                }
+                app.buttons["Cancel"].tap()
+            }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        // A digestive condition, with its recipe ideas.
+        let conditions = app.buttons["Conditions"].firstMatch
+        if conditions.waitForExistence(timeout: 3) {
+            conditions.tap()
+            let ibd = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "IBD")).firstMatch
+            if !ibd.waitForExistence(timeout: 3) { app.swipeUp() }
+            if ibd.exists {
+                ibd.tap()
+                sleep(1)
+                // Scroll until the first recipe is on screen, then a little more to show the list.
+                // The row is one combined link element, so match on its label.
+                let firstRecipe = app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label BEGINSWITH %@", "Chicken Meatballs")).firstMatch
+                for _ in 0..<6 where !(firstRecipe.exists && firstRecipe.isHittable) { app.swipeUp() }
+                app.swipeUp()
+                sleep(1)
+                snap("29b-condition-recipes")
+            }
+        }
+    }
+
+    /// The app's main job: finds a food, adds it to today's breakfast, sees it in the diary, then deletes it.
+    func testLogFood() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["Diary"].tap()
+        let addFood = app.buttons["Add Food"].firstMatch  // Breakfast's
+        XCTAssertTrue(addFood.waitForExistence(timeout: 10))
+        let banana = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bananas, raw'")).firstMatch
+        XCTAssertFalse(banana.exists, "the diary already has a banana")
+        addFood.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.enter("banana\n")
+        XCTAssertTrue(banana.waitForExistence(timeout: 15), "the search didn't find a banana")
+        banana.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 5))
+        snap("43-food-detail")
+        // The form's button; a plain "Add" also matches the tab behind the sheet.
+        let add = app.collectionViews.buttons["Add"].firstMatch
+        for _ in 0..<3 where !(add.exists && add.isHittable) { app.swipeUp() }
+        add.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForNonExistence(timeout: 15), "Add didn't close the food")
+        XCTAssertTrue(app.navigationBars["Diary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(banana.waitForExistence(timeout: 10), "the banana isn't in the diary")
+        snap("44-diary-with-banana")
+        banana.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(banana.waitForNonExistence(timeout: 15), "the deleted banana is still in the diary")
+    }
+
+    /// Logs a weight in pounds (the simulator's region is the US), sees it in pounds, then deletes it.
+    func testWeightInPounds() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        app.tabBars.firstMatch.buttons["More"].tap()
+        let profile = app.buttons["Profile & Goals"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.tap()
+        XCTAssertTrue(app.textFields["Height, feet"].waitForExistence(timeout: 5), "height isn't in feet and inches")
+        XCTAssertTrue(app.textFields["Weight in pounds"].exists, "weight isn't in pounds")
+        snap("40-profile-goals")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Weight history"].firstMatch.tap()
+        let logWeight = app.navigationBars["Weight"].buttons["Log weight"]
+        XCTAssertTrue(logWeight.waitForExistence(timeout: 5))
+        logWeight.tap()
+        let field = app.textFields["Weight"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let current = field.value as? String ?? ""
+        XCTAssertGreaterThan(Double(current) ?? 0, 0, "the current weight isn't filled in: \(current)")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()  // cursor after the last digit
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + "185")
+        snap("41-log-weight")
+        app.navigationBars["Log weight"].buttons["Save"].tap()
+
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "185.0 lb")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the logged weight isn't listed as 185.0 lb")
+        snap("42-weight-history")
+        row.swipeLeft()
+        let delete = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 15), "the deleted weight is still listed")
     }
 
     func testDoctorScreens() throws {
@@ -98,10 +231,44 @@ final class ScreenTourTests: XCTestCase {
         if maria.waitForExistence(timeout: 5) {
             maria.tap()
             sleep(4)
+            checkShown("Greek yogurt with almonds", orNever: "No exercise logged")  // she logged yoga too
+            let whose = app.navigationBars.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS 'Maria Lopez' AND label CONTAINS 'Born'")).firstMatch
+            XCTAssertTrue(whose.exists, "the patient's page doesn't say whose it is")
             snap("31-doctor-patient-detail")
             app.swipeUp()
             sleep(1)
             snap("32-doctor-patient-detail-lower")
+            app.buttons["Body"].tap()
+            sleep(4)
+            checkShown("mg/dL", orNever: "No weigh-ins in the last 90 days")
+            snap("34-doctor-patient-vitals")
+            app.buttons["Notes"].tap()
+            sleep(2)
+            snap("35-doctor-patient-notes")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        let james = app.staticTexts["James Carter"].firstMatch
+        if james.waitForExistence(timeout: 5) {
+            james.tap()
+            sleep(3)
+            app.buttons["Body"].tap()
+            sleep(4)
+            checkShown("mmHg", orNever: "No weigh-ins in the last 90 days")
+            snap("36-doctor-patient-blood-pressure")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        // Alex has IBS: his symptom diary and the food it points to.
+        let alex = app.staticTexts["Alex Kim"].firstMatch
+        if alex.waitForExistence(timeout: 5) {
+            alex.tap()
+            sleep(3)
+            app.buttons["Body"].tap()
+            sleep(4)
+            let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Symptoms, last 30 days")).firstMatch
+            for _ in 0..<4 where !(header.exists && header.isHittable) { app.swipeUp() }
+            sleep(1)
+            snap("37-doctor-patient-symptoms")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
@@ -112,25 +279,46 @@ final class ScreenTourTests: XCTestCase {
 
     // MARK: - helpers
 
+    /// Waits for the patient's data. CI's simulator can stall a request, so slow data is only logged, but the page
+    /// must never state that there is none (`empty`) while it hasn't arrived: a doctor would take that as a fact.
+    private func checkShown(_ data: String, orNever empty: String) {
+        let shown = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", data)).firstMatch
+        let deadline = Date().addingTimeInterval(75)
+        while !shown.exists && Date() < deadline {
+            XCTAssertFalse(app.staticTexts[empty].exists && !shown.exists, "says \"\(empty)\" before the data arrived")
+            usleep(500_000)
+        }
+        if !shown.exists { print("SLOW-DEBUG \"\(data)\" not shown after 75s") }
+    }
+
     private func requireBackend() throws {
         guard ProcessInfo.processInfo.environment["DEMO_BACKEND"] == "1" else {
             throw XCTSkip("No seeded backend configured (DEMO_BACKEND != 1)")
         }
     }
 
+    /// On a freshly booted simulator the app's first TLS handshake can hang until it times out, and so does every
+    /// retry in that process (the server logs "TLS handshake failed: ECONNRESET"). A new process connects at once,
+    /// so relaunch before the second try.
     private func signIn(_ email: String) {
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))
-        app.buttons["Sign in"].tap()
-        let emailField = app.textFields["Email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-        emailField.tap()
-        emailField.typeText(email)
-        let passwordField = app.secureTextFields["Password"]
-        passwordField.tap()
-        passwordField.typeText(demoPassword)
-        app.buttons.matching(identifier: "Sign in").allElementsBoundByIndex.last?.tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "sign-in did not reach the tab bar")
-        dismissSavePasswordPrompt()
+        for attempt in 1...2 {
+            XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 20))
+            app.buttons["Sign in"].tap()
+            let emailField = app.textFields["Email"]
+            XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+            emailField.enter(email)
+            let passwordField = app.secureTextFields["Password"]
+            passwordField.enter(DemoAccount.password)
+            if RelaunchTests.submitSignIn(in: app, attempts: 1) {
+                dismissSavePasswordPrompt()
+                return
+            }
+            if attempt == 1 {
+                app.launch()
+                signOutIfNeeded()
+            }
+        }
+        XCTFail("sign-in did not reach the tab bar, even after a relaunch")
     }
 
     /// Opens Search food from the Add menu, taps the sheet's Cancel and checks we're back on the
@@ -162,28 +350,37 @@ final class ScreenTourTests: XCTestCase {
     }
 
     /// iOS offers to save the password after a sign-in; the prompt covers the screen until dismissed.
-    private func dismissSavePasswordPrompt() {
+    private func dismissSavePasswordPrompt(within seconds: TimeInterval = 8) {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let deadline = Date().addingTimeInterval(8)
-        while Date() < deadline {
+        let deadline = Date().addingTimeInterval(seconds)
+        repeat {
             for owner in [app, springboard] where owner.buttons["Not Now"].exists {
                 owner.buttons["Not Now"].tap()
-                sleep(1)
-                return
+                // A tap during the sheet's animation can miss: go round again until it's gone.
+                if owner.buttons["Not Now"].waitForNonExistence(timeout: 3) { return }
             }
             usleep(250_000)
-        }
+        } while Date() < deadline
     }
 
     /// The Supabase session survives relaunches, so a previous test may leave the app signed in.
+    /// Loading that session can stall for a minute or more when CI's simulator loses its connection
+    /// to Supabase (see RelaunchTests). After 8s the loading screen offers Sign out, which clears the
+    /// session on the device without waiting for the network, so use it when it shows.
     private func signOutIfNeeded() {
         let welcome = app.buttons["Create account"]
         let tabBar = app.tabBars.firstMatch
-        let deadline = Date().addingTimeInterval(20)
-        while Date() < deadline && !welcome.exists && !tabBar.exists { usleep(250_000) }
+        let loadingSignOut = app.buttons["Sign out"]  // with no tab bar, only the loading screen has one
+        let deadline = Date().addingTimeInterval(60)
+        while Date() < deadline && !welcome.exists && !tabBar.exists && !loadingSignOut.exists { usleep(250_000) }
         if !welcome.exists && !tabBar.exists {
-            snap("00-stuck-on-launch-\(name.filter(\.isLetter))")
-            print("LAUNCH-DEBUG stuck after relaunch:\n\(app.debugDescription)")
+            snap("00-slow-launch-\(name.filter(\.isLetter))")
+            print("LAUNCH-DEBUG no welcome or tabs after relaunch:\n\(app.debugDescription)")
+        }
+        if loadingSignOut.exists && !tabBar.exists {
+            loadingSignOut.tap()
+            XCTAssertTrue(welcome.waitForExistence(timeout: 10), "the loading screen's Sign out did not reach the welcome screen")
+            return
         }
         guard tabBar.exists else { return }
         tabBar.buttons["More"].tap()
@@ -194,6 +391,8 @@ final class ScreenTourTests: XCTestCase {
     }
 
     private func snap(_ name: String) {
+        // The "Save Password?" sheet can come up long after the sign-in and cover whatever is tapped next.
+        dismissSavePasswordPrompt(within: 0)
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name

@@ -4,6 +4,8 @@ struct MoreView: View {
     @Environment(AppModel.self) private var app
     @State private var error: String?
     @State private var careTeam = CareTeamModel()
+    @State private var confirmingDelete = false
+    @State private var deleting = false
 
     var body: some View {
         NavigationStack {
@@ -13,6 +15,13 @@ struct MoreView: View {
                         VStack(alignment: .leading) {
                             Text(profile.fullName).font(.headline)
                             Text(profile.email).font(.subheadline).foregroundStyle(.secondary)
+                            if profile.role == .doctor {
+                                Label(profile.isVerified ? "License verified" : "License verification pending",
+                                      systemImage: profile.isVerified ? "checkmark.seal.fill" : "clock")
+                                    .font(.footnote)
+                                    .foregroundStyle(profile.isVerified ? Theme.good : Theme.moderation)
+                                    .padding(.top, 2)
+                            }
                         }
                     }
                     if profile.role == .patient {
@@ -32,12 +41,21 @@ struct MoreView: View {
                                     }
                                 }
                             }
+                            NavigationLink("Weight history") { WeightHistoryView() }
+                            NavigationLink("Vitals") { VitalsView() }
+                            NavigationLink("Symptoms") { SymptomsView() }
+                            NavigationLink("Reminders") { RemindersView() }
                             NavigationLink("Conditions") { ConditionLibraryView() }
                             NavigationLink("Diet Plans") { DietPlansView() }
+                            #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
+                            #endif
                             NavigationLink("Apple Health") { AppleHealthView() }
                         }
                     }
+                }
+                Section {
+                    NavigationLink("Privacy & data") { PrivacyView() }
                 }
                 Section {
                     Button("Sign out", role: .destructive) {
@@ -48,12 +66,52 @@ struct MoreView: View {
                     if let error { Text(error).foregroundStyle(Theme.bad).font(.footnote) }
                 }
                 Section {
+                    Button(role: .destructive) {
+                        confirmingDelete = true
+                    } label: {
+                        HStack {
+                            Text("Delete account")
+                            if deleting { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(deleting)
+                } footer: {
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations and care team links.")
+                }
+                .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete account and all data", role: .destructive) { deleteAccount() }
+                } message: {
+                    Text("This can't be undone.")
+                }
+                Section {
                     Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
                         .font(.footnote).foregroundStyle(.secondary)
+                    Text("Version \(Self.version)").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("More")
             .onAppear { Task { await careTeam.load() } }  // reload when returning from Care Team
+        }
+    }
+
+    /// "1.0 (1)": marketing version and build number, both set in project.yml.
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
+    }
+
+    private func deleteAccount() {
+        deleting = true
+        error = nil
+        Task {
+            do {
+                try await Backend.shared.deleteAccount()  // the auth listener then shows the welcome screen
+            } catch {
+                self.error = error.localizedDescription
+            }
+            deleting = false
         }
     }
 }

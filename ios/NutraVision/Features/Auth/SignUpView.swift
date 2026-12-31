@@ -1,7 +1,13 @@
 import SwiftUI
+import UIKit
 
 struct SignUpView: View {
-    @Environment(AppModel.self) private var app
+    /// UI tests launch with -UITests: iOS's strong-password suggestion for `.newPassword` swallows
+    /// their typed keystrokes, leaving one character in the field.
+    private static var passwordContentType: UITextContentType {
+        ProcessInfo.processInfo.arguments.contains("-UITests") ? .password : .newPassword
+    }
+
     @State private var role: Role = .patient
     @State private var fullName = ""
     @State private var email = ""
@@ -31,7 +37,7 @@ struct SignUpView: View {
                 TextField("Full name", text: $fullName).textContentType(.name)
                 TextField("Email", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                SecureField("Password (8+ characters)", text: $password).textContentType(.newPassword)
+                SecureField("Password (8+ characters)", text: $password).textContentType(Self.passwordContentType)
                 if let passwordError { Text(passwordError).foregroundStyle(Theme.bad).font(.footnote) }
             }
             if role == .doctor {
@@ -48,6 +54,11 @@ struct SignUpView: View {
                 if busy { ProgressView() } else { Text("Create account") }
             }
             .disabled(busy || !valid)
+            Section {
+                NavigationLink("How NutraVision uses your data") { PrivacyView() }
+            } footer: {
+                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+            }
         }
         .navigationTitle("Create account")
     }
@@ -56,15 +67,16 @@ struct SignUpView: View {
         busy = true
         error = nil
         notice = nil
-        if role == .doctor { app.pendingDoctorCredentials = .init(specialty: specialty, license: license) }
+        let email = email.trimmingCharacters(in: .whitespaces)
         do {
-            try await Backend.shared.signUp(email: email.trimmingCharacters(in: .whitespaces), password: password,
-                                            fullName: fullName.trimmingCharacters(in: .whitespaces), role: role)
+            try await Backend.shared.signUp(email: email, password: password,
+                                            fullName: fullName.trimmingCharacters(in: .whitespaces), role: role,
+                                            specialty: role == .doctor ? specialty.trimmingCharacters(in: .whitespaces) : nil,
+                                            license: role == .doctor ? license.trimmingCharacters(in: .whitespaces) : nil)
             if Backend.shared.userId == nil {
                 notice = "Check your email to confirm your account, then sign in."
             }
         } catch {
-            app.pendingDoctorCredentials = nil
             self.error = error.localizedDescription
         }
         busy = false

@@ -34,10 +34,24 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     var addExerciseKcal: Bool
     var specialty: String?
     var licenseNumber: String?
+    /// Doctors only: an administrator has checked the license (`verified_at` is set). Read-only here.
+    var isVerified: Bool
+    /// Patients only: a daily fluid limit from their doctor, in ml; nil = none.
+    var fluidLimitMl: Double?
+    /// False on a backend without migration 0006: then `fluid_limit_ml` is neither shown nor sent.
+    var backendHasFluidLimit = true
 
     var bodyStats: BodyStats {
         BodyStats(sex: sex, birthDate: birthDate.flatMap(Self.date(fromDay:)), heightCm: heightCm,
                   weightKg: weightKg, activity: activity)
+    }
+
+    var displayName: String { fullName.isEmpty ? email : fullName }
+
+    /// The birth date as written in the profile, whatever this device's time zone.
+    var birthDateText: String? {
+        birthDate.flatMap(Self.date(fromDay:))?
+            .formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
     }
 
     /// "yyyy-MM-dd" to midnight UTC, the calendar `TargetCalculator` counts age in.
@@ -58,6 +72,8 @@ struct ProfileRow: Codable, Identifiable, Equatable {
         case targetsSource = "targets_source"
         case addExerciseKcal = "add_exercise_kcal"
         case licenseNumber = "license_number"
+        case verifiedAt = "verified_at"
+        case fluidLimitMl = "fluid_limit_ml"
     }
 }
 
@@ -82,9 +98,13 @@ extension ProfileRow {
         addExerciseKcal = try c.decode(Bool.self, forKey: .addExerciseKcal)
         specialty = try c.decodeIfPresent(String.self, forKey: .specialty)
         licenseNumber = try c.decodeIfPresent(String.self, forKey: .licenseNumber)
+        // No `verified_at` key at all means the backend predates doctor verification (migration 0004).
+        isVerified = try !c.contains(.verifiedAt) || !c.decodeNil(forKey: .verifiedAt)
+        fluidLimitMl = try c.decodeIfPresent(Double.self, forKey: .fluidLimitMl)
+        backendHasFluidLimit = c.contains(.fluidLimitMl)
     }
 
-    /// Every editable column, nil as null. `role` and `email` are never sent: a trigger rejects changing them.
+    /// Every editable column, nil as null. `role`, `email` and `verified_at` are never sent: a trigger rejects changing them.
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
@@ -102,6 +122,7 @@ extension ProfileRow {
         try c.encode(addExerciseKcal, forKey: .addExerciseKcal)
         try c.encode(specialty, forKey: .specialty)
         try c.encode(licenseNumber, forKey: .licenseNumber)
+        if backendHasFluidLimit { try c.encode(fluidLimitMl, forKey: .fluidLimitMl) }
     }
 }
 
@@ -263,7 +284,8 @@ struct WeightLogRow: Codable, Identifiable, Equatable {
 struct DietPlanRow: Codable, Identifiable, Equatable {
     var id = UUID()
     var userId: UUID
-    var authorId: UUID
+    /// Nil once the author (a doctor) has deleted their account; the plan stays with the patient.
+    var authorId: UUID?
     var conditionId: String?
     var name: String
     var notes: String?
@@ -281,6 +303,102 @@ struct DietPlanRow: Codable, Identifiable, Equatable {
 }
 
 // MARK: - care_links, recommendations
+
+// MARK: - vital_logs, fluid_logs, clinical_notes
+
+enum VitalKind: String, Codable { case glucose, bloodPressure = "blood_pressure" }
+
+/// One blood pressure or glucose reading; the other kind's columns are nil.
+struct VitalLogRow: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var userId: UUID
+    var measuredAt: Date
+    var kind: VitalKind
+    var glucoseMgDl: Double?
+    var glucoseContext: GlucoseContext?
+    var systolic: Int?
+    var diastolic: Int?
+    var pulse: Int?
+    var note: String?
+
+    var bloodPressureCategory: BloodPressureCategory? {
+        guard let systolic, let diastolic else { return nil }
+        return BloodPressureCategory.classify(systolic: systolic, diastolic: diastolic)
+    }
+
+    var glucoseCategory: GlucoseCategory? {
+        glucoseMgDl.map { GlucoseCategory.classify(mgDl: $0, context: glucoseContext ?? .other) }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, systolic, diastolic, pulse, note
+        case userId = "user_id"
+        case measuredAt = "measured_at"
+        case glucoseMgDl = "glucose_mg_dl"
+        case glucoseContext = "glucose_context"
+    }
+}
+
+struct FluidLogRow: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var userId: UUID
+    var loggedAt: Date
+    var ml: Double
+
+    enum CodingKeys: String, CodingKey {
+        case id, ml
+        case userId = "user_id"
+        case loggedAt = "logged_at"
+    }
+}
+
+/// A doctor's private note about a patient. Only its author can read it.
+struct ClinicalNoteRow: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var createdAt = Date()
+    var doctorId: UUID
+    var patientId: UUID
+    var body: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, body
+        case createdAt = "created_at"
+        case doctorId = "doctor_id"
+        case patientId = "patient_id"
+    }
+}
+
+/// One symptom diary entry. Unknown symptom names (from a newer app version) are skipped when decoding.
+struct SymptomLogRow: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var userId: UUID
+    var loggedAt: Date
+    var symptoms: [Symptom]
+    var severity: Int
+    var bristol: Int?
+    var note: String?
+
+    var entry: SymptomEntry { SymptomEntry(time: loggedAt, symptoms: symptoms, severity: severity) }
+
+    enum CodingKeys: String, CodingKey {
+        case id, symptoms, severity, bristol, note
+        case userId = "user_id"
+        case loggedAt = "logged_at"
+    }
+}
+
+extension SymptomLogRow {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        userId = try c.decode(UUID.self, forKey: .userId)
+        loggedAt = try c.decode(Date.self, forKey: .loggedAt)
+        symptoms = try c.decode([String].self, forKey: .symptoms).compactMap(Symptom.init(rawValue:))
+        severity = try c.decode(Int.self, forKey: .severity)
+        bristol = try c.decodeIfPresent(Int.self, forKey: .bristol)
+        note = try c.decodeIfPresent(String.self, forKey: .note)
+    }
+}
 
 enum CareLinkStatus: String, Codable { case pending, accepted, declined, revoked }
 
@@ -346,4 +464,34 @@ struct RecommendationRow: Codable, Identifiable, Equatable {
         case patientId = "patient_id"
         case respondedAt = "responded_at"
     }
+}
+
+// MARK: - Retrying a save
+
+extension FoodLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension WorkoutRow: RetryableEntry {
+    var entryDate: Date? { get { startedAt } set { if let newValue { startedAt = newValue } } }
+}
+extension WeightLogRow: RetryableEntry {
+    var entryDate: Date? { get { measuredAt } set { if let newValue { measuredAt = newValue } } }
+}
+extension VitalLogRow: RetryableEntry {
+    var entryDate: Date? { get { measuredAt } set { if let newValue { measuredAt = newValue } } }
+}
+extension FluidLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension SymptomLogRow: RetryableEntry {
+    var entryDate: Date? { get { loggedAt } set { if let newValue { loggedAt = newValue } } }
+}
+extension ClinicalNoteRow: RetryableEntry {
+    var entryDate: Date? { get { createdAt } set { if let newValue { createdAt = newValue } } }
+}
+extension CustomFoodRow: RetryableEntry {
+    var entryDate: Date? { get { nil } set {} }
+}
+extension RecommendationRow: RetryableEntry {
+    var entryDate: Date? { get { nil } set {} }
 }

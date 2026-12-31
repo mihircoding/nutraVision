@@ -7,12 +7,14 @@ final class RequestsModel {
     var links: [CareLinkRow] = []
     var names: [UUID: String] = [:]
     var error: String?
+    var loaded = false
 
     func load() async {
         do {
             let links = try await Backend.shared.careLinks()
             let profiles = try await Backend.shared.profiles(ids: links.map(\.patientId))
             self.links = links
+            loaded = true
             names = Dictionary(profiles.map { ($0.id, $0.fullName) }, uniquingKeysWith: { first, _ in first })
             error = nil
         } catch {
@@ -23,32 +25,39 @@ final class RequestsModel {
 }
 
 struct RequestsView: View {
+    @Environment(AppModel.self) private var app
     @State private var model = RequestsModel()
     @State private var email = ""
     @State private var sending = false
     /// Shown verbatim, e.g. "No patient with that email".
     @State private var sendError: String?
+    /// The link a swipe asked to revoke, awaiting confirmation.
+    @State private var revoking: CareLinkRow?
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Request a patient") {
-                    TextField("Patient email", text: $email)
-                        .textContentType(.emailAddress)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Send request") { send() }
-                        .disabled(sending || email.trimmingCharacters(in: .whitespaces).isEmpty)
-                    if let sendError {
-                        Text(sendError).font(.footnote).foregroundStyle(Theme.bad)
+                if app.profile?.isVerified == false {
+                    Section { VerificationNotice() }
+                } else {
+                    Section("Request a patient") {
+                        TextField("Patient email", text: $email)
+                            .textContentType(.emailAddress)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Send request") { send() }
+                            .disabled(sending || email.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if let sendError {
+                            Text(sendError).font(.footnote).foregroundStyle(Theme.bad)
+                        }
                     }
                 }
                 if let error = model.error {
                     Section { InlineError(message: error) { Task { await model.load() } } }
                 }
                 Section("Requests") {
-                    if model.links.isEmpty { Text("No requests yet").foregroundStyle(.secondary) }
+                    if model.links.isEmpty { EmptyNote("No requests yet", loaded: model.loaded, failed: model.error != nil) }
                     ForEach(model.links) { link in
                         linkRow(link)
                     }
@@ -56,7 +65,16 @@ struct RequestsView: View {
             }
             .navigationTitle("Requests")
             .task { await model.load() }
-            .refreshable { await model.load() }
+            .refreshable {
+                await model.load()
+                if app.profile?.isVerified == false { await app.refresh() }
+            }
+            .confirmationDialog("Revoke access?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
+                                titleVisibility: .visible, presenting: revoking) { link in
+                Button("Revoke", role: .destructive) { revoke(link) }
+            } message: { link in
+                Text("You will no longer see \(link.patientEmail ?? "this patient")'s food log.")
+            }
         }
     }
 
@@ -74,7 +92,7 @@ struct RequestsView: View {
         }
         .swipeActions {
             if link.status == .pending || link.status == .accepted {
-                Button("Revoke", role: .destructive) { revoke(link) }
+                Button("Revoke", role: .destructive) { revoking = link }
             }
         }
     }

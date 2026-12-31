@@ -85,6 +85,8 @@ public enum HealthVerdict {
       case .gluten: add(.bad, "May contain gluten")
       case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
       case .highFodmap: add(.caution, "High-FODMAP ingredient")
+      case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
+      case .eoeTriggers: add(.caution, "Common EoE trigger food")
       }
     }
 

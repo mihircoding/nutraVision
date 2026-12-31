@@ -1,0 +1,70 @@
+import SwiftUI
+
+/// A plain-language summary of what the app stores, where it goes and who can see it.
+/// Keep it in step with PrivacyInfo.xcprivacy and the App Store privacy label.
+struct PrivacyView: View {
+    var body: some View {
+        List {
+            Section("What NutraVision stores") {
+                item("person.crop.circle", "Your account",
+                     "Name, email and whether you're a patient or a doctor. Doctors also give a specialty and license number.")
+                item("fork.knife", "Your profile and diary",
+                     "Birth date, sex, height, activity level, goal weight, foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
+                item("externaldrive", "Where it's kept",
+                     "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
+            }
+            Section("Who can see it") {
+                item("person.2", "Doctors you accept",
+                     "A doctor sees your diary, progress, weight, readings and symptoms only after you accept their request. They can also keep private notes about your care. Revoke access anytime in Care Team.")
+                item("eye.slash", "No ads or tracking",
+                     "NutraVision has no ads, no tracking and no third-party analytics.")
+            }
+            Section("When data leaves the app") {
+                item("sparkles", "Food photos",
+                     "Photo scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo, and Anthropic normally deletes it within 30 days.")
+                item("magnifyingglass", "Food search and barcodes",
+                     "The words or barcode go through our server to USDA FoodData Central and Open Food Facts, without your name or account.")
+                item("mic", "Voice commands",
+                     "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
+                item("heart", "Apple Health",
+                     "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
+            }
+            Section("Your choices") {
+                item("trash", "Delete your account",
+                     "More › Delete account permanently removes your account and its data. Server logs expire later; see the privacy policy.")
+            }
+            Section("More information") {
+                webLink("Privacy policy", AppLinks.privacyPolicy)
+                webLink("Support", AppLinks.support)
+            }
+            Section {
+                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Privacy & data")
+    }
+
+    private func webLink(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Text(title).foregroundStyle(Color.primary)
+                Spacer()
+                Image(systemName: "arrow.up.right.square").foregroundStyle(Color.secondary).accessibilityHidden(true)
+            }
+        }
+        .accessibilityHint("Opens in Safari")
+    }
+
+    private func item(_ symbol: String, _ title: String, _ detail: String) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(Theme.accent)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

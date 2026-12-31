@@ -1,6 +1,6 @@
 import { barcodeVariants, fdcFoodToItem, offProductToItem } from "./nutrients.ts";
 import type { FdcFood, FoodItem } from "./nutrients.ts";
-import { fetchOffProduct, searchFdc } from "./fdc.ts";
+import { FdcLimitError, fetchOffProduct, searchFdc } from "./fdc.ts";
 import type { FetchFn } from "./fdc.ts";
 
 const json = (body: unknown, status = 200) =>
@@ -24,19 +24,26 @@ export async function handleFoodSearch(
       const foods = await searchFdc(query, ["Foundation", "SR Legacy", "Survey (FNDDS)", "Branded"], fdcKey, fetchFn);
       items = foods.map(fdcFoodToItem);
     } else {
-      for (const v of variants) {
-        const foods = await searchFdc(v, ["Branded"], fdcKey, fetchFn, 10) as (FdcFood & { gtinUpc?: string })[];
-        const hit = foods.find((f) => f.gtinUpc && variants.includes(f.gtinUpc));
-        if (hit) { items = [fdcFoodToItem(hit)]; break; }
-      }
+      // Either database can be down or over its limit; the other may still know the product.
+      let failure: unknown;
+      try {
+        for (const v of variants) {
+          const foods = await searchFdc(v, ["Branded"], fdcKey, fetchFn, 10) as (FdcFood & { gtinUpc?: string })[];
+          const hit = foods.find((f) => f.gtinUpc && variants.includes(f.gtinUpc));
+          if (hit) { items = [fdcFoodToItem(hit)]; break; }
+        }
+      } catch (e) { failure = e; }
       for (const v of items.length ? [] : variants) {
         const p = await fetchOffProduct(v, fetchFn);
         const item = p && offProductToItem(v, p);
         if (item) { items = [item]; break; }
       }
+      // Not found in one and no answer from the other: "unknown product" would be wrong.
+      if (!items.length && failure) throw failure;
     }
     return json({ items });
-  } catch {
+  } catch (e) {
+    if (e instanceof FdcLimitError) return json({ error: "Food search is busy. Try again in a few minutes." }, 503);
     return json({ error: "Food database unavailable" }, 502);
   }
 }

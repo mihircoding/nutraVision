@@ -23,6 +23,10 @@ test("barcode variants", () => {
   assert.deepEqual(barcodeVariants("012345678905"), ["012345678905", "0012345678905"]);
   assert.deepEqual(barcodeVariants("0012345678905"), ["0012345678905", "012345678905"]);
   assert.deepEqual(barcodeVariants(" 4006381333931 "), ["4006381333931"]);
+  // Short codes: 04252614 is printed for 042100005264.
+  assert.deepEqual(barcodeVariants("04252614"), ["042100005264", "0042100005264", "04252614"]);
+  assert.deepEqual(barcodeVariants("04252615"), ["04252615"]);  // wrong check digit for UPC-E
+  assert.deepEqual(barcodeVariants("96385074"), ["96385074"]);  // EAN-8
 });
 test("titleCase", () => assert.equal(titleCase("GREEK YOGURT, PLAIN"), "Greek Yogurt, Plain"));
 test("branded FDC food uses labeled serving", () => {

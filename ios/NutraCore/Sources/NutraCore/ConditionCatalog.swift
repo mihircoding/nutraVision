@@ -1,20 +1,45 @@
 import Foundation
 
 public enum KeywordFlag: Sendable {
-  case gluten, highFodmap, pregnancyAvoid
+  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol
 
   // ponytail: word-start keyword match — misses unnamed ingredients and fused compounds like "wholewheat".
   public var keywords: [String] {
     switch self {
     case .gluten:
       return ["bread", "pasta", "wheat", "flour", "bagel", "pizza", "cracker", "cake", "cookie", "beer",
-              "barley", "rye", "couscous", "noodle", "tortilla"]
+              "barley", "rye", "couscous", "noodle", "tortilla", "spaghetti", "macaroni", "lasagna", "ravioli",
+              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry",
+              "donut", "doughnut", "biscuit", "waffle", "crouton", "panko", "sandwich", "seitan", "soy sauce",
+              "malt", "bulgur", "semolina", "farro", "spelt"]
     case .highFodmap:
       return ["onion", "garlic", "beans", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
               "wheat", "milk", "ice cream", "honey"]
     case .pregnancyAvoid:
-      return ["sushi", "sashimi", "raw", "unpasteurized", "deli", "salami", "pâté", "swordfish",
+      // Alcohol and raw animal foods are checked in `matches`.
+      return ["sushi", "sashimi", "unpasteurized", "deli", "salami", "pâté", "swordfish",
               "king mackerel", "shark", "tilefish"]
+    case .eoeTriggers:
+      // The six foods most often removed: milk, wheat, egg, soy, nuts, fish and shellfish.
+      return ["milk", "cheese", "yogurt", "yoghurt", "butter", "cream", "latte", "egg", "omelet", "mayonnaise",
+              "wheat", "bread", "pasta", "bagel", "pizza", "cracker", "noodle", "tortilla", "soy", "tofu", "edamame",
+              "peanut", "almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut", "fish", "salmon", "tuna",
+              "cod", "shrimp", "prawn", "crab", "lobster", "sushi"]
+    case .alcohol:
+      return ["beer", "beers", "ale", "lager", "stout", "wine", "wines", "champagne", "prosecco", "vodka", "whiskey",
+              "whisky", "bourbon", "tequila", "rum", "gin", "brandy", "cognac", "liquor", "liqueur", "sake",
+              "margarita", "mojito", "martini", "sangria"]
+    }
+  }
+
+  /// Words that start like a keyword but aren't the food ("eggplant" isn't egg, "butternut" isn't butter).
+  private var exceptions: [String] {
+    switch self {
+    case .eoeTriggers: return ["eggplant", "butternut"]
+    case .gluten: return ["maltodextrin", "maltitol"]
+    case .highFodmap: return ["pearl"]
+    case .pregnancyAvoid: return ["delici", "delicata", "delight"]
+    case .alcohol: return []
     }
   }
 
@@ -22,6 +47,29 @@ public enum KeywordFlag: Sendable {
     let n = foodName.lowercased()
     if self == .gluten && (n.contains("gluten-free") || n.contains("gluten free")) { return false }
     let words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+      .map(String.init)
+      .filter { word in !exceptions.contains { word.hasPrefix($0) } }
+    let text = words.joined(separator: " ")
+    switch self {
+    case .alcohol:
+      // Whole words: "rump" isn't rum and "ginger" isn't gin.
+      let harmless = ["root beer", "ginger beer", "ginger ale", "vinegar", "non alcoholic", "nonalcoholic",
+                      "alcohol free", "dealcoholized"]
+      return !harmless.contains { text.contains($0) } && words.contains { keywords.contains($0) }
+    case .pregnancyAvoid:
+      if KeywordFlag.alcohol.matches(foodName) { return true }
+      // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
+      let animal = ["fish", "shellfish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "oyster",
+                    "clam", "mussel", "scallop", "shrimp", "milk", "cheese"]
+      if words.contains("raw"), !text.contains("mushroom"),  // "Mushrooms, oyster, raw"
+         words.contains(where: { animal.contains($0) || ($0.hasSuffix("s") && animal.contains(String($0.dropLast()))) }) {
+        return true
+      }
+    case .gluten:
+      if ["root beer", "ginger beer", "spaghetti squash"].contains(where: { text.contains($0) }) { return false }
+    case .highFodmap, .eoeTriggers:
+      break
+    }
     return keywords.contains { keyword in
       let kw = keyword.split(separator: " ")
       guard !kw.isEmpty, words.count >= kw.count else { return false }
@@ -73,6 +121,26 @@ public enum ConditionCatalog {
     all.first { $0.id == id } ?? all[0]
   }
 
+  /// "No condition" (`general`) only ever stands alone: it is dropped once a real condition is present and
+  /// used when none is. New profiles start as ["general"], so without this a first pick became the
+  /// second entry and never the primary.
+  public static func normalized(_ ids: [String]) -> [String] {
+    var seen = Set<String>()
+    let real = ids.filter { $0 != "general" && seen.insert($0).inserted }
+    return real.isEmpty ? ["general"] : real
+  }
+
+  /// The primary condition: the first real one picked, else `general`.
+  public static func primaryId(_ ids: [String]) -> String { normalized(ids)[0] }
+
+  /// Taps one condition in a multi-select list. Picking "No condition" clears the others.
+  public static func toggling(_ id: String, in ids: [String]) -> [String] {
+    if id == "general" { return ["general"] }
+    var result = normalized(ids).filter { $0 != "general" }
+    if let i = result.firstIndex(of: id) { result.remove(at: i) } else { result.append(id) }
+    return normalized(result)
+  }
+
   private static let diabetesSummary = "Focus on low glycemic index foods. Monitor carbohydrate intake carefully - aim for 45-60 g per meal. Consistent meal timing is critical."
   private static let diabetesRecommend = [
     "Choose low glycemic index foods (GI < 55)",
@@ -110,7 +178,7 @@ public enum ConditionCatalog {
 
   public static let all: [Condition] = [
     Condition(
-      id: "general", name: "No condition", icon: "checkmark.circle.fill",
+      id: "general", name: "No condition", icon: "fork.knife",
       proteinPct: 20, carbsPct: 50, fatPct: 30, sodiumMg: 2300, satFatPctMax: 10, fiberG: 28,
       summary: "Follow a balanced diet with whole foods, lean proteins, complex carbohydrates, and healthy fats.",
       recommend: [
@@ -215,6 +283,7 @@ public enum ConditionCatalog {
         "Large amounts of red meat",
         "High-fat fried foods",
       ],
+      flag: .alcohol,
       samplePlan: SamplePlans.liver),
     Condition(
       id: "celiac", name: "Celiac disease", icon: "leaf.fill",
@@ -297,6 +366,46 @@ public enum ConditionCatalog {
       ],
       flag: .highFodmap,
       samplePlan: SamplePlans.ibs),
+    Condition(
+      id: "ibd", name: "IBD (Crohn's, ulcerative colitis)", icon: "cross.case.fill",
+      proteinPct: 20, carbsPct: 50, fatPct: 30, sodiumMg: 2300, satFatPctMax: 10, fiberG: 25,
+      summary: "Eat enough protein and energy to avoid weight loss and malnutrition. In remission, a varied Mediterranean-style diet is encouraged; during a flare, soft, well-cooked, lower-fiber foods are easier to tolerate. Structured diets such as CDED, IBD-AID or SCD are options to try with your care team.",
+      recommend: [
+        "Eat regular, smaller meals with enough protein (lean meat, fish, eggs)",
+        "In remission, eat a Mediterranean-style mix of vegetables, fruit, olive oil and fish",
+        "During a flare, choose soft, well-cooked, lower-fiber foods",
+        "With a stricture, avoid tough skins, seeds and raw fibrous vegetables",
+        "Drink plenty of fluids, especially with diarrhea",
+        "Ask your doctor to check iron, vitamin D, B12 and calcium",
+      ],
+      avoid: [
+        "Ultra-processed foods with emulsifiers and additives",
+        "Large amounts of processed and red meat",
+        "Sugary drinks and sweets",
+        "Raw, high-fiber foods during a flare",
+        "Alcohol during a flare",
+      ],
+      samplePlan: SamplePlans.ibd),
+    Condition(
+      id: "eoe", name: "Eosinophilic esophagitis (EoE)", icon: "allergens",
+      proteinPct: 20, carbsPct: 50, fatPct: 30, sodiumMg: 2300, satFatPctMax: 10, fiberG: 28,
+      summary: "Food allergens drive inflammation in the esophagus. Many people follow an elimination diet set by their allergist or GI doctor, removing milk alone or up to six foods (milk, wheat, egg, soy, nuts and seafood), then adding foods back one at a time.",
+      recommend: [
+        "Follow the elimination diet your care team prescribed",
+        "Read labels for milk, wheat, egg, soy, nuts, fish and shellfish",
+        "Add foods back one at a time, with check-ups as your doctor advises",
+        "Take small bites, chew well and eat slowly",
+        "Drink water with meals",
+        "Work with a dietitian so the diet stays nutritionally complete",
+      ],
+      avoid: [
+        "The foods your plan removes (often milk, wheat, egg, soy, nuts, seafood)",
+        "Hidden allergens in sauces, baked goods and processed foods",
+        "Cross-contact in shared kitchens and fryers",
+        "Dry, tough or large bites of meat and bread that can get stuck",
+      ],
+      flag: .eoeTriggers,
+      samplePlan: SamplePlans.eoe),
     Condition(
       id: "bodybuilding", name: "Bodybuilding / weight training", icon: "figure.strengthtraining.traditional",
       proteinPct: 30, carbsPct: 45, fatPct: 25, sodiumMg: 2300, satFatPctMax: 10, fiberG: 30,

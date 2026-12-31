@@ -6,6 +6,7 @@
 
 import AVFoundation
 import Speech
+import UIKit
 
 enum SpeechError: LocalizedError {
     case unavailable
@@ -17,10 +18,16 @@ enum SpeechError: LocalizedError {
 final class SpeechRecognizer {
     /// The current utterance as it is being recognized.
     var onPartial: ((String) -> Void)?
+    /// A call, Siri or an alarm took the audio; whatever the app was saying has stopped.
+    var onInterrupted: (() -> Void)?
+    /// Recognition keeps failing at once (e.g. Siri and Dictation are off), so nothing is being heard.
+    var onNotWorking: (() -> Void)?
 
     // ponytail: the command words are English, so the recognizer is English whatever the device language.
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
+    /// The audio route changed: an engine made before can report the old format, and a tap with that crashes.
+    private var engineIsStale = false
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var onFinal: ((String) -> Void)?
@@ -31,7 +38,12 @@ final class SpeechRecognizer {
     private var generation = 0
     private var silenceTimer: Task<Void, Never>?
     private var retry: Task<Void, Never>?
-    private var routeObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
+    private var taskStarted = Date.distantPast
+    /// Tasks in a row that failed within two seconds. Hearing nothing also ends in an error, but takes longer.
+    private var quickFailures = 0
+    /// Attempts in a row, a second apart, in which listening couldn't even start.
+    private var startFailures = 0
     // ponytail: fixed end-of-utterance silence; tune on device if commands get cut off or feel slow.
     private static let silence: Duration = .seconds(1)
 
@@ -54,19 +66,17 @@ final class SpeechRecognizer {
         self.onFinal = onFinal
         listening = true
         paused = false
-        if routeObserver == nil {
-            // The engine stops itself when the audio route changes (e.g. the glasses' HFP link comes up).
-            routeObserver = NotificationCenter.default.addObserver(
-                forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor in self?.routeChanged() }
-            }
-        }
+        quickFailures = 0
+        startFailures = 0
+        if observers.isEmpty { observe() }
         do {
             try beginTask()
         } catch {
-            stop()
-            throw error
+            // Usually transient right at the start (the recognizer warming up, or the glasses' Bluetooth
+            // audio route still coming up with no input format yet). Keep listening and retry every second,
+            // as a failure later in the session does, instead of leaving voice commands off for good.
+            endTask()
+            restart(after: .seconds(1))
         }
     }
 
@@ -87,30 +97,75 @@ final class SpeechRecognizer {
         paused = false
         onFinal = nil
         endTask()
-        if let routeObserver {
-            NotificationCenter.default.removeObserver(routeObserver)
-            self.routeObserver = nil
-        }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func routeChanged() {
-        guard listening, !paused else { return }  // a paused recognizer reads the new format on resume
+    private func observe() {
+        let center = NotificationCenter.default
+        // The engine stops itself when the audio route changes (AirPods, or the glasses' HFP link coming up).
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            let reason = raw.flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
+            guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
+            Task { @MainActor in self?.audioChanged() }
+        })
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] note in
+            let changed = (note.object as? AVAudioEngine).map(ObjectIdentifier.init)
+            Task { @MainActor in
+                guard let self, changed == ObjectIdentifier(self.engine) else { return }  // not another part of the app's
+                self.audioChanged()
+            }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let began = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .began
+            Task { @MainActor in
+                if began { self?.interrupted() } else { self?.audioChanged() }
+            }
+        })
+        // iOS doesn't always say that an interruption ended, e.g. after leaving the app for a call.
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.audioChanged() }
+        })
+    }
+
+    private func interrupted() {
+        guard listening else { return }
+        engineIsStale = true
+        endTask()  // starts again when the interruption ends or the app is active again
+        onInterrupted?()
+    }
+
+    private func audioChanged() {
+        guard listening else { return }
+        engineIsStale = true
+        guard !paused else { return }  // resume() starts a new engine
         endTask()
         restart(after: .milliseconds(300))
     }
 
     private func beginTask() throws {
         guard let recognizer, recognizer.isAvailable else { throw SpeechError.unavailable }
+        try AVAudioSession.sharedInstance().setActive(true)  // an interruption turns it off
+        if engineIsStale {
+            engine = AVAudioEngine()
+            engineIsStale = false
+        }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        // A zero format (no input route) would crash installTap.
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw SpeechError.unavailable }
+        // A zero format (no input route), or one that no longer matches the microphone, would crash installTap.
+        guard format.sampleRate > 0, format.channelCount > 0,
+              format.sampleRate == input.inputFormat(forBus: 0).sampleRate else {
+            engineIsStale = true
+            throw SpeechError.unavailable
+        }
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop glasses"]
+        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop scanning", "stop glasses"]
         // @Sendable: both closures run off the main thread, so they must not inherit main-actor isolation.
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable (buffer, _) in
             request.append(buffer)
@@ -126,6 +181,7 @@ final class SpeechRecognizer {
 
         let ticket = generation
         self.request = request
+        taskStarted = Date()
         task = recognizer.recognitionTask(with: request) { @Sendable [weak self] (result, error) in
             let text = result?.bestTranscription.formattedString ?? ""
             let isFinal = result?.isFinal ?? false
@@ -138,12 +194,15 @@ final class SpeechRecognizer {
         guard ticket == generation else { return }  // from a task that already ended
         if !isFinal && !failed {
             if !text.isEmpty {
+                quickFailures = 0
                 onPartial?(text)
                 endUtteranceAfterSilence()
             }
             return
         }
         endTask()
+        quickFailures = failed && Date().timeIntervalSince(taskStarted) < 2 ? quickFailures + 1 : 0
+        if quickFailures == 5 { onNotWorking?() }
         if isFinal, !text.isEmpty { onFinal?(text) }
         // onFinal may have paused (the app is about to speak) or stopped listening.
         if listening, !paused { restart(after: isFinal ? .zero : .milliseconds(500)) }  // errors: no hot loop
@@ -169,7 +228,10 @@ final class SpeechRecognizer {
             guard let self, !Task.isCancelled, self.listening, !self.paused, self.task == nil else { return }
             do {
                 try self.beginTask()
+                self.startFailures = 0
             } catch {
+                self.startFailures += 1
+                if self.startFailures == 15 { self.onNotWorking?() }
                 self.restart(after: .seconds(1))
             }
         }

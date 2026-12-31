@@ -58,9 +58,23 @@ export function fromOff(n: Record<string, unknown>): Nutrients {
   };
 }
 
+/** The full 12-digit code (and its 13-digit form) of a short UPC-E one, as on soda cans; food databases list only those. */
+function upcE(d: string): string[] {
+  if (!/^[01]\d{7}$/.test(d)) return [];
+  const [n, a, b, c, e, f, g, check] = d;
+  const body = g <= "2" ? a + b + g + "0000" + c + e + f
+    : g === "3" ? a + b + c + "00000" + e + f
+    : g === "4" ? a + b + c + e + "00000" + f
+    : a + b + c + e + f + "0000" + g;
+  const digits = [...(n + body)].map(Number);
+  const sum = digits.reduce((t, x, i) => t + x * (i % 2 ? 1 : 3), 0);
+  if ((10 - (sum % 10)) % 10 !== Number(check)) return [];  // an ordinary 8-digit code
+  return [n + body + check, "0" + n + body + check];
+}
+
 export function barcodeVariants(code: string): string[] {
   const d = code.replace(/\D/g, "");
-  const out = [d];
+  const out = [...upcE(d), d];
   if (d.length === 12) out.push("0" + d);
   if (d.length === 13 && d.startsWith("0")) out.push(d.slice(1));
   return [...new Set(out)].filter(Boolean);

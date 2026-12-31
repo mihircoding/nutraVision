@@ -11,7 +11,9 @@ struct TrendCharts: View {
     @Environment(AppModel.self) private var app
     @State private var weights: [WeightLogRow] = []
     @State private var days: [DayPoint] = []
+    @AppStorage(WeightUnit.storageKey) private var unit = WeightUnit.localDefault
     @State private var error: String?
+    @State private var loaded = false
 
     private struct DayPoint: Identifiable {
         let date: Date
@@ -39,19 +41,19 @@ struct TrendCharts: View {
 
     private var weightChart: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Weight (kg), last 90 days").font(.headline)
+            Text("Weight (\(unit.rawValue)), last 90 days").font(.headline)
             if weights.isEmpty {
-                Text("No weigh-ins yet").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("No weigh-ins yet", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(weights) { w in
-                        LineMark(x: .value("Date", w.measuredAt), y: .value("kg", w.weightKg))
+                        LineMark(x: .value("Date", w.measuredAt), y: .value(unit.rawValue, unit.value(fromKg: w.weightKg)))
                             .foregroundStyle(Theme.accent)
-                        PointMark(x: .value("Date", w.measuredAt), y: .value("kg", w.weightKg))
+                        PointMark(x: .value("Date", w.measuredAt), y: .value(unit.rawValue, unit.value(fromKg: w.weightKg)))
                             .foregroundStyle(Theme.accent)
                     }
                     if let goal = profile?.goalWeightKg {
-                        RuleMark(y: .value("Goal", goal))
+                        RuleMark(y: .value("Goal", unit.value(fromKg: goal)))
                             .foregroundStyle(Theme.moderation)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                             .annotation(position: .top, alignment: .leading) {
@@ -69,14 +71,14 @@ struct TrendCharts: View {
         var values = weights.map(\.weightKg)
         if let goal = profile?.goalWeightKg { values.append(goal) }
         guard let lo = values.min(), let hi = values.max() else { return 0...1 }
-        return (lo - 1)...(hi + 1)
+        return unit.value(fromKg: lo - 1)...unit.value(fromKg: hi + 1)
     }
 
     private var kcalChart: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Calories, last 30 days").font(.headline)
             if days.isEmpty {
-                Text("Nothing logged in the last 30 days").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("Nothing logged in the last 30 days", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(days) { d in
@@ -99,7 +101,7 @@ struct TrendCharts: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
             if days.isEmpty {
-                Text("Nothing logged in the last 30 days").font(.footnote).foregroundStyle(.secondary)
+                EmptyNote("Nothing logged in the last 30 days", loaded: loaded, failed: error != nil).font(.footnote)
             } else {
                 Chart {
                     ForEach(days) { d in
@@ -135,6 +137,7 @@ struct TrendCharts: View {
             days = Dictionary(grouping: logs, by: { cal.startOfDay(for: $0.loggedAt) })
                 .map { DayPoint(date: $0.key, total: $0.value.map(\.total).sum()) }
                 .sorted { $0.date < $1.date }
+            loaded = true
             error = nil
         } catch {
             if Task.isCancelled { return }

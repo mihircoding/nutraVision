@@ -1,13 +1,13 @@
 name: iOS simulator build
 
 # Builds NutraVision for the iOS Simulator on a GitHub macOS runner,
-# launches it and saves screenshots as a downloadable artifact.
+# launches it, runs the UI tests and saves screenshots as downloadable artifacts.
 on:
   push:
     branches: [main, "ci/**"]
-    paths: ["ios/**", ".github/workflows/ios-simulator.yml"]
+    paths: ["ios/**", "supabase/**", "scripts/ci-*", ".github/workflows/ios-simulator.yml"]
   pull_request:
-    paths: ["ios/**", ".github/workflows/ios-simulator.yml"]
+    paths: ["ios/**", "supabase/**", "scripts/ci-*", ".github/workflows/ios-simulator.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   build:
+    # A pull request from a ci/** branch is already built by its push run; skip the duplicate,
+    # since macOS runners are scarce and a second run doubles the wait.
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'ci/')
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -26,16 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # For the Appetize build only; the UI tests use a local backend.
       - name: Point the app at Supabase
         if: env.SUPABASE_URL != ''
         working-directory: ios
         run: |
-          sed -i '' \
-            -e "s|https://YOUR-PROJECT.supabase.co|$SUPABASE_URL|" \
-            -e "s|YOUR-ANON-KEY|$SUPABASE_ANON_KEY|" \
-            NutraVision/App/Config.swift
-          grep -q "YOUR-" NutraVision/App/Config.swift && { echo "::error::Config.swift still has placeholders"; exit 1; } || true
-          echo "DEMO_BACKEND=1" >> "$GITHUB_ENV"
+          ../scripts/configure-ios.sh --supabase-url "$SUPABASE_URL" --anon-key "$SUPABASE_ANON_KEY" > /dev/null
 
       - name: Show Xcode
         run: xcodebuild -version && xcrun simctl list runtimes
@@ -53,11 +52,12 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
+      # Builds the UI tests too, so a mistake in them shows here first.
       - name: Build for simulator
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -project NutraVision.xcodeproj \
             -scheme NutraVision \
             -sdk iphonesimulator \
@@ -72,65 +72,170 @@ jobs:
         working-directory: ios
         run: grep -E "error:" build.log | sort -u | head -80 || true
 
-      - name: Run in simulator and take screenshots
+      # Appetize.io streams a simulator build in the browser, so the app can be used from
+      # Windows. It wants the .app zipped at the archive root; ditto keeps the executable bit.
+      - name: Package simulator build for Appetize
+        working-directory: ios
+        run: |
+          APP=$(find build/Build/Products -name "NutraVision.app" -maxdepth 3 | head -1)
+          lipo -info "$APP/NutraVision"
+          mkdir -p ../appetize
+          ditto -c -k --sequesterRsrc --keepParent "$APP" ../appetize/NutraVision-simulator.zip
+          ls -lh ../appetize
+
+      - name: Upload Appetize build
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutravision-appetize
+          path: appetize/NutraVision-simulator.zip
+
+      - name: Boot a simulator
+        run: scripts/ci-boot-simulator.sh
+
+      - name: Launch the app and take screenshots
         working-directory: ios
         run: |
           set -x
           mkdir -p ../screenshots
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json,sys
-          d=json.load(sys.stdin)["devices"]
-          for rt in sorted(d, reverse=True):
-              if "iOS" not in rt: continue
-              for dev in d[rt]:
-                  if dev["name"].startswith("iPhone") and "Pro" in dev["name"] and "Max" not in dev["name"]:
-                      print(dev["udid"]); sys.exit()
-          ')
-          echo "Simulator: $UDID"
-          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           APP=$(find build/Build/Products -name "NutraVision.app" -maxdepth 3 | head -1)
-          xcrun simctl install "$UDID" "$APP"
-          xcrun simctl launch --console-pty "$UDID" com.nutravision.app > ../screenshots/app-console.log 2>&1 &
+          xcrun simctl install "$SIM_UDID" "$APP"
+          xcrun simctl launch --console-pty "$SIM_UDID" com.nutravision.app > ../screenshots/app-console.log 2>&1 &
           sleep 12
-          xcrun simctl io "$UDID" screenshot ../screenshots/01-launch.png
+          xcrun simctl io "$SIM_UDID" screenshot ../screenshots/01-launch.png
           sleep 8
-          xcrun simctl io "$UDID" screenshot ../screenshots/02-after-20s.png
-          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl io "$SIM_UDID" screenshot ../screenshots/02-after-20s.png
+          xcrun simctl ui "$SIM_UDID" appearance dark
           sleep 3
-          xcrun simctl io "$UDID" screenshot ../screenshots/03-dark-mode.png
+          xcrun simctl io "$SIM_UDID" screenshot ../screenshots/03-dark-mode.png
           set +x
           echo "===== app console ====="; cat ../screenshots/app-console.log
-          if xcrun simctl spawn "$UDID" launchctl list | grep -q "com.nutravision.app"; then
+          if xcrun simctl spawn "$SIM_UDID" launchctl list | grep -q "com.nutravision.app"; then
             echo "App is still running."
           else
             echo "::error::NutraVision is not running (it crashed or exited)."; exit 1
           fi
 
-      - name: UI screen tour
-        working-directory: ios
-        run: |
-          set -o pipefail
-          xcrun simctl ui "$SIM_UDID" appearance light
-          TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots" \
-          TEST_RUNNER_DEMO_BACKEND="${DEMO_BACKEND:-0}" xcodebuild test \
-            -project NutraVision.xcodeproj \
-            -scheme NutraVision \
-            -destination "id=$SIM_UDID" \
-            -derivedDataPath build \
-            -only-testing:NutraVisionUITests \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
-            2>&1 | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST"
-
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nutravision-simulator
+          name: nutravision-launch
           path: |
             screenshots/
             ios/build.log
+          if-no-files-found: ignore
+
+  # UI tests, each group on its own machine with its own backend, so they run side by side.
+  ui:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'ci/')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: screens
+            only: "-only-testing:NutraVisionUITests/ScreenTourTests"
+          # Everything else, so a new test class runs without being listed here.
+          - name: accounts
+            only: "-only-testing:NutraVisionUITests -skip-testing:NutraVisionUITests/ScreenTourTests -skip-testing:NutraVisionUITests/DemoTour"
+    name: UI tests (${{ matrix.name }})
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Boot a simulator
+        run: scripts/ci-boot-simulator.sh
+      - name: Start the local backend
+        run: scripts/ci-local-backend.sh
+      - name: UI tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$SIM_UDID" appearance light
+          # The app's startup and Supabase request logs (debug builds), to see where a launch stalls.
+          xcrun simctl spawn "$SIM_UDID" log stream --level debug --style compact \
+            --predicate 'subsystem == "com.nutravision.app"' > ../screenshots/app-log.txt 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots" \
+          TEST_RUNNER_DEMO_BACKEND=1 xcodebuild test \
+            -project NutraVision.xcodeproj \
+            -scheme NutraVision \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build \
+            ${{ matrix.only }} \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+            2>&1 | tee uitest.log | grep -E "error:|Test Case|TEST (SUCCEEDED|FAILED)|\*\* TEST|RELAUNCH-DEBUG attempt"
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutravision-ui-${{ matrix.name }}
+          path: |
+            screenshots/
             ios/uitest.log
+          if-no-files-found: ignore
+
+  # A screen recording of DemoTour, a paced walk through the patient and doctor screens.
+  # Best effort: a failed recording doesn't fail the build.
+  demo:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'ci/')
+    name: Demo video
+    runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Boot a simulator
+        run: scripts/ci-boot-simulator.sh
+      - name: Start the local backend
+        run: scripts/ci-local-backend.sh
+      - name: Build
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project NutraVision.xcodeproj -scheme NutraVision \
+            -destination "id=$SIM_UDID" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+            2>&1 | tee demo-build.log | grep -E "error:|\*\* TEST BUILD"
+      - name: Record demo video
+        working-directory: ios
+        run: |
+          mkdir -p ../demo
+          xcrun simctl ui "$SIM_UDID" appearance light
+          xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force ../demo/nutravision-demo.mp4 &
+          REC=$!
+          sleep 3
+          TEST_RUNNER_DEMO_BACKEND=1 xcodebuild test-without-building \
+            -project NutraVision.xcodeproj \
+            -scheme NutraVision \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build \
+            -only-testing:NutraVisionUITests/DemoTour \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
+            2>&1 | tee demo.log | grep -E "error:|Test Case|\*\* TEST" || true
+          kill -INT $REC
+          wait $REC || true
+          ls -lh ../demo
+      - name: Upload demo video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutravision-demo
+          path: |
+            demo/
+            ios/demo.log
           if-no-files-found: ignore

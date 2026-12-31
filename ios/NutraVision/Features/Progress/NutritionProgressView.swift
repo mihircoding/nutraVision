@@ -16,6 +16,8 @@ struct NutritionProgressView: View {
     @State private var kcalByDay: [String: Double] = [:]
     /// That day's workouts, only loaded when the profile adds exercise back to the goal.
     @State private var exerciseDays: [String: DayModel] = [:]
+    /// The month or year whose data is on screen; until it matches, grey days would wrongly read as "no data".
+    @State private var loadedRange: DateInterval?
     @State private var error: String?
     @State private var selected: Date?
 
@@ -47,7 +49,9 @@ struct NutritionProgressView: View {
                     if let error {
                         InlineError(message: error) { Task { await load() } }
                     }
-                    if mode == .month {
+                    if loadedRange != visibleRange {
+                        EmptyNote("", loaded: false, failed: error != nil).frame(maxWidth: .infinity, minHeight: 300)
+                    } else if mode == .month {
                         MonthCalendarView(month: anchor, status: status, onSelect: { selected = $0 })
                     } else {
                         YearHeatmapView(year: anchor, status: status, onSelect: { selected = $0 })
@@ -63,6 +67,8 @@ struct NutritionProgressView: View {
             if appeared { Task { await load() } } else { appeared = true }
         }
         .task(id: "\(mode.rawValue)|\(visibleRange.start.timeIntervalSince1970)") { await load() }
+        // Food logged from the + sheet or Glasses Mode while this tab is showing.
+        .onChange(of: app.logsVersion) { _, _ in if subject == nil { Task { await load() } } }
     }
 
     private var stepper: some View {
@@ -80,6 +86,7 @@ struct NutritionProgressView: View {
     }
 
     private func step(_ n: Int) {
+        error = nil
         anchor = Calendar.current.date(byAdding: mode == .month ? .month : .year, value: n, to: anchor) ?? anchor
     }
 
@@ -100,7 +107,7 @@ struct NutritionProgressView: View {
             if addExercise {
                 workouts = try await Backend.shared.workouts(userId: userId, from: range.start, to: range.end)
             }
-            if Task.isCancelled { return }
+            guard !Task.isCancelled, range == visibleRange else { return }  // moved to another month meanwhile
             kcalByDay = Dictionary(grouping: logs, by: { DayKey.key(for: $0.loggedAt) })
                 .mapValues { $0.reduce(0) { $0 + $1.total.kcal } }
             var days: [String: DayModel] = [:]
@@ -110,6 +117,7 @@ struct NutritionProgressView: View {
                 days[key] = model
             }
             exerciseDays = days
+            loadedRange = range
             error = nil
         } catch {
             if Task.isCancelled { return }

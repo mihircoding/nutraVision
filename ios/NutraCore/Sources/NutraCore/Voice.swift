@@ -13,7 +13,8 @@ public enum VoiceCommand: Equatable {
     public static func parse(_ text: String) -> VoiceCommand {
         let padded = " " + normalize(text) + " "
         func has(_ phrases: [String]) -> Bool { phrases.contains { padded.contains(" " + $0 + " ") } }
-        if has(["stop glasses", "exit"]) { return .exit }
+        // "stop scan" only at the end: "Stop. Scan this." asks for a scan.
+        if has(["stop glasses", "stop scanning", "stop hands free", "exit"]) || padded.hasSuffix(" stop scan ") { return .exit }
         if has(["how am i doing", "calories left", "remaining"]) { return .status }
         if has(["scan", "what is this", "what's this", "what am i eating"]) { return .scan }
         if has(["skip", "no", "cancel", "nope"]) { return .skip }
@@ -55,6 +56,8 @@ public enum SpokenText {
     public static let nothingPending = "Nothing to add. Say scan this first."
     public static let skipped = "Skipped."
     public static let glassesDisconnected = "Glasses disconnected."
+    public static let glassesCameraStopped = "The glasses camera stopped. Check your phone."
+    public static let cameraNotReady = "The camera isn't on yet. Wait for the picture, then try again."
 
     private static func n(_ x: Double) -> Int { Int(x.rounded()) }
 

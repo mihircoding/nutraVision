@@ -11,6 +11,7 @@ final class CareTeamModel {
     var recommendations: [RecommendationRow] = []
     var doctors: [UUID: ProfileRow] = [:]
     var error: String?
+    var loaded = false
 
     var pendingLinks: [CareLinkRow] { links.filter { $0.status == .pending } }
     var acceptedLinks: [CareLinkRow] { links.filter { $0.status == .accepted } }
@@ -37,6 +38,7 @@ final class CareTeamModel {
             let profiles = try await Backend.shared.profiles(ids: ids)
             self.links = links
             recommendations = recs
+            loaded = true
             doctors = Dictionary(profiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             error = nil
         } catch {
@@ -59,6 +61,8 @@ final class CareTeamModel {
 struct CareTeamView: View {
     @State private var model = CareTeamModel()
     @State private var revoking: CareLinkRow?
+    /// Links with an Accept/Decline in flight: a second tap would fail with "Request not found".
+    @State private var responding: Set<UUID> = []
 
     var body: some View {
         List {
@@ -69,7 +73,7 @@ struct CareTeamView: View {
                 }
             }
             Section("Pending requests") {
-                if model.pendingLinks.isEmpty { Text("No pending requests").foregroundStyle(.secondary) }
+                if model.pendingLinks.isEmpty { EmptyNote("No pending requests", loaded: model.loaded, failed: model.error != nil) }
                 ForEach(model.pendingLinks) { link in
                     VStack(alignment: .leading, spacing: 6) {
                         doctorHeader(link.doctorId)
@@ -77,13 +81,15 @@ struct CareTeamView: View {
                             Button("Accept") { respond(link, accept: true) }
                                 .buttonStyle(.borderedProminent).tint(Theme.accent)
                             Button("Decline") { respond(link, accept: false) }.buttonStyle(.bordered)
+                            if responding.contains(link.id) { ProgressView() }
                         }
+                        .disabled(responding.contains(link.id))
                     }
                     .padding(.vertical, 4)
                 }
             }
             Section("My doctors") {
-                if model.acceptedLinks.isEmpty { Text("No doctors yet").foregroundStyle(.secondary) }
+                if model.acceptedLinks.isEmpty { EmptyNote("No doctors yet", loaded: model.loaded, failed: model.error != nil) }
                 ForEach(model.acceptedLinks) { link in
                     HStack {
                         doctorHeader(link.doctorId)
@@ -93,7 +99,7 @@ struct CareTeamView: View {
                 }
             }
             Section("Recommendations") {
-                if model.recommendations.isEmpty { Text("No recommendations yet").foregroundStyle(.secondary) }
+                if model.recommendations.isEmpty { EmptyNote("No recommendations yet", loaded: model.loaded, failed: model.error != nil) }
                 ForEach(sortedRecommendations) { rec in
                     NavigationLink {
                         RecommendationDetailView(recommendation: rec, doctorName: model.doctorName(rec.doctorId)) {
@@ -144,6 +150,10 @@ struct CareTeamView: View {
     }
 
     private func respond(_ link: CareLinkRow, accept: Bool) {
-        Task { await model.perform { try await Backend.shared.respondCareLink(id: link.id, accept: accept) } }
+        guard responding.insert(link.id).inserted else { return }
+        Task {
+            await model.perform { try await Backend.shared.respondCareLink(id: link.id, accept: accept) }
+            responding.remove(link.id)
+        }
     }
 }

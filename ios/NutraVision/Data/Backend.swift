@@ -22,9 +22,18 @@ final class Backend {
     let client = SupabaseClient(
         supabaseURL: Config.supabaseURL,
         supabaseKey: Config.supabaseAnonKey,
-        // Emit the stored session at launch, even offline; requests refresh an expired token themselves.
-        options: .init(auth: .init(emitLocalSessionAsInitialSession: true))
+        options: Backend.clientOptions
     )
+
+    // Emit the stored session at launch, even offline; requests refresh an expired token themselves.
+    nonisolated private static var clientOptions: SupabaseClientOptions {
+        #if DEBUG
+        // Debug builds log Supabase requests to the unified log (tokens and passwords are redacted).
+        .init(auth: .init(emitLocalSessionAsInitialSession: true), global: .init(logger: OSLogSupabaseLogger()))
+        #else
+        .init(auth: .init(emitLocalSessionAsInitialSession: true))
+        #endif
+    }
 
     private init() {}
 
@@ -38,11 +47,21 @@ final class Backend {
     // MARK: Auth
 
     /// `full_name` and `role` become the new profile through the `handle_new_user` trigger.
-    func signUp(email: String, password: String, fullName: String, role: Role) async throws {
-        try await run {
-            try await client.auth.signUp(email: email, password: password,
-                                         data: ["full_name": .string(fullName), "role": .string(role.rawValue)])
-        }
+    /// A doctor's specialty and license travel with the account, so they survive a lost connection or an
+    /// email confirmation; `AppModel` copies them to the profile on the first load (`signUpCredentials`).
+    func signUp(email: String, password: String, fullName: String, role: Role,
+                specialty: String? = nil, license: String? = nil) async throws {
+        var data: [String: AnyJSON] = ["full_name": .string(fullName), "role": .string(role.rawValue)]
+        if let specialty { data["specialty"] = .string(specialty) }
+        if let license { data["license_number"] = .string(license) }
+        let metadata = data
+        try await run { try await client.auth.signUp(email: email, password: password, data: metadata) }
+    }
+
+    var signUpCredentials: (specialty: String, license: String)? {
+        let data = client.auth.currentUser?.userMetadata
+        guard let license = data?["license_number"]?.stringValue, !license.isEmpty else { return nil }
+        return (data?["specialty"]?.stringValue ?? "", license)
     }
 
     func signIn(email: String, password: String) async throws {
@@ -51,6 +70,38 @@ final class Backend {
 
     func signOut() async throws {
         try await run { try await client.auth.signOut() }
+    }
+
+    // MARK: Password reset
+
+    /// Where the reset email's link sends the user: back into the app (handled by `RegistrationView`).
+    /// Must be listed under Authentication › URL Configuration › Redirect URLs in Supabase.
+    static let passwordResetURL = URL(string: "nutravision://auth/reset")!
+
+    static func isPasswordResetLink(_ url: URL) -> Bool {
+        url.scheme == passwordResetURL.scheme && url.host == passwordResetURL.host && url.path == passwordResetURL.path
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        try await run { try await client.auth.resetPasswordForEmail(email, redirectTo: Self.passwordResetURL) }
+    }
+
+    /// Signs in with the one-time code in the reset link, so the new password can be saved.
+    func openPasswordResetLink(_ url: URL) async throws {
+        try await run { _ = try await client.auth.session(from: url) }
+    }
+
+    func setPassword(_ password: String) async throws {
+        try await run { _ = try await client.auth.update(user: UserAttributes(password: password)) }
+    }
+
+    /// Deletes the signed-in user and, through cascades, everything they own (`delete_my_account`),
+    /// then drops the session on this device. The server no longer knows the session, so a failure
+    /// telling it about the sign-out is expected and ignored.
+    func deleteAccount() async throws {
+        try await run { try await client.rpc("delete_my_account").execute() }
+        MealReminders.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
+        try? await client.auth.signOut(scope: .local)
     }
 
     // MARK: Profiles
@@ -93,9 +144,10 @@ final class Backend {
         }
     }
 
-    func insertFoodLogs(_ logs: [FoodLogRow]) async throws {
-        guard !logs.isEmpty else { return }
-        try await run { try await client.from("food_logs").insert(logs).execute() }
+    /// Returns the rows as saved: a retry keeps the ids of the first attempt.
+    @discardableResult
+    func insertFoodLogs(_ logs: [FoodLogRow]) async throws -> [FoodLogRow] {
+        try await insertOnce(logs, into: "food_logs", retries: foodLogRetries)
     }
 
     func updateFoodLog(_ log: FoodLogRow) async throws {
@@ -120,15 +172,22 @@ final class Backend {
     // MARK: Custom foods
 
     /// The signed-in user's own foods (row-level security) whose name contains `query`.
+    /// Matched here, not on the server: a filter would put the search words in the URL, and so in the server's logs.
     func customFoods(matching query: String) async throws -> [CustomFoodRow] {
-        try await run {
-            try await client.from("custom_foods").select().ilike("name", pattern: "%\(query)%")
-                .order("name").execute().value
+        let foods: [CustomFoodRow] = try await run {
+            try await client.from("custom_foods").select().order("name").execute().value
         }
+        return query.isEmpty ? foods : foods.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
-    func insertCustomFood(_ food: CustomFoodRow) async throws {
-        try await run { try await client.from("custom_foods").insert(food).execute() }
+    @discardableResult
+    func insertCustomFood(_ food: CustomFoodRow) async throws -> CustomFoodRow {
+        try await insertOnce([food], into: "custom_foods", retries: customFoodRetries)[0]
+    }
+
+    /// Logged entries keep their own copy of the nutrients, so deleting a custom food leaves the diary as it is.
+    func deleteCustomFood(id: UUID) async throws {
+        try await run { try await client.from("custom_foods").delete().eq("id", value: id).execute() }
     }
 
     // MARK: Edge Functions
@@ -168,8 +227,9 @@ final class Backend {
         }
     }
 
-    func insertWorkout(_ workout: WorkoutRow) async throws {
-        try await run { try await client.from("workouts").insert(workout).execute() }
+    @discardableResult
+    func insertWorkout(_ workout: WorkoutRow) async throws -> WorkoutRow {
+        try await insertOnce([workout], into: "workouts", retries: workoutRetries)[0]
     }
 
     /// Apple Health imports: a workout already stored under the same `healthkit_uuid` is left as it is.
@@ -186,6 +246,18 @@ final class Backend {
         try await run { try await client.from("workouts").delete().eq("id", value: id).execute() }
     }
 
+    /// Apple Health deletions: removes the rows imported from these Health samples.
+    func deleteHealthWorkouts(userId: UUID, healthkitUuids: [String]) async throws {
+        // In batches: the ids go in the URL, which the server refuses when it gets too long.
+        for start in stride(from: 0, to: healthkitUuids.count, by: 100) {
+            let batch = Array(healthkitUuids[start..<min(start + 100, healthkitUuids.count)])
+            try await run {
+                try await client.from("workouts").delete().eq("user_id", value: userId)
+                    .in("healthkit_uuid", values: batch).execute()
+            }
+        }
+    }
+
     // MARK: Weights
 
     func weights(userId: UUID, from: Date, to: Date) async throws -> [WeightLogRow] {
@@ -196,8 +268,34 @@ final class Backend {
         }
     }
 
-    func insertWeight(_ weight: WeightLogRow) async throws {
-        try await run { try await client.from("weight_logs").insert(weight).execute() }
+    /// The most recent weigh-in, if any.
+    func latestWeight(userId: UUID) async throws -> WeightLogRow? {
+        let rows: [WeightLogRow] = try await run {
+            try await client.from("weight_logs").select().eq("user_id", value: userId)
+                .order("measured_at", ascending: false).limit(1).execute().value
+        }
+        return rows.first
+    }
+
+    /// Apple Health deletions: removes the rows imported from these Health samples.
+    func deleteHealthWeights(userId: UUID, healthkitUuids: [String]) async throws {
+        // In batches: the ids go in the URL, which the server refuses when it gets too long.
+        for start in stride(from: 0, to: healthkitUuids.count, by: 100) {
+            let batch = Array(healthkitUuids[start..<min(start + 100, healthkitUuids.count)])
+            try await run {
+                try await client.from("weight_logs").delete().eq("user_id", value: userId)
+                    .in("healthkit_uuid", values: batch).execute()
+            }
+        }
+    }
+
+    @discardableResult
+    func insertWeight(_ weight: WeightLogRow) async throws -> WeightLogRow {
+        try await insertOnce([weight], into: "weight_logs", retries: weightRetries)[0]
+    }
+
+    func deleteWeight(id: UUID) async throws {
+        try await run { try await client.from("weight_logs").delete().eq("id", value: id).execute() }
     }
 
     /// Apple Health imports: a weight already stored under the same `healthkit_uuid` is left as it is.
@@ -210,7 +308,84 @@ final class Backend {
         }
     }
 
+    // MARK: Vitals and fluids
+
+    func vitals(userId: UUID, from: Date, to: Date) async throws -> [VitalLogRow] {
+        try await run {
+            try await client.from("vital_logs").select().eq("user_id", value: userId)
+                .gte("measured_at", value: from).lt("measured_at", value: to)
+                .order("measured_at").execute().value
+        }
+    }
+
+    @discardableResult
+    func insertVital(_ vital: VitalLogRow) async throws -> VitalLogRow {
+        try await insertOnce([vital], into: "vital_logs", retries: vitalRetries)[0]
+    }
+
+    func deleteVital(id: UUID) async throws {
+        try await run { try await client.from("vital_logs").delete().eq("id", value: id).execute() }
+    }
+
+    func fluids(userId: UUID, from: Date, to: Date) async throws -> [FluidLogRow] {
+        try await run {
+            try await client.from("fluid_logs").select().eq("user_id", value: userId)
+                .gte("logged_at", value: from).lt("logged_at", value: to)
+                .order("logged_at").execute().value
+        }
+    }
+
+    @discardableResult
+    func insertFluid(_ fluid: FluidLogRow) async throws -> FluidLogRow {
+        try await insertOnce([fluid], into: "fluid_logs", retries: fluidRetries)[0]
+    }
+
+    func deleteFluid(id: UUID) async throws {
+        try await run { try await client.from("fluid_logs").delete().eq("id", value: id).execute() }
+    }
+
+    // MARK: Symptom diary
+
+    func symptoms(userId: UUID, from: Date, to: Date) async throws -> [SymptomLogRow] {
+        try await run {
+            try await client.from("symptom_logs").select().eq("user_id", value: userId)
+                .gte("logged_at", value: from).lt("logged_at", value: to)
+                .order("logged_at").execute().value
+        }
+    }
+
+    @discardableResult
+    func insertSymptom(_ symptom: SymptomLogRow) async throws -> SymptomLogRow {
+        try await insertOnce([symptom], into: "symptom_logs", retries: symptomRetries)[0]
+    }
+
+    func deleteSymptom(id: UUID) async throws {
+        try await run { try await client.from("symptom_logs").delete().eq("id", value: id).execute() }
+    }
+
+    // MARK: Clinical notes (doctor only)
+
+    func clinicalNotes(patientId: UUID) async throws -> [ClinicalNoteRow] {
+        try await run {
+            try await client.from("clinical_notes").select().eq("patient_id", value: patientId)
+                .order("created_at", ascending: false).execute().value
+        }
+    }
+
+    @discardableResult
+    func insertClinicalNote(_ note: ClinicalNoteRow) async throws -> ClinicalNoteRow {
+        try await insertOnce([note], into: "clinical_notes", retries: noteRetries)[0]
+    }
+
+    func deleteClinicalNote(id: UUID) async throws {
+        try await run { try await client.from("clinical_notes").delete().eq("id", value: id).execute() }
+    }
+
     // MARK: Diet plans
+
+    func deleteDietPlan(id: UUID) async throws {
+        try await run { try await client.from("diet_plans").delete().eq("id", value: id).execute() }
+    }
 
     /// Newest first.
     func dietPlans(userId: UUID) async throws -> [DietPlanRow] {
@@ -221,38 +396,38 @@ final class Backend {
     }
 
     /// Updates the plan if it exists (granted columns only), otherwise inserts it authored by the signed-in user.
-    /// An active plan deactivates the user's other plans first (one active plan per user).
+    /// Making it active goes through `activate_diet_plan`, which swaps the active plan in one transaction, so a
+    /// failure never leaves the user with no active plan (one active plan per user).
     func saveDietPlan(_ plan: DietPlanRow) async throws {
         try await run {
-            if plan.isActive { try await deactivatePlans(userId: plan.userId, except: plan.id) }
-            let edit: [String: AnyJSON] = try [
+            var edit: [String: AnyJSON] = try [
                 "condition_id": plan.conditionId.map(AnyJSON.string) ?? .null,
                 "name": .string(plan.name),
                 "notes": plan.notes.map(AnyJSON.string) ?? .null,
                 "targets": AnyJSON(plan.targets),
                 "meals": AnyJSON(plan.meals),
-                "is_active": .bool(plan.isActive),
             ]
+            if !plan.isActive { edit["is_active"] = .bool(false) }
             let updated: [DietPlanRow] = try await client.from("diet_plans").update(edit)
                 .eq("id", value: plan.id).execute().value
             if updated.isEmpty {
                 var row = plan
                 row.authorId = userId ?? plan.authorId
+                row.isActive = false
                 try await client.from("diet_plans").insert(row).execute()
             }
+            // Already active: activating again would put a doctor's old plan targets back on the profile.
+            if plan.isActive && updated.first?.isActive != true { try await activateDietPlan(id: plan.id) }
         }
     }
 
-    func activatePlan(id: UUID, userId: UUID) async throws {
-        try await run {
-            try await deactivatePlans(userId: userId, except: id)
-            try await client.from("diet_plans").update(["is_active": true]).eq("id", value: id).execute()
-        }
+    /// Makes this the user's only active plan; a doctor's plan also sets its targets on the profile.
+    func activatePlan(id: UUID) async throws {
+        try await run { try await activateDietPlan(id: id) }
     }
 
-    private func deactivatePlans(userId: UUID, except id: UUID) async throws {
-        try await client.from("diet_plans").update(["is_active": false])
-            .eq("user_id", value: userId).eq("is_active", value: true).neq("id", value: id).execute()
+    private func activateDietPlan(id: UUID) async throws {
+        try await client.rpc("activate_diet_plan", params: ["plan_id": id.uuidString]).execute()
     }
 
     // MARK: Care links (rows are created only by request_patient)
@@ -296,7 +471,7 @@ final class Backend {
 
     /// Doctor only, for an accepted patient; `status` must be pending.
     func sendRecommendation(_ recommendation: RecommendationRow) async throws {
-        try await run { try await client.from("recommendations").insert(recommendation).execute() }
+        try await insertOnce([recommendation], into: "recommendations", retries: recommendationRetries)
     }
 
     /// Applies targets or a plan to the patient's account in one transaction.
@@ -311,6 +486,36 @@ final class Backend {
         }
     }
 
+    // MARK: Saving once
+
+    // What was last sent to each table without a success, so tapping Save again can't store it twice.
+    private let foodLogRetries = RetryMemory<FoodLogRow>()
+    private let customFoodRetries = RetryMemory<CustomFoodRow>()
+    private let workoutRetries = RetryMemory<WorkoutRow>()
+    private let weightRetries = RetryMemory<WeightLogRow>()
+    private let vitalRetries = RetryMemory<VitalLogRow>()
+    private let fluidRetries = RetryMemory<FluidLogRow>()
+    private let symptomRetries = RetryMemory<SymptomLogRow>()
+    private let noteRetries = RetryMemory<ClinicalNoteRow>()
+    private let recommendationRetries = RetryMemory<RecommendationRow>()
+
+    /// Inserts the rows (all or none). A retry of the same rows is sent with the ids of the first attempt; when
+    /// the server already has those, the first attempt was saved and only its reply got lost.
+    @discardableResult
+    private func insertOnce<Row: RetryableEntry & Encodable & Sendable>(
+        _ rows: [Row], into table: String, retries: RetryMemory<Row>
+    ) async throws -> [Row] {
+        guard !rows.isEmpty else { return [] }
+        let (sent, isRetry) = retries.attempt(rows)
+        try await run {
+            do {
+                try await client.from(table).insert(sent).execute()
+            } catch let error as PostgrestError where isRetry && error.code == "23505" {}
+        }
+        retries.succeeded()
+        return sent
+    }
+
     // MARK: Errors
 
     /// Runs one Supabase call and rethrows server failures as `BackendError.message` with the server's text.
@@ -322,6 +527,10 @@ final class Backend {
             let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
             throw BackendError.message(body?.error ?? "Something went wrong. Please try again.")
         } catch let error as PostgrestError {
+            // A table from a migration the server doesn't have yet: PostgREST's text names its schema cache.
+            if error.code == "PGRST205" || error.code == "42P01" {
+                throw BackendError.message("This feature isn't available on the server yet. Please try again later.")
+            }
             throw BackendError.message(error.message)
         } catch let error as AuthError {
             throw BackendError.message(error.message)

@@ -15,10 +15,15 @@ struct SendRecommendationView: View {
 
     init(patient: ProfileRow) {
         self.patient = patient
-        let primary = ConditionCatalog.condition(id: patient.conditions.first ?? "general")
+        let primary = ConditionCatalog.condition(id: ConditionCatalog.primaryId(patient.conditions))
         _targets = State(initialValue: patient.targets)
+        // Sample plans reuse the same food (and id) across meals; list rows need unique ids.
+        var meals = primary.samplePlan
+        for m in meals.indices {
+            for i in meals[m].items.indices { meals[m].items[i].id = UUID() }
+        }
         _plan = State(initialValue: DietPlanDraft(name: "\(primary.name) plan", conditionId: primary.id, notes: "",
-                                                  targets: patient.targets, meals: primary.samplePlan))
+                                                  targets: patient.targets, meals: meals))
     }
 
     var body: some View {
@@ -44,12 +49,19 @@ struct SendRecommendationView: View {
                     Section { InlineError(message: error) { send() } }
                 }
             }
-            .navigationTitle("Recommend")
+            .keyboardDoneButton()
+            .navigationTitle("For \(patient.displayName)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") { send() }.disabled(sending || !canSend)
+                    Button("Send") {
+                        sending = true
+                        Task {
+                            await Keyboard.commit()  // or the patient gets the number from before the last edit
+                            send()
+                        }
+                    }.disabled(sending || !canSend)
                 }
             }
         }
@@ -113,6 +125,7 @@ struct SendRecommendationView: View {
     private func send() {
         guard let doctorId = Backend.shared.userId else {
             error = "You are signed out. Sign in again to send."
+            sending = false
             return
         }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
