@@ -9,8 +9,9 @@ const textFx = fx("fdc_search_text.json");
 const barcodeFx = fx("fdc_search_barcode.json");
 const offFx = fx("off_product.json");
 
+const bearer = (role: string) => `Bearer h.${Buffer.from(JSON.stringify({ role, name: "Zoë?>" })).toString("base64url")}.s`;
 const call = (init: RequestInit, routes: Parameters<typeof fakeFetch>[0]) =>
-  handleFoodSearch(new Request("http://x/food-search", init), { fdcKey: "k", fetchFn: fakeFetch(routes) });
+  handleFoodSearch(new Request("http://x/food-search", { headers: { Authorization: bearer("authenticated") }, ...init }), { fdcKey: "k", fetchFn: fakeFetch(routes) });
 const post = (body: unknown) => ({ method: "POST", body: JSON.stringify(body) });
 
 test("text query returns FDC items", async () => {
@@ -76,4 +77,11 @@ test("bad input, wrong method and upstream failure", async () => {
   const res = await call(post({ query: "rice" }), [{ match: "api.nal.usda.gov", body: {}, status: 500 }]);
   assert.equal(res.status, 502);
   assert.deepEqual(await res.json(), { error: "Food database unavailable" });
+});
+
+test("only signed-in people can search: the app's public key is not enough", async () => {
+  const routes = [{ match: "api.nal.usda.gov", body: textFx }];
+  for (const headers of [{ Authorization: bearer("anon") }, { Authorization: "Bearer junk" }, {}]) {
+    assert.equal((await call({ ...post({ query: "rice" }), headers }, routes)).status, 401);
+  }
 });

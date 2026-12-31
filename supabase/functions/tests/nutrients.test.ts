@@ -80,8 +80,14 @@ test("a product says which nutrients its entry leaves out", () => {
   const branded = { fdcId: 1, description: "SOUP", dataType: "Branded" };
   assert.equal(fdcFoodToItem({ ...branded, foodNutrients: nutrients }).missing, undefined);  // a listed 0 is a real 0
   assert.deepEqual(fdcFoodToItem({ ...branded, foodNutrients: nutrients.slice(0, 2) }).missing, ["saturated fat", "sodium"]);
-  // Measured foods leave out what they don't contain.
-  assert.equal(fdcFoodToItem({ ...branded, dataType: "Foundation", foodNutrients: [] }).missing, undefined);
+  assert.deepEqual(fdcFoodToItem({ ...branded, dataType: "Foundation", foodNutrients: nutrients.slice(0, 2) }).missing, ["saturated fat", "sodium"]);
   assert.deepEqual(offProductToItem("1", { product_name: "Soup", nutriments: { energy_100g: 200, carbohydrates_100g: 5, salt_100g: "0" } })!.missing,
     ["saturated fat"]);
+});
+
+test("a plain food without listed calories gets them from its macros, and says when sodium is unknown", () => {
+  const n = (nutrientId: number, value: number) => ({ nutrientId, value });
+  const beans = fdcFoodToItem({ fdcId: 1, description: "Beans", dataType: "Foundation", foodNutrients: [n(1003, 20), n(1004, 0.9), n(1005, 60)] });
+  assert.equal(beans.per_serving.kcal, 328.1);
+  assert.deepEqual(beans.missing, ["sodium"]);
 });

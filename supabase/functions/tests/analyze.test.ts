@@ -40,6 +40,22 @@ test("usda match scales per 100 g", async () => {
   assert.equal(j.totals.kcal, 247.5);
 });
 
+test("a USDA entry without sodium or carbs uses the AI's numbers for them, not 0", async () => {
+  const [bread] = [{ ...item("Bread", 50), estimate: { ...est, kcal: 130, sodium_mg: 240, carbs_g: 25 } }];
+  const partial = { foods: [{ fdcId: 9, description: "Bread", foodNutrients: [{ nutrientId: 1008, value: 250 }, { nutrientId: 1003, value: 9 }] }] };
+  const j = await (await call(async () => food([bread]), [{ match: "api.nal.usda.gov", body: partial }])).json();
+  assert.deepEqual([j.items[0].source, j.items[0].nutrients.kcal, j.items[0].nutrients.protein_g], ["usda", 125, 4.5]);
+  assert.deepEqual([j.items[0].nutrients.sodium_mg, j.items[0].nutrients.carbs_g], [240, 25]);
+  const noCalories = { foods: [{ fdcId: 9, description: "Bread", foodNutrients: [{ nutrientId: 1003, value: 9 }] }] };
+  const k = await (await call(async () => food([bread]), [{ match: "api.nal.usda.gov", body: noCalories }])).json();
+  assert.deepEqual([k.items[0].source, k.items[0].nutrients.kcal], ["ai_estimate", 130]);
+});
+
+test("a deleted account's leftover token gets no scans", async () => {
+  const claim = claimScanVia("http://s", "k", fakeFetch([{ match: "claim_ai_scan", body: { code: "23503" }, status: 409 }]));
+  assert.equal(await claim(new Request("http://x", { method: "POST" })), "unauthorized");
+});
+
 test("no FDC match falls back to estimate", async () => {
   let n = 0;
   const fetchRoutes = [{ match: "api.nal.usda.gov", get body() { return n++ === 0 ? fdcHit : { foods: [] }; } }];

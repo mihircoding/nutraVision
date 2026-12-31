@@ -8,7 +8,7 @@ const KEYS = Object.keys(ZERO) as (keyof Nutrients)[];
 export type FoodItem = {
   name: string; brand?: string; source: "usda" | "off"; source_ref: string;
   serving_desc: string; serving_grams?: number; per_serving: Nutrients;
-  /** What a packaged product's entry leaves out. Those are 0 in `per_serving`, which the app must not take as "none". */
+  /** What the food's entry leaves out. Those are 0 in `per_serving`, which the app must not take as "none". */
   missing?: string[];
 };
 export type FdcFood = {
@@ -52,9 +52,28 @@ function realKcal(per100: Nutrients): Nutrients {
   return isKj ? { ...per100, kcal: r1(kcal / 4.184) } : per100;
 }
 
+const ENERGY = [1008, 2047, 2048, 1062];
+type FdcNutrients = { nutrientId: number; value?: number }[];
+const hasNutrient = (list: FdcNutrients, ...ids: number[]) =>
+  list.some((n) => ids.includes(n.nutrientId) && typeof n.value === "number");
+const hasMacros = (list: FdcNutrients) => [1003, 1004, 1005].every((id) => hasNutrient(list, id));
+
+/** `estimate` for the nutrients the health verdict needs that a USDA entry leaves out, or null if it lists no calories.
+ *  Otherwise a salty food whose entry has no sodium would show 0 mg. */
+export function fromFdcOr(list: FdcNutrients, grams: number, estimate: Nutrients): Nutrients | null {
+  if (!hasNutrient(list, ...ENERGY) && !hasMacros(list)) return null;
+  const out = scale(fromFdc(list), grams / 100);
+  const ids: [keyof Nutrients, number[]][] = [["protein_g", [1003]], ["carbs_g", [1005]], ["fat_g", [1004]],
+    ["sat_fat_g", [1258]], ["sodium_mg", [1093]], ["fiber_g", [1079]], ["sugar_g", [2000, 1063]]];
+  for (const [key, from] of ids) if (!hasNutrient(list, ...from)) out[key] = r1(estimate[key]);
+  return out;
+}
+
 export function fromFdc(list: { nutrientId: number; value?: number }[]): Nutrients {
   const v = (id: number) => num(list.find((x) => x.nutrientId === id)?.value);
-  const kcal = v(1008) || v(2047) || v(2048) || v(1062) / 4.184;
+  let kcal = v(1008) || v(2047) || v(2048) || v(1062) / 4.184;
+  // Some Foundation foods list no calories at all: work them out rather than show 0.
+  if (!hasNutrient(list, ...ENERGY) && hasMacros(list)) kcal = 4 * v(1003) + 4 * v(1005) + 9 * v(1004);
   return realKcal({
     kcal: r1(kcal), protein_g: r1(v(1003)), carbs_g: r1(v(1005)), fat_g: r1(v(1004)),
     sat_fat_g: r1(v(1258)), sodium_mg: r1(v(1093)), fiber_g: r1(v(1079)), sugar_g: r1(v(2000) || v(1063)),  // 1063: Foundation foods
@@ -113,10 +132,12 @@ export function fdcFoodToItem(food: FdcFood): FoodItem {
     name: food.dataType === "Branded" ? titleCase(food.description) : food.description, source: "usda", source_ref: String(food.fdcId),
     serving_desc: "100 g", serving_grams: 100, per_serving: per100,
   };
-  if (food.dataType === "Branded") {
-    const has = (...ids: number[]) => food.foodNutrients.some((n) => ids.includes(n.nutrientId) && typeof n.value === "number");
-    Object.assign(item, missing({ calories: has(1008, 2047, 2048, 1062), carbs: has(1005), "saturated fat": has(1258), sodium: has(1093) }));
-  }
+  const has = (...ids: number[]) => hasNutrient(food.foodNutrients, ...ids);
+  Object.assign(item, missing({
+    calories: has(...ENERGY) || hasMacros(food.foodNutrients), carbs: has(1005),
+    // Plain foods with next to no fat often list only the total.
+    "saturated fat": has(1258) || (food.dataType !== "Branded" && has(1004) && per100.fat_g < 1), sodium: has(1093),
+  }));
   const brand = food.brandName ?? food.brandOwner;
   if (brand) item.brand = brand;
   if (labeled) {

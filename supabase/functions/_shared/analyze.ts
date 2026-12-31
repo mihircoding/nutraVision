@@ -1,4 +1,4 @@
-import { fromFdc, scale, sum, ZERO } from "./nutrients.ts";
+import { fromFdcOr, sum, ZERO } from "./nutrients.ts";
 import type { Nutrients } from "./nutrients.ts";
 import { searchFdc } from "./fdc.ts";
 import type { FetchFn } from "./fdc.ts";
@@ -70,10 +70,11 @@ export async function handleAnalyzeFood(
   const items: AnalyzedItem[] = await Promise.all(food.items.map(async (it): Promise<AnalyzedItem> => {
     try {
       const [hit] = await searchFdc(it.fdc_query, ["Survey (FNDDS)", "Foundation", "SR Legacy"], deps.fdcKey, deps.fetchFn, 5);
-      if (hit) {
+      const nutrients = hit && fromFdcOr(hit.foodNutrients, it.grams, it.estimate);
+      if (nutrients) {
         return {
           name: it.name, grams: it.grams, confidence: it.confidence, source: "usda",
-          source_ref: String(hit.fdcId), nutrients: scale(fromFdc(hit.foodNutrients), it.grams / 100),
+          source_ref: String(hit.fdcId), nutrients,
         };
       }
     } catch { /* fall through to the AI estimate */ }

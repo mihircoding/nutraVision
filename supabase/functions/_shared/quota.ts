@@ -12,7 +12,8 @@ export function claimScanVia(supabaseUrl: string, anonKey: string, fetchFn: Fetc
       body: "{}",
     });
     if (res.status === 429) return "limit";
-    if (res.status === 401 || res.status === 403) return "unauthorized";
+    // 409: the account was deleted. Its token still works for up to an hour, and there is no row left to count on.
+    if (res.status === 401 || res.status === 403 || res.status === 409) return "unauthorized";
     // Anything else (the migration not applied yet, a database hiccup) shouldn't take scanning down.
     if (!res.ok) console.error("claim_ai_scan failed", res.status, await res.text());
     return "ok";
