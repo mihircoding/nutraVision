@@ -147,7 +147,8 @@ final class ScreenTourTests: XCTestCase {
         let summary = app.buttons["Visit summary"].firstMatch
         if !summary.waitForExistence(timeout: 3) { app.swipeUp() }
         summary.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Average")).firstMatch
+        // Maria's blood sugar line: near the top, since a list only loads the rows on screen.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "% from 70 ")).firstMatch
             .waitForExistence(timeout: 20), "the visit summary is empty")
         snap("28d-patient-visit-summary")
         app.navigationBars["Visit summary"].buttons["Share as PDF"].tap()
