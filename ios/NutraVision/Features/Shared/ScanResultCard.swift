@@ -36,7 +36,8 @@ struct ScanResultCard: View {
             }
             Text("P \(Int(total.proteinG.rounded())) g · C \(Int(total.carbsG.rounded())) g · F \(Int(total.fatG.rounded())) g")
                 .font(.footnote).foregroundStyle(.secondary)
-            VerdictBadge(verdict: app.verdict(name: items.map(\.name).joined(separator: ", "), item: total, day: logDay))
+            VerdictBadge(verdict: app.verdict(name: items.map(\.name).joined(separator: ", "), item: total, day: logDay),
+                         missing: items.flatMap { $0.missing ?? [] })
             Picker("Meal", selection: selectedMeal) {
                 ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
             }

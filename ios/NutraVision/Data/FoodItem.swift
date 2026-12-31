@@ -14,11 +14,13 @@ struct FoodItem: Codable, Equatable, Identifiable {
     var servingDesc: String
     var servingGrams: Double?
     var perServing: Nutrients
+    /// What a packaged product's database entry leaves out: 0 in `perServing`, but really unknown.
+    var missing: [String]? = nil
 
     var id: String { "\(source.rawValue):\(sourceRef)" }
 
     enum CodingKeys: String, CodingKey {
-        case name, brand, source
+        case name, brand, source, missing
         case sourceRef = "source_ref"
         case servingDesc = "serving_desc"
         case servingGrams = "serving_grams"
@@ -37,9 +39,10 @@ struct AnalyzedItem: Codable, Equatable, Identifiable {
     var source: NutrientSource
     var sourceRef: String?
     var nutrients: Nutrients
+    var missing: [String]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, grams, confidence, source, nutrients
+        case name, grams, confidence, source, nutrients, missing
         case sourceRef = "source_ref"
     }
 }
@@ -48,7 +51,8 @@ extension AnalyzedItem {
     /// One labeled serving of a barcode hit, so it uses the same scan card and logging path as a photo item.
     init(product: FoodItem) {
         self.init(name: product.name, grams: product.servingGrams ?? 100, confidence: .high,
-                  source: product.source, sourceRef: product.sourceRef, nutrients: product.perServing)
+                  source: product.source, sourceRef: product.sourceRef, nutrients: product.perServing,
+                  missing: product.missing)
     }
 }
 

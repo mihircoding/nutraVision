@@ -64,7 +64,7 @@ public enum SpokenText {
     private static func n(_ x: Double) -> Int { Int(x.rounded()) }
 
     public static func scanResult(itemNames: [String], total: Nutrients, lowConfidence: Bool,
-                                  verdict: Verdict, conditionName: String?) -> String {
+                                  verdict: Verdict, conditionName: String?, missing: [String] = []) -> String {
         let label = itemNames.count == 1 ? itemNames[0] : "\(itemNames.count) items"
         let what = lowConfidence ? "I think this is " + label : label
         var s = "\(what), about \(n(total.kcal)) calories and \(n(total.proteinG)) grams of protein. \(verdict.level.rawValue)"
@@ -77,6 +77,7 @@ public enum SpokenText {
         if let r = verdict.reasons.first?.text, let f = r.first {
             s += ": " + String(f).lowercased() + String(r.dropFirst())
         }
+        if let note = MissingNutrients.note(missing) { s += ". " + note.dropLast() }
         return s + ". Say add it or skip."
     }
 

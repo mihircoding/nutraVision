@@ -8,6 +8,7 @@ test("fromFdc energy fallbacks and missing fields", () => {
   assert.equal(fromFdc([{ nutrientId: 2047, value: 100 }]).kcal, 100);
   assert.equal(fromFdc([{ nutrientId: 1062, value: 418.4 }]).kcal, 100);
   assert.equal(fromFdc([{ nutrientId: 1008 }]).kcal, 0);
+  assert.equal(fromFdc([{ nutrientId: 1063, value: 15.8 }]).sugar_g, 15.8);
 });
 test("fromOff salt, kJ and strings", () => {
   assert.equal(fromOff({ sodium_100g: 0.4 }).sodium_mg, 400);
@@ -72,4 +73,15 @@ test("a serving that only repeats its weight is shown once", () => {
   const food = { fdcId: 1, description: "OATMEAL", dataType: "Branded", servingSize: 45, servingSizeUnit: "GRM", foodNutrients: [] };
   assert.equal(fdcFoodToItem({ ...food, householdServingFullText: "45 GRM" }).serving_desc, "45 g");
   assert.equal(fdcFoodToItem({ ...food, householdServingFullText: "1 packet" }).serving_desc, "1 packet (45 g)");
+});
+
+test("a product says which nutrients its entry leaves out", () => {
+  const nutrients = [1008, 1005, 1258, 1093].map((nutrientId) => ({ nutrientId, value: 0 }));
+  const branded = { fdcId: 1, description: "SOUP", dataType: "Branded" };
+  assert.equal(fdcFoodToItem({ ...branded, foodNutrients: nutrients }).missing, undefined);  // a listed 0 is a real 0
+  assert.deepEqual(fdcFoodToItem({ ...branded, foodNutrients: nutrients.slice(0, 2) }).missing, ["saturated fat", "sodium"]);
+  // Measured foods leave out what they don't contain.
+  assert.equal(fdcFoodToItem({ ...branded, dataType: "Foundation", foodNutrients: [] }).missing, undefined);
+  assert.deepEqual(offProductToItem("1", { product_name: "Soup", nutriments: { energy_100g: 200, carbohydrates_100g: 5, salt_100g: "0" } })!.missing,
+    ["saturated fat"]);
 });

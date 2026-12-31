@@ -275,7 +275,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         discardAfter60s()
         speak(SpokenText.scanResult(itemNames: items.map(\.name), total: total,
                                     lowConfidence: items.contains { $0.confidence == .low },
-                                    verdict: verdict, conditionName: primaryConditionName))
+                                    verdict: verdict, conditionName: primaryConditionName,
+                                    missing: items.flatMap { $0.missing ?? [] }))
     }
 
     private func discard() {

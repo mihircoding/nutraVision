@@ -86,7 +86,8 @@ struct FoodDetailView: View {
                 NutritionLabel(nutrients: total)
             }
             Section("Fit for you") {
-                VerdictBadge(verdict: app.verdict(name: item.name, item: total, day: logDay))
+                VerdictBadge(verdict: app.verdict(name: item.name, item: total, day: logDay),
+                             missing: item.missing ?? [])
             }
             Section {
                 if let error {

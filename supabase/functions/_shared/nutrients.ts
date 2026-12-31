@@ -8,6 +8,8 @@ const KEYS = Object.keys(ZERO) as (keyof Nutrients)[];
 export type FoodItem = {
   name: string; brand?: string; source: "usda" | "off"; source_ref: string;
   serving_desc: string; serving_grams?: number; per_serving: Nutrients;
+  /** What a packaged product's entry leaves out. Those are 0 in `per_serving`, which the app must not take as "none". */
+  missing?: string[];
 };
 export type FdcFood = {
   fdcId: number; description: string; dataType?: string; brandName?: string; brandOwner?: string;
@@ -55,7 +57,7 @@ export function fromFdc(list: { nutrientId: number; value?: number }[]): Nutrien
   const kcal = v(1008) || v(2047) || v(2048) || v(1062) / 4.184;
   return realKcal({
     kcal: r1(kcal), protein_g: r1(v(1003)), carbs_g: r1(v(1005)), fat_g: r1(v(1004)),
-    sat_fat_g: r1(v(1258)), sodium_mg: r1(v(1093)), fiber_g: r1(v(1079)), sugar_g: r1(v(2000)),
+    sat_fat_g: r1(v(1258)), sodium_mg: r1(v(1093)), fiber_g: r1(v(1079)), sugar_g: r1(v(2000) || v(1063)),  // 1063: Foundation foods
   });
 }
 
@@ -96,6 +98,12 @@ export function titleCase(s: string): string {
   return s.toLowerCase().replace(/(^|[^a-z0-9'])([a-z])/g, (_, p, c) => p + c.toUpperCase());
 }
 
+/** The names of the nutrients the health verdict needs that `has` doesn't find. */
+function missing(has: Record<string, boolean>): { missing?: string[] } {
+  const names = Object.keys(has).filter((name) => !has[name]);
+  return names.length ? { missing: names } : {};
+}
+
 export function fdcFoodToItem(food: FdcFood): FoodItem {
   const per100 = fromFdc(food.foodNutrients);
   const unit = food.servingSizeUnit?.toLowerCase();
@@ -105,6 +113,10 @@ export function fdcFoodToItem(food: FdcFood): FoodItem {
     name: food.dataType === "Branded" ? titleCase(food.description) : food.description, source: "usda", source_ref: String(food.fdcId),
     serving_desc: "100 g", serving_grams: 100, per_serving: per100,
   };
+  if (food.dataType === "Branded") {
+    const has = (...ids: number[]) => food.foodNutrients.some((n) => ids.includes(n.nutrientId) && typeof n.value === "number");
+    Object.assign(item, missing({ calories: has(1008, 2047, 2048, 1062), carbs: has(1005), "saturated fat": has(1258), sodium: has(1093) }));
+  }
   const brand = food.brandName ?? food.brandOwner;
   if (brand) item.brand = brand;
   if (labeled) {
@@ -126,6 +138,11 @@ export function offProductToItem(code: string, p: OffProduct): FoodItem | null {
     serving_desc: "100 g", serving_grams: 100, per_serving: per100,
   };
   if (p.brands) item.brand = p.brands;
+  const has = (...keys: string[]) => keys.some((k) => p.nutriments?.[k] !== undefined && p.nutriments[k] !== "");
+  Object.assign(item, missing({
+    calories: has("energy-kcal_100g", "energy_100g"), carbs: has("carbohydrates_100g"),
+    "saturated fat": has("saturated-fat_100g"), sodium: has("sodium_100g", "salt_100g"),
+  }));
   if (q > 0) {
     item.serving_desc = p.serving_size ?? `${q} g`;
     item.serving_grams = q;
