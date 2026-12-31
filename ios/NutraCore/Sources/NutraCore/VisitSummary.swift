@@ -38,6 +38,7 @@ public enum VisitSummary {
     if let gain = RapidWeightGain.find(in: input.weights, conditions: input.conditions, now: Date()) {
       flags.insert(gain.flag(format: formatWeight), at: 0)
     }
+    if let loss = RapidWeightLoss.find(in: input.weights, now: Date()) { flags.append(loss.flag(format: formatWeight)) }
     if !flags.isEmpty {
       out.append(Section(title: "To discuss", lines: (flags.filter(\.isUrgent) + flags.filter { !$0.isUrgent }).map(\.text)))
     }

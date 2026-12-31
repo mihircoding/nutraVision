@@ -251,3 +251,5 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N21 (P1) Sudden weight gain.** As a patient with heart disease, CKD or liver disease, log a weight for yesterday, then one 2 kg (5 lb)
   higher for today. **Expect:** a warning to call your doctor, the same text on the Dashboard and at the top of Weight, and an urgent flag in the doctor's list.
   Log yesterday's weight again for today: the flag goes away.
+- [ ] **N22 (P2) Fast weight loss.** As a patient, log 80 kg for 20 days ago and 75 kg for today. **Expect:** the doctor's list shows
+  "Weight down 5.0 kg (6%) in 20 days", and so does the visit summary under "To discuss".

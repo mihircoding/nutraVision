@@ -58,8 +58,8 @@ final class PatientsModel {
             let from = Calendar.current.date(byAdding: .day, value: -6, to: today.start) ?? today.start
             let todayKey = DayKey.key(for: today.start)
             let end = today.end
-            // Further back: the week's first weigh-in is compared with the ones before it.
-            let weightsFrom = today.start.addingTimeInterval(-Double(RapidWeightGain.lookbackDays) * 86_400)
+            // Further back: a new weigh-in is compared with the month before it.
+            let weightsFrom = today.start.addingTimeInterval(-Double(RapidWeightLoss.lookbackDays) * 86_400)
             let weightUnit = UserDefaults.standard.string(forKey: WeightUnit.storageKey).flatMap(WeightUnit.init(rawValue:))
                 ?? .localDefault
             // All patients' weeks at once rather than one request after another.
@@ -91,7 +91,9 @@ final class PatientsModel {
                 // ponytail: goal ignores exercise here (list view); the diary shows the exact figure.
                 let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
                 let gain = RapidWeightGain.find(in: week.weights.map(\.weighIn), conditions: profile.conditions, now: Date())
-                let weightFlags: [DoctorFlag] = gain.map { [$0.flag { weightUnit.format(kg: $0) }] } ?? []
+                let loss = RapidWeightLoss.find(in: week.weights.map(\.weighIn), now: Date())
+                let weightFlags: [DoctorFlag] = [gain?.flag { weightUnit.format(kg: $0) }, loss?.flag { weightUnit.format(kg: $0) }]
+                    .compactMap { $0 }
                 let flags: [DoctorFlag] = weightFlags + VitalFlags.flags(
                     bloodPressure: week.vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
                     glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
