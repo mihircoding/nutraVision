@@ -37,6 +37,7 @@ private struct PatientWeek: Sendable {
     let vitals: [VitalLogRow]
     let fluids: [FluidLogRow]
     let symptoms: [SymptomLogRow]
+    let weights: [WeightLogRow]
 }
 
 @Observable
@@ -57,6 +58,10 @@ final class PatientsModel {
             let from = Calendar.current.date(byAdding: .day, value: -6, to: today.start) ?? today.start
             let todayKey = DayKey.key(for: today.start)
             let end = today.end
+            // Further back: the week's first weigh-in is compared with the ones before it.
+            let weightsFrom = today.start.addingTimeInterval(-Double(RapidWeightGain.lookbackDays) * 86_400)
+            let weightUnit = UserDefaults.standard.string(forKey: WeightUnit.storageKey).flatMap(WeightUnit.init(rawValue:))
+                ?? .localDefault
             // All patients' weeks at once rather than one request after another.
             let weekByPatient = try await withThrowingTaskGroup(of: (UUID, PatientWeek).self) { group in
                 for id in profiles.map(\.id) {
@@ -66,7 +71,8 @@ final class PatientsModel {
                             // Not best effort: a list without these would silently miss warnings like "Low glucose".
                             vitals: try await Backend.shared.vitals(userId: id, from: from, to: end),
                             fluids: try await Backend.shared.fluids(userId: id, from: from, to: end),
-                            symptoms: try await Backend.shared.symptoms(userId: id, from: from, to: end))
+                            symptoms: try await Backend.shared.symptoms(userId: id, from: from, to: end),
+                            weights: try await Backend.shared.weights(userId: id, from: weightsFrom, to: end))
                         return (id, week)
                     }
                 }
@@ -76,7 +82,7 @@ final class PatientsModel {
             }
             var result: [PatientSummary] = []
             for profile in profiles.sorted(by: { $0.fullName < $1.fullName }) {
-                let week = weekByPatient[profile.id] ?? PatientWeek(logs: [], vitals: [], fluids: [], symptoms: [])
+                let week = weekByPatient[profile.id] ?? PatientWeek(logs: [], vitals: [], fluids: [], symptoms: [], weights: [])
                 let logs = week.logs
                 let byDay = Dictionary(grouping: logs, by: { DayKey.key(for: $0.loggedAt) })
                 let totals: [Nutrients] = byDay.sorted { $0.key < $1.key }.map { $0.value.map(\.total).sum() }
@@ -84,7 +90,9 @@ final class PatientsModel {
                     .sorted { $0.key < $1.key }.map { $0.value.reduce(0) { $0 + $1.ml } }
                 // ponytail: goal ignores exercise here (list view); the diary shows the exact figure.
                 let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
-                let flags: [DoctorFlag] = VitalFlags.flags(
+                let gain = RapidWeightGain.find(in: week.weights.map(\.weighIn), conditions: profile.conditions, now: Date())
+                let weightFlags: [DoctorFlag] = gain.map { [$0.flag { weightUnit.format(kg: $0) }] } ?? []
+                let flags: [DoctorFlag] = weightFlags + VitalFlags.flags(
                     bloodPressure: week.vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
                     glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl)

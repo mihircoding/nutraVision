@@ -18,6 +18,12 @@ struct WeightHistoryView: View {
                     Button("Retry") { Task { await load() } }.buttonStyle(.bordered)
                 }
             }
+            if let gain = RapidWeightGain.find(in: weights.map(\.weighIn), conditions: app.profile?.conditions ?? [], now: Date()) {
+                Section {
+                    Label(gain.advice { unit.format(kg: $0) }, systemImage: "exclamationmark.octagon.fill")
+                        .font(.subheadline).foregroundStyle(Theme.bad)
+                }
+            }
             if loaded && weights.isEmpty && error == nil {
                 ContentUnavailableView("No weigh-ins yet", systemImage: "scalemass",
                                        description: Text("Log your weight to see your trend here."))

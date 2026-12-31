@@ -35,7 +35,9 @@ extension ConditionCatalog {
     switch id {
     case "t2_diabetes", "t1_diabetes": return [diabetes, dietaryGuidelines]
     case "hypertension": return [dash, aha]
-    case "heart_disease": return [aha, dash]
+    case "heart_disease": return [aha, dash,
+      GuidanceSource("Self-Check Plan for Heart Failure Management", "American Heart Association",
+        "https://cpr.heart.org/-/media/files/health-topics/heart-failure/hf-symptom-tracker.pdf")]
     case "high_cholesterol":
       return [GuidanceSource("Cholesterol", "MedlinePlus, National Library of Medicine", "https://medlineplus.gov/cholesterol.html"), aha]
     case "ckd":

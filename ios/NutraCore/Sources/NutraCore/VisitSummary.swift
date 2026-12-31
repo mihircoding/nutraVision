@@ -12,8 +12,9 @@ public enum VisitSummary {
     public var days: Int
     public var bloodPressure: [(systolic: Int, diastolic: Int)] = []
     public var glucose: [(mgDl: Double, context: GlucoseContext)] = []
-    /// Oldest first, in kg.
-    public var weights: [Double] = []
+    /// Oldest first.
+    public var weights: [WeighIn] = []
+    public var conditions: [String] = []
     public var symptoms: [SymptomEntry] = []
     /// One total per day with any food or drink logged. Leave today out: it isn't over.
     public var foodDays: [Nutrients] = []
@@ -30,10 +31,13 @@ public enum VisitSummary {
   /// `formatGlucose` and `formatWeight` write mg/dL and kg values in the reader's units, unit included.
   public static func sections(_ input: Input, formatGlucose: (Double) -> String, formatWeight: (Double) -> String) -> [Section] {
     var out: [Section] = []
-    let flags = VitalFlags.flags(bloodPressure: input.bloodPressure, glucose: input.glucose,
+    var flags = VitalFlags.flags(bloodPressure: input.bloodPressure, glucose: input.glucose,
                                  fluidDays: input.fluidDays, fluidLimitMl: input.fluidLimitMl)
       + SymptomFlags.flags(entries: input.symptoms, days: input.days)
       + PatientFlags.flags(days: input.foodDays, targets: input.targets, dailyGoalKcal: input.targets.kcal)
+    if let gain = RapidWeightGain.find(in: input.weights, conditions: input.conditions, now: Date()) {
+      flags.insert(gain.flag(format: formatWeight), at: 0)
+    }
     if !flags.isEmpty {
       out.append(Section(title: "To discuss", lines: (flags.filter(\.isUrgent) + flags.filter { !$0.isUrgent }).map(\.text)))
     }
@@ -54,9 +58,9 @@ public enum VisitSummary {
 
     var weight = none
     if let first = input.weights.first, let last = input.weights.last {
-      weight = "Latest \(formatWeight(last))"
+      weight = "Latest \(formatWeight(last.kg))"
       if input.weights.count > 1 {
-        let change = last - first
+        let change = last.kg - first.kg
         weight += abs(change) < 0.05 ? ", unchanged since the first weigh-in"
           : ", \(change > 0 ? "up" : "down") \(formatWeight(abs(change))) since the first weigh-in"
       }

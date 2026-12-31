@@ -309,6 +309,8 @@ struct WeightLogRow: Codable, Identifiable, Equatable {
         case weightKg = "weight_kg"
         case healthkitUuid = "healthkit_uuid"
     }
+
+    var weighIn: WeighIn { WeighIn(at: measuredAt, kg: weightKg) }
 }
 
 // MARK: - diet_plans

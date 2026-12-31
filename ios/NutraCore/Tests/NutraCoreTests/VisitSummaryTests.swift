@@ -22,8 +22,8 @@ final class VisitSummaryTests: XCTestCase {
     var input = VisitSummary.Input(days: 30, targets: targets)
     input.bloodPressure = [(150, 95), (130, 85)]
     input.glucose = [(50, .fasting), (150, .afterMeal)]
-    input.weights = [82, 80.5]
     let now = Date(timeIntervalSince1970: 1_780_000_000)
+    input.weights = [WeighIn(at: now, kg: 82), WeighIn(at: now.addingTimeInterval(86_400), kg: 80.5)]
     input.symptoms = [SymptomEntry(time: now, symptoms: [.bloating, .gas], severity: 4),
                       SymptomEntry(time: now, symptoms: [.gas], severity: 6)]
     input.foodDays = [Nutrients(kcal: 1700, proteinG: 80, sodiumMg: 1400), Nutrients(kcal: 1900, proteinG: 100, sodiumMg: 2000)]

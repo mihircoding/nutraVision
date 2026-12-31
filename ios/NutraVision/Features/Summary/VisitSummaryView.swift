@@ -92,7 +92,8 @@ struct VisitReport {
             v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } }
         }
         input.glucose = vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } }
-        input.weights = try await weightRows.map(\.weightKg)
+        input.weights = try await weightRows.map(\.weighIn)
+        input.conditions = profile.conditions
         input.symptoms = try await symptomRows.map(\.entry)
         let drinks = Dictionary(grouping: try await fluidRows, by: { DayKey.key(for: $0.loggedAt) })
         input.fluidDays = drinks.values.map { day in day.reduce(0) { $0 + $1.ml } }
