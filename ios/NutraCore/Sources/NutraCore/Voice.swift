@@ -12,7 +12,7 @@ public enum VoiceCommand: Equatable {
 
     /// Any of these means the food must not be saved.
     private static let refusals: Set<String> = [
-        "skip", "no", "cancel", "nope", "nah", "nevermind", "wrong", "discard", "remove", "delete", "undo", "off",
+        "skip", "no", "cancel", "nope", "nah", "nevermind", "wrong", "discard", "remove", "delete", "undo", "off", "nothing",
     ]
     /// These refuse only next to a word about saving: "I won't add that", but not "I'm not sure" or "I can't hear you".
     private static let negations: Set<String> = [
@@ -31,7 +31,7 @@ public enum VoiceCommand: Equatable {
     /// Voice can't change a portion or leave an ingredient out.
     private static let amounts: Set<String> = [
         "half", "quarter", "third", "twice", "double", "triple", "couple", "servings", "portions",
-        "two", "three", "four", "five", "six", "without", "except",
+        "two", "three", "four", "five", "six", "without", "except", "but", "only", "leave", "less", "more", "some", "most",
     ]
 
     /// Where "scan" is a request, not the thing being refused or added: "cancel the scan", "add this scan".
@@ -42,10 +42,12 @@ public enum VoiceCommand: Equatable {
             guard let before = words[..<i].last(where: {
                 !["the", "this", "that", "a", "my", "want", "to", "last", "previous"].contains($0)
             }) else { return true }
-            if negations.contains(before) { return false }
+            // "Not that. Scan this." and "Skip this. Scan this." are two sentences; "skip this scan" is one.
+            let restarts = more && ["this", "that", "again"].contains(words[i + 1]) && ["this", "that", "it"].contains(words[i - 1])
+            if negations.contains(before) { return restarts }
             switch before {
             case "skip", "cancel", "discard", "remove", "delete", "undo":
-                return words[i - 1] == before && more  // "Skip. Scan this.", but "cancel scan" and "skip this scan" refuse
+                return restarts || words[i - 1] == before && more  // "Skip. Scan this.", but "cancel scan" and "skip this scan" refuse
             case "add", "log":
                 return more && ["this", "that", "it", "again"].contains(words[i + 1])  // "add that. Scan this."
             default:
@@ -81,6 +83,7 @@ public enum VoiceCommand: Equatable {
         for phrase in [["why", "not"], ["no", "problem"], ["no", "worries"]] {
             while let i = words.indices.first(where: { words[$0...].starts(with: phrase) }) { words.removeSubrange(i..<(i + 2)) }
         }
+        if words.starts(with: ["log", "out"]) { return .none }
         // "Did you add it?" and "Should I add it?" don't ask to.
         if let first = words.first, ["did", "should", "have", "has", "was"].contains(first) || words.starts(with: ["can", "i"]) {
             return .none
@@ -109,7 +112,7 @@ public enum VoiceCommand: Equatable {
         // Logging a full portion for "add half" would be wrong. "All three" is everything on the plate.
         let changesAmount = words.indices.contains { i in
             guard amounts.contains(words[i]) || (words[i] != "1" && words[i].allSatisfy(\.isNumber)) else { return false }
-            return !(i > 0 && words[i - 1] == "all") && !words[i...].starts(with: ["quarter", "pounder"])
+            return !(i > 0 && words[i - 1] == "all" && words[i] != "but") && !words[i...].starts(with: ["quarter", "pounder"])
         }
         if changesAmount { return .addAmount }
         let meal = words.last { meals[$0] != nil }.flatMap { meals[$0] }

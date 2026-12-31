@@ -20,7 +20,7 @@ public struct RapidWeightGain: Equatable, Sendable {
   /// Conditions in which the body can hold on to fluid.
   public static let conditionIds: Set<String> = ["heart_disease", "ckd", "liver"]
   /// How far back weigh-ins are needed.
-  public static let lookbackDays = 14
+  public static let lookbackDays = 15
 
   private static let day = 86_400.0
   private static let lb = 0.45359237
@@ -30,14 +30,19 @@ public struct RapidWeightGain: Equatable, Sendable {
     guard !conditionIds.isDisjoint(with: conditions),
           let latest = weighIns.max(by: { $0.at < $1.at }), now.timeIntervalSince(latest.at) <= 7 * day else { return nil }
     // Half a day of slack: nobody steps on the scale at the same minute every morning.
-    func gain(within days: Double, atLeast pounds: Double) -> RapidWeightGain? {
-      let earlier = weighIns.filter { $0.at < latest.at && latest.at.timeIntervalSince($0.at) <= (days + 0.5) * day }
+    func gain(within days: Double, atLeast pounds: Double, apart: Double = 0) -> RapidWeightGain? {
+      let earlier = weighIns.filter {
+        let gap = latest.at.timeIntervalSince($0.at)
+        return gap > apart * day && gap <= (days + 0.5) * day
+      }
       guard let lowest = earlier.min(by: { $0.kg < $1.kg }) else { return nil }
       let kg = latest.kg - lowest.kg
       guard kg >= pounds * lb - 0.01 else { return nil }  // weights are stored rounded
       return RapidWeightGain(kg: kg, days: max(1, Int((latest.at.timeIntervalSince(lowest.at) / day).rounded())))
     }
-    return gain(within: 7, atLeast: 5) ?? gain(within: 1, atLeast: 3)
+    return gain(within: 7, atLeast: 5) 
+      // Meals and clothes add this much between a morning and an evening weigh-in.
+      ?? gain(within: 1, atLeast: 3, apart: 0.5)
   }
 
   private var period: String { days == 1 ? "a day" : "\(days) days" }
@@ -50,6 +55,6 @@ public struct RapidWeightGain: Equatable, Sendable {
   public func advice(format: (Double) -> String) -> String {
     "Your weight went up \(format(kg)) in \(period). With your condition, that can mean your body is holding fluid. "
       + "Call your doctor today, unless they gave you different limits. If you're short of breath at rest, have chest pain, "
-      + "or feel faint or confused, call 911."
+      + "or feel faint or confused, call 911. If one of the weigh-ins is wrong, delete it under Weight."
   }
 }

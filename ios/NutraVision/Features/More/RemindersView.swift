@@ -66,15 +66,19 @@ enum DailyReminder: String, CaseIterable {
         let content = UNMutableNotificationContent()
         content.title = "Time to check again"
         content.body = "Take another reading and log it in NutraVision."
+        content.userInfo = ["setAt": Date().timeIntervalSince1970]
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Double(minutes) * 60, repeats: false)
         let request = UNNotificationRequest(identifier: recheckId(kind), content: content, trigger: trigger)
         return (try? await UNUserNotificationCenter.current().add(request)) != nil
     }
 
-    /// The new reading is fine, so the reminder has done its job.
-    static func cancelRecheck(_ kind: VitalKind) {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [recheckId(kind)])
+    /// A new reading is fine, so the reminder has done its job. One taken before it was set changes nothing.
+    static func cancelRecheck(_ kind: VitalKind, measuredAt: Date) async {
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests().first { $0.identifier == recheckId(kind) }
+        guard let setAt = pending?.content.userInfo["setAt"] as? Double, measuredAt.timeIntervalSince1970 > setAt else { return }
+        center.removePendingNotificationRequests(withIdentifiers: [recheckId(kind)])
     }
 
     /// Turns every reminder off, for when the user signs out or deletes the account.

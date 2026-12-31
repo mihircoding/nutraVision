@@ -163,7 +163,7 @@ struct LogVitalView: View {
     /// Works before saving, and without a connection.
     @ViewBuilder private var recheckReminder: some View {
         if let minutes = recheckMinutes {
-            if let recheckAt {
+            if let recheckAt, recheckAt > Date() {
                 Label("Reminder set for \(recheckAt.formatted(date: .omitted, time: .shortened))", systemImage: "bell.fill")
                     .font(.subheadline)
             } else {
@@ -239,7 +239,7 @@ struct LogVitalView: View {
             defer { saving = false }
             do {
                 try await Backend.shared.insertVital(row)
-                if !needsRecheck { DailyReminder.cancelRecheck(row.kind) }
+                if !needsRecheck { await DailyReminder.cancelRecheck(row.kind, measuredAt: row.measuredAt) }
                 app.vitalsVersion += 1
                 dismiss()
             } catch {

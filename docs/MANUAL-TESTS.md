@@ -246,10 +246,13 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N18 (P2) Reading reminders.** More > **Reminders** > Readings: turn on Blood sugar two minutes from now and lock the phone.
   **Expect:** "Time for a reading", without naming blood sugar.
 - [ ] **N19 (P3) Carbs per meal.** As Maria (diabetes), open the Diary. **Expect:** each meal shows its carbs next to its calories.
+  Quick add 600 kcal with no carbs. **Expect:** that meal says "carbs incomplete".
 - [ ] **N20 (P1) Check again after a low.** Vitals > + > Blood sugar, type 62 mg/dL, tap **Remind me in 15 minutes**, lock the phone.
   **Expect:** the reminder comes after 15 minutes. Do it again, then log 100: no reminder comes.
-- [ ] **N21 (P1) Sudden weight gain.** As a patient with heart disease, CKD or liver disease, log a weight for yesterday, then one 2 kg (5 lb)
-  higher for today. **Expect:** a warning to call your doctor, the same text on the Dashboard and at the top of Weight, and an urgent flag in the doctor's list.
+- [ ] **N21 (P1) Sudden weight gain.** As a patient with heart disease, CKD or liver disease, log a weight for yesterday, then one 3 kg (7 lb)
+  higher for today, once from the + tab. **Expect:** a warning to call your doctor, the same text on the Dashboard and at the top of Weight, and an urgent flag in the doctor's list.
   Log yesterday's weight again for today: the flag goes away.
 - [ ] **N22 (P2) Fast weight loss.** As a patient, log 80 kg for 20 days ago and 75 kg for today. **Expect:** the doctor's list shows
   "Weight down 5.0 kg (6%) in 20 days", and so does the visit summary under "To discuss".
+- [ ] **N23 (P1) Potassium with kidney disease.** Add Chronic kidney disease in Conditions, then search "banana". **Expect:** "Higher in
+  potassium: keep the portion small". Open Hypertension: a red line says not to add potassium-rich foods without asking.

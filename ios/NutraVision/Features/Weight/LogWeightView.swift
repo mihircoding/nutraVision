@@ -60,7 +60,12 @@ struct LogWeightView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving || kg == nil) }
             }
             .alert("Weight up quickly", isPresented: Binding { warning != nil } set: { if !$0 { warning = nil } }) {
-                Button("OK") { dismiss() }
+                Button("OK") {
+                    Task {
+                        await onSaved()
+                        dismiss()
+                    }
+                }
             } message: {
                 Text(warning ?? "")
             }
@@ -107,9 +112,13 @@ struct LogWeightView: View {
                     try await app.saveProfile(profile)
                 }
                 app.weightsVersion += 1
-                await onSaved()
-                warning = await gainWarning(userId: userId)
-                if warning == nil { dismiss() }
+                // Before `onSaved`: from the + tab that closes this form too, and the warning would never be seen.
+                if let text = await gainWarning(userId: userId) {
+                    warning = text
+                } else {
+                    await onSaved()
+                    dismiss()
+                }
             } catch {
                 self.error = error.localizedDescription
             }

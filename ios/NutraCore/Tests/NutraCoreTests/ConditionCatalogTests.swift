@@ -101,6 +101,31 @@ final class ConditionCatalogTests: XCTestCase {
     for food in ["Cherry tomatoes", "Bean sprouts"] { XCTAssertFalse(KeywordFlag.highFodmap.matches(food), food) }
     XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches("Smoked mackerel"))
   }
+  func testKidneyPatientsAreToldAboutPotassium() {
+    for food in ["Bananas, raw", "Orange juice", "Mashed potatoes", "French fries", "Tomato soup", "Black beans", "Medjool dates",
+                 "Spinach, cooked, boiled", "Avocado toast", "Lentil curry"] {
+      XCTAssertTrue(KeywordFlag.highPotassium.matches(food), food)
+    }
+    for food in ["Apples, raw", "Green beans", "Spinach, raw", "Orange bell pepper", "Mandarin oranges", "White rice", "Potato bread",
+                 "Apricots, canned", "Updated recipe"] {
+      XCTAssertFalse(KeywordFlag.highPotassium.matches(food), food)
+    }
+    let banana = HealthVerdict.evaluate(name: "Banana", item: Nutrients(kcal: 105, carbsG: 27, fiberG: 3), targets: .defaults,
+                                        dailyGoalKcal: 2000, consumed: .zero, conditionIds: ["hypertension", "ckd"])
+    XCTAssertEqual(banana.level, .moderation)
+    XCTAssertEqual(banana.reasons.first?.text, "Higher in potassium: keep the portion small")
+    for meal in ConditionCatalog.condition(id: "ckd").samplePlan {
+      for item in meal.items { XCTAssertFalse(KeywordFlag.highPotassium.matches(item.name), "our own kidney plan: \(item.name)") }
+    }
+  }
+  func testPotassiumAdviceIsTakenBackForKidneyDisease() {
+    for id in ["hypertension", "heart_disease"] {
+      XCTAssertNotNil(ConditionCatalog.potassiumWarning(for: id, profileConditions: ["ckd", id]), id)
+      XCTAssertNil(ConditionCatalog.potassiumWarning(for: id, profileConditions: [id]), id)
+    }
+    XCTAssertNil(ConditionCatalog.potassiumWarning(for: "ckd", profileConditions: ["ckd"]))
+    XCTAssertNil(ConditionCatalog.potassiumWarning(for: "celiac", profileConditions: ["ckd"]))
+  }
   func testCommonFoodsTheKeywordsUsedToMiss() {
     for food in ["Danish pastries", "Blueberry muffin", "Hamburger bun", "Toast with jam", "Pita", "Baguette", "Flour tortillas"] {
       XCTAssertTrue(KeywordFlag.gluten.matches(food), food)

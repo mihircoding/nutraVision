@@ -47,7 +47,17 @@ func testVagueWordsNeitherSaveNorDiscard() {
   }
   XCTAssertEqual(VoiceCommand.parse("add it without the rice"), .addAmount)
 }
+func testPartOfAPlateIsNeverSavedAsTheWhole() {
+  for s in ["add everything but the fries", "add all but the rice", "leave out the fries and add it", "add only the rice", "add some of it"] {
+    XCTAssertEqual(VoiceCommand.parse(s), .addAmount, s)
+  }
+  XCTAssertEqual(VoiceCommand.parse("add nothing"), .skip)
+  XCTAssertEqual(VoiceCommand.parse("log out"), .none)
+  XCTAssertEqual(VoiceCommand.parse("just add it"), .add(nil))
+}
 func testTwoCommandsInOneBreath() {
+  for s in ["not that scan this", "Skip this. Scan this."] { XCTAssertEqual(VoiceCommand.parse(s), .scan, s) }
+  for s in ["skip this scan", "cancel that scan", "don't scan this"] { XCTAssertEqual(VoiceCommand.parse(s), .skip, s) }
   for s in ["Add it and scan this", "Yes. Scan this.", "add that, scan this"] { XCTAssertEqual(VoiceCommand.parse(s), .addThenScan(nil), s) }
   XCTAssertEqual(VoiceCommand.parse("Add it to lunch. Scan this."), .addThenScan(.lunch))
   XCTAssertEqual(VoiceCommand.parse("Add half and scan this"), .addAmount)

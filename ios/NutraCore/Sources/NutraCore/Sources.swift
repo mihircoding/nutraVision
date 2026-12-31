@@ -42,7 +42,9 @@ extension ConditionCatalog {
       return [GuidanceSource("Cholesterol", "MedlinePlus, National Library of Medicine", "https://medlineplus.gov/cholesterol.html"), aha]
     case "ckd":
       return [GuidanceSource("Healthy Eating for Adults with Chronic Kidney Disease", "NIDDK, National Institutes of Health",
-        "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease")]
+        "https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease"),
+        GuidanceSource("Potassium: Tips for People with Chronic Kidney Disease", "NIDDK, National Institutes of Health",
+        "https://www.niddk.nih.gov/-/media/Files/Health-Information/Health-Professionals/Kidney-Disease/PotassiumTipsforPeopleCKD_EN.pdf")]
     case "liver":
       return [GuidanceSource("Eating, Diet, & Nutrition for Cirrhosis", "NIDDK, National Institutes of Health",
         "https://www.niddk.nih.gov/health-information/liver-disease/cirrhosis/eating-diet-nutrition")]

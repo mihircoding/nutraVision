@@ -20,6 +20,8 @@ final class WeightGainTests: XCTestCase {
   func testSlowGainOldWeighInsAndRecoveryAreNot() {
     XCTAssertNil(find([(6, 80), (0, 81.5)]), "3 lb takes a day, not a week")
     XCTAssertNil(find([(1, 80), (0, 81.2)]))
+    XCTAssertNil(find([(0.4, 80), (0, 81.5)]), "morning and evening of one day")
+    XCTAssertNotNil(find([(0.4, 80), (0, 82.5)]), "5 lb counts even then")
     XCTAssertNil(find([(10, 80), (0, 84)]), "nothing within a week to compare with")
     XCTAssertNil(find([(9, 80), (8, 83)]), "the newest is over a week old")
     XCTAssertNil(find([(4, 80), (2, 83), (0, 80.4)]), "down again")

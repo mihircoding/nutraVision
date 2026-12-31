@@ -1,7 +1,7 @@
 import Foundation
 
 public enum KeywordFlag: Sendable {
-  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol, rawShellfish
+  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol, rawShellfish, highPotassium
 
   // ponytail: word-start keyword match — misses unnamed ingredients and fused compounds like "wholewheat".
   public var keywords: [String] {
@@ -39,6 +39,12 @@ public enum KeywordFlag: Sendable {
               "mead", "ipa", "chardonnay", "merlot", "cabernet", "sauvignon", "riesling", "pinot"]
     case .rawShellfish:
       return []  // all in `matches`
+    case .highPotassium:
+      // Over 200 mg in a small fruit or half a cup, from NIDDK's "Potassium: Tips for People with Chronic Kidney Disease",
+      // and the common dishes made of them. Dates are in `matches`.
+      return ["apricot", "banana", "cantaloupe", "nectarine", "kiwi", "prune", "orange", "raisin", "avocado", "guacamole",
+              "bean", "broccoli", "potato", "fries", "hash brown", "pumpkin", "spinach", "split pea", "lentil", "tomato",
+              "marinara", "salsa", "salt substitute"]
     }
   }
 
@@ -49,7 +55,7 @@ public enum KeywordFlag: Sendable {
     case .gluten: return ["maltodextrin", "maltitol", "pitaya", "bunch", "bunless", "toasted"]
     case .highFodmap: return ["pearl"]
     case .pregnancyAvoid: return ["delici", "delicata", "delight"]
-    case .alcohol, .rawShellfish: return []
+    case .alcohol, .rawShellfish, .highPotassium: return []
     }
   }
 
@@ -63,6 +69,12 @@ public enum KeywordFlag: Sendable {
       return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "lactose free milk", "almond milk",
               "rice milk", "coconut milk", "cherry tomato", "bean sprout"]
     case .eoeTriggers: return ["rice cake"]
+    case .highPotassium:
+      // Canned apricots, tangerines and raw greens are on the sheet's lower list or under its limit.
+      return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "jelly bean", "bean sprout", "apricots canned",
+              "canned apricot", "mandarin orange", "orange roughy", "orange soda", "orange bell pepper", "orange pepper",
+              "peppers bell orange", "peppers sweet orange", "pumpkin spice", "potato starch", "potato bread", "potato bun", "potato roll",
+              "spinach raw", "raw spinach", "baby spinach", "broccoli raw", "raw broccoli"]
     case .pregnancyAvoid, .rawShellfish: return []
     }
   }
@@ -113,6 +125,8 @@ public enum KeywordFlag: Sendable {
       if words.contains("smoked") && Self.contains(words, anyOf: ["fish", "salmon", "trout", "mackerel", "whitefish"]) { return true }
     case .gluten:
       if Self.contains(words, anyOf: ["ale", "lager", "stout", "ipa", "pie"]) { return true }
+    case .highPotassium:
+      if Self.contains(words, anyOf: ["date"]) { return true }
     case .highFodmap, .eoeTriggers:
       break
     }
@@ -159,6 +173,13 @@ public struct Condition: Identifiable, Sendable {
 public enum ConditionCatalog {
   public static func condition(id: String) -> Condition {
     all.first { $0.id == id } ?? all[0]
+  }
+
+  /// Said on a condition's page when its advice is wrong for someone who also has kidney disease; nil otherwise.
+  public static func potassiumWarning(for id: String, profileConditions: [String]) -> String? {
+    guard id != "ckd", profileConditions.contains("ckd"),
+          condition(id: id).recommend.contains(where: { $0.localizedCaseInsensitiveContains("potassium-rich") }) else { return nil }
+    return "You also have kidney disease. Don't add potassium-rich foods unless your kidney doctor or dietitian says to."
   }
 
   /// "No condition" (`general`) only ever stands alone: it is dropped once a real condition is present and
@@ -303,6 +324,7 @@ public enum ConditionCatalog {
         "Salt substitutes (often high in potassium)",
         "High-protein diets without medical guidance",
       ],
+      flag: .highPotassium,
       samplePlan: SamplePlans.ckd),
     Condition(
       id: "liver", name: "Liver disease / cirrhosis", icon: "waveform.path.ecg",

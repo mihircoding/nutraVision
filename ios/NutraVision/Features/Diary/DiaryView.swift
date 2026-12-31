@@ -182,7 +182,7 @@ struct DiaryView: View {
                 Text(meal.title)
                 Spacer()
                 Text(!day.loaded ? "–" : countsCarbs && !rows.isEmpty
-                     ? "\(Int(carbs.rounded())) g carbs · \(Int(kcal.rounded())) kcal" : "\(Int(kcal.rounded())) kcal")
+                     ? "\(rows.contains { $0.total.carbsLookMissing } ? "carbs incomplete" : "\(Int(carbs.rounded())) g carbs") · \(Int(kcal.rounded())) kcal" : "\(Int(kcal.rounded())) kcal")
             }
         }
     }

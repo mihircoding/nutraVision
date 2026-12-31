@@ -49,6 +49,7 @@ public enum HealthVerdict {
       case .highFodmap: add(.caution, "High-FODMAP ingredient")
       case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
       case .eoeTriggers: add(.caution, "Common EoE trigger food")
+      case .highPotassium: add(.caution, "Higher in potassium: keep the portion small")
       case .rawShellfish: add(.bad, "Raw shellfish is risky with liver disease")
       }
     }
@@ -111,6 +112,12 @@ public enum HealthVerdict {
       : out.contains { $0.severity == .caution } ? .moderation : .goodFit
     return Verdict(level: level, reasons: sorted.prefix(2).map { $0.element })
   }
+}
+
+extension Nutrients {
+  /// No carbs, yet more calories than its protein and fat explain: a quick entry with only the calories filled in, say.
+  /// Someone may dose insulin by a meal's carbs, so such a 0 must not be shown as one.
+  public var carbsLookMissing: Bool { carbsG <= 0 && kcal > 4 * proteinG + 9 * fatG + 20 }
 }
 
 /// Nutrients a food's database entry leaves out. They count as 0, so a "Good fit" can be wrong.

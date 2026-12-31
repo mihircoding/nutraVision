@@ -20,6 +20,9 @@ struct ConditionDetailView: View {
             Section {
                 Label(condition.name, systemImage: condition.icon).font(.headline).foregroundStyle(Theme.accent)
                 Text(condition.summary)
+                if let warning = ConditionCatalog.potassiumWarning(for: condition.id, profileConditions: app.profile?.conditions ?? []) {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Theme.bad)
+                }
             }
             Section("Recommended") { ForEach(condition.recommend, id: \.self) { Text($0) } }
             Section("Avoid") { ForEach(condition.avoid, id: \.self) { Text($0) } }
