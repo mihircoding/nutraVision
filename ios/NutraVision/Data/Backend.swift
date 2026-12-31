@@ -69,7 +69,7 @@ final class Backend {
     }
 
     func signOut() async throws {
-        MealReminders.removeAll()  // or the next person on this phone gets them, and a doctor has no screen to stop them
+        DailyReminder.removeAll()  // or the next person on this phone gets them, and a doctor has no screen to stop them
         try await run { try await client.auth.signOut() }
     }
 
@@ -101,7 +101,7 @@ final class Backend {
     /// telling it about the sign-out is expected and ignored.
     func deleteAccount() async throws {
         try await run { try await client.rpc("delete_my_account").execute() }
-        MealReminders.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
+        DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
 

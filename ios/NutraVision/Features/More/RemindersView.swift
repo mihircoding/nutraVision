@@ -2,46 +2,88 @@ import NutraCore
 import SwiftUI
 import UserNotifications
 
-/// Daily local notifications reminding the user to log a meal. Nothing leaves the device.
-enum MealReminders {
-    static let meals: [Meal] = [.breakfast, .lunch, .dinner]
+/// Daily local notifications to log a meal or take a reading. Nothing leaves the device.
+enum DailyReminder: String, CaseIterable {
+    case breakfast, lunch, dinner, bloodPressure, bloodSugar, weight
 
-    static func defaultMinutes(_ meal: Meal) -> Int {
-        switch meal {
-        case .breakfast: return 8 * 60 + 30
-        case .lunch: return 12 * 60 + 30
-        case .dinner: return 19 * 60
-        case .snack: return 15 * 60
+    static let meals: [DailyReminder] = [.breakfast, .lunch, .dinner]
+    static let readings: [DailyReminder] = [.bloodPressure, .bloodSugar, .weight]
+
+    var title: String {
+        switch self {
+        case .breakfast: return Meal.breakfast.title
+        case .lunch: return Meal.lunch.title
+        case .dinner: return Meal.dinner.title
+        case .bloodPressure: return "Blood pressure"
+        case .bloodSugar: return "Blood sugar"
+        case .weight: return "Weight"
         }
     }
 
-    static func enabledKey(_ meal: Meal) -> String { "reminder.\(meal.rawValue).on" }
-    static func minutesKey(_ meal: Meal) -> String { "reminder.\(meal.rawValue).minutes" }
-    private static func id(_ meal: Meal) -> String { "reminder.\(meal.rawValue)" }
+    var defaultMinutes: Int {
+        switch self {
+        case .breakfast: return 8 * 60 + 30
+        case .lunch: return 12 * 60 + 30
+        case .dinner: return 19 * 60
+        case .bloodPressure, .weight: return 7 * 60 + 30
+        case .bloodSugar: return 7 * 60
+        }
+    }
 
-    /// Replaces the meal's pending reminder with one at `minutes` past midnight, or removes it.
-    static func schedule(_ meal: Meal, on: Bool, minutes: Int) async {
+    /// A reading's name stays out of it: notifications show on the lock screen, for anyone to read.
+    private var text: (title: String, body: String) {
+        Self.meals.contains(self)
+            ? ("Time to log \(title.lowercased())", "A quick entry keeps your day on track.")
+            : ("Time for a reading", "Open NutraVision to log it.")
+    }
+
+    var enabledKey: String { "reminder.\(rawValue).on" }
+    var minutesKey: String { "reminder.\(rawValue).minutes" }
+    private var id: String { "reminder.\(rawValue)" }
+
+    /// Replaces the pending reminder with one at `minutes` past midnight, or removes it.
+    func schedule(on: Bool, minutes: Int) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [id(meal)])
+        center.removePendingNotificationRequests(withIdentifiers: [id])
         guard on else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Time to log \(meal.title.lowercased())"
-        content.body = "A quick entry keeps your day on track."
+        content.title = text.title
+        content.body = text.body
         content.sound = .default
         var when = DateComponents()
         when.hour = minutes / 60
         when.minute = minutes % 60
-        let request = UNNotificationRequest(identifier: id(meal), content: content,
+        let request = UNNotificationRequest(identifier: id, content: content,
                                             trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: true))
         try? await center.add(request)
     }
 
+    private static func recheckId(_ kind: VitalKind) -> String { "recheck.\(kind.rawValue)" }
+
+    /// One reminder to measure again, after a dangerous reading. False when notifications are off.
+    static func scheduleRecheck(_ kind: VitalKind, minutes: Int) async -> Bool {
+        guard await requestPermission() else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = "Time to check again"
+        content.body = "Take another reading and log it in NutraVision."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Double(minutes) * 60, repeats: false)
+        let request = UNNotificationRequest(identifier: recheckId(kind), content: content, trigger: trigger)
+        return (try? await UNUserNotificationCenter.current().add(request)) != nil
+    }
+
+    /// The new reading is fine, so the reminder has done its job.
+    static func cancelRecheck(_ kind: VitalKind) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [recheckId(kind)])
+    }
+
     /// Turns every reminder off, for when the user signs out or deletes the account.
     static func removeAll() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: meals.map(id))
-        for meal in meals {
-            UserDefaults.standard.removeObject(forKey: enabledKey(meal))
-            UserDefaults.standard.removeObject(forKey: minutesKey(meal))
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: allCases.map(\.id)
+            + [VitalKind.bloodPressure, .glucose].map(recheckId))
+        for reminder in allCases {
+            UserDefaults.standard.removeObject(forKey: reminder.enabledKey)
+            UserDefaults.standard.removeObject(forKey: reminder.minutesKey)
         }
     }
 
@@ -71,12 +113,15 @@ struct RemindersView: View {
 
     var body: some View {
         Form {
+            Section("Meals") {
+                ForEach(DailyReminder.meals, id: \.self) { ReminderRow(reminder: $0, onDenied: { denied = true }) }
+            }
             Section {
-                ForEach(MealReminders.meals, id: \.self) { meal in
-                    ReminderRow(meal: meal, onDenied: { denied = true })
-                }
+                ForEach(DailyReminder.readings, id: \.self) { ReminderRow(reminder: $0, onDenied: { denied = true }) }
+            } header: {
+                Text("Readings")
             } footer: {
-                Text("Reminders come every day at the time you choose, whether or not you've already logged.")
+                Text("Reminders come every day at the time you choose, whether or not you've already logged. Reading reminders don't say which reading, because others may see your lock screen.")
             }
             if denied {
                 Section {
@@ -91,7 +136,7 @@ struct RemindersView: View {
         .navigationTitle("Reminders")
         // Notifications were turned off in Settings after a reminder was switched on: say why none comes.
         .task {
-            guard MealReminders.meals.contains(where: { UserDefaults.standard.bool(forKey: MealReminders.enabledKey($0)) })
+            guard DailyReminder.allCases.contains(where: { UserDefaults.standard.bool(forKey: $0.enabledKey) })
             else { return }
             denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
         }
@@ -99,16 +144,16 @@ struct RemindersView: View {
 }
 
 private struct ReminderRow: View {
-    let meal: Meal
+    let reminder: DailyReminder
     let onDenied: () -> Void
     @AppStorage private var on: Bool
     @AppStorage private var minutes: Int
 
-    init(meal: Meal, onDenied: @escaping () -> Void) {
-        self.meal = meal
+    init(reminder: DailyReminder, onDenied: @escaping () -> Void) {
+        self.reminder = reminder
         self.onDenied = onDenied
-        _on = AppStorage(wrappedValue: false, MealReminders.enabledKey(meal))
-        _minutes = AppStorage(wrappedValue: MealReminders.defaultMinutes(meal), MealReminders.minutesKey(meal))
+        _on = AppStorage(wrappedValue: false, reminder.enabledKey)
+        _minutes = AppStorage(wrappedValue: reminder.defaultMinutes, reminder.minutesKey)
     }
 
     /// The stored minutes as a time of day, for the picker.
@@ -122,20 +167,20 @@ private struct ReminderRow: View {
     }
 
     var body: some View {
-        Toggle(meal.title, isOn: $on)
+        Toggle(reminder.title, isOn: $on)
             .onChange(of: on) { _, isOn in
                 Task {
-                    if isOn, !(await MealReminders.requestPermission()) {
+                    if isOn, !(await DailyReminder.requestPermission()) {
                         on = false
                         onDenied()
                         return
                     }
-                    await MealReminders.schedule(meal, on: isOn, minutes: minutes)
+                    await reminder.schedule(on: isOn, minutes: minutes)
                 }
             }
         if on {
             DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
-                .onChange(of: minutes) { _, value in Task { await MealReminders.schedule(meal, on: true, minutes: value) } }
+                .onChange(of: minutes) { _, value in Task { await reminder.schedule(on: true, minutes: value) } }
         }
     }
 }

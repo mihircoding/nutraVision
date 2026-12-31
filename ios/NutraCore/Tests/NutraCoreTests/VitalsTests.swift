@@ -62,4 +62,16 @@ final class VitalsTests: XCTestCase {
                    "50% from 70 to 180 (2 of 4 readings), 1 low")
     XCTAssertEqual(ReadingSummary.glucose(mgDl: [100], format: { "\(Int($0))" }), "100% from 70 to 180 (1 of 1 reading)")
   }
+  func testGlucoseByTimeOfDay() {
+    let format: (Double) -> String = { "\(Int($0.rounded()))" }
+    let mixed: [(mgDl: Double, context: GlucoseContext)] = [(140, .fasting), (150, .fasting), (170, .afterMeal), (190, .afterMeal), (100, .bedtime)]
+    XCTAssertEqual(ReadingSummary.glucoseByTime(mixed, format: format),
+                   ["Fasting: average 145 (2 readings)", "1–2 h after a meal: average 180 (2 readings)"], "one bedtime reading is no average")
+    XCTAssertEqual(ReadingSummary.glucoseByTime(Array(mixed.prefix(2)), format: format), [])
+  }
+  func testOnlyDangerousReadingsAreCheckedAgain() {
+    XCTAssertEqual([54, 69, 70, 300].map { GlucoseCategory.classify(mgDl: $0, context: .other).recheckMinutes }, [15, 15, nil, nil])
+    XCTAssertEqual(GlucoseCategory.veryLow.recheckMinutes, 15)
+    XCTAssertEqual(BloodPressureCategory.allCases.filter { $0.recheckMinutes != nil }, [.crisis])
+  }
 }

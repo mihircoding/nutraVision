@@ -25,6 +25,9 @@ public enum BloodPressureCategory: Int, Sendable, Comparable, CaseIterable {
     }
   }
 
+  /// Minutes until measuring again, when the reading calls for it.
+  public var recheckMinutes: Int? { self == .crisis ? 5 : nil }
+
   public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
@@ -69,6 +72,9 @@ public enum GlucoseCategory: Int, Sendable, Comparable {
     case .veryHigh: return "Very high"
     }
   }
+
+  /// Minutes until checking again after treating a low.
+  public var recheckMinutes: Int? { self <= .low ? 15 : nil }
 
   public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
@@ -148,6 +154,17 @@ public enum ReadingSummary {
     let percent = Int((Double(inRange) / Double(readings.count) * 100).rounded())
     return "\(percent)% from \(format(70)) to \(format(180)) (\(inRange) of \(count(readings.count)))"
       + (lows > 0 ? ", \(lows) low" : "")
+  }
+
+  /// "Fasting: average 142 (8 readings)" for each time of day with at least two readings, which shows whether to look at
+  /// the night or at meals. Empty when there is only one such time: the overall line says it already.
+  public static func glucoseByTime(_ readings: [(mgDl: Double, context: GlucoseContext)], format: (Double) -> String) -> [String] {
+    let lines: [String] = GlucoseContext.allCases.compactMap { context in
+      let values = readings.filter { $0.context == context }.map(\.mgDl)
+      guard values.count >= 2 else { return nil }
+      return "\(context.title): average \(format(values.reduce(0, +) / Double(values.count))) (\(count(values.count)))"
+    }
+    return lines.count > 1 ? lines : []
   }
 
   private static func count(_ n: Int) -> String { n == 1 ? "1 reading" : "\(n) readings" }

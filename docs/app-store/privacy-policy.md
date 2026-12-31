@@ -76,7 +76,7 @@ Apple Health data is never used for advertising, sold, or sent to Anthropic. You
 
 ## Reminders
 
-Meal reminders are optional. They're scheduled on your iPhone, and we don't receive your reminder times.
+Reminders for meals and readings are optional. They're scheduled on your iPhone, and we don't receive your reminder times.
 
 ## Withdrawing consent
 

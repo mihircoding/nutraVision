@@ -16,6 +16,9 @@ struct LogVitalView: View {
     @State private var note = ""
     @State private var saving = false
     @State private var error: String?
+    /// When the reminder to measure again comes, once asked for.
+    @State private var recheckAt: Date?
+    @State private var remindersOff = false
 
     init(kind: VitalKind) {
         _kind = State(initialValue: kind)
@@ -100,6 +103,7 @@ struct LogVitalView: View {
                             .font(.subheadline)
                         Button("Change to \(likelyUnit.rawValue)") { unit = likelyUnit }
                         if mgDl != nil { Text(ifUnitIsRight).font(.footnote) }
+                        recheckReminder
                     }
                 } else if let advice {
                     Section {
@@ -108,6 +112,7 @@ struct LogVitalView: View {
                             if let text = advice.text { Text(text).font(.subheadline) }
                         }
                         .accessibilityElement(children: .combine)
+                        recheckReminder
                     }
                 }
 
@@ -120,6 +125,7 @@ struct LogVitalView: View {
                     Section { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
                 }
             }
+            .onChange(of: kind) { recheckAt = nil }
             .navigationTitle("Log \(kind.title.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .keyboardDoneButton()
@@ -139,6 +145,42 @@ struct LogVitalView: View {
                 .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .leading)
+        }
+    }
+
+    /// Only for a reading just taken: the advice is to treat it, then measure again.
+    private var recheckMinutes: Int? {
+        guard date.timeIntervalSinceNow > -30 * 60 else { return nil }
+        switch kind {
+        case .bloodPressure:
+            guard let sys, let dia else { return nil }
+            return BloodPressureCategory.classify(systolic: sys, diastolic: dia).recheckMinutes
+        case .glucose:
+            return mgDl.flatMap { GlucoseCategory.classify(mgDl: $0, context: context).recheckMinutes }
+        }
+    }
+
+    /// Works before saving, and without a connection.
+    @ViewBuilder private var recheckReminder: some View {
+        if let minutes = recheckMinutes {
+            if let recheckAt {
+                Label("Reminder set for \(recheckAt.formatted(date: .omitted, time: .shortened))", systemImage: "bell.fill")
+                    .font(.subheadline)
+            } else {
+                Button("Remind me in \(minutes) minutes", systemImage: "bell") {
+                    let reading = kind
+                    Task {
+                        if await DailyReminder.scheduleRecheck(reading, minutes: minutes) {
+                            recheckAt = Date().addingTimeInterval(Double(minutes) * 60)
+                        } else {
+                            remindersOff = true
+                        }
+                    }
+                }
+                if remindersOff {
+                    Text("Notifications are off for NutraVision, so set a timer instead.").font(.footnote).foregroundStyle(Theme.bad)
+                }
+            }
         }
     }
 
@@ -192,10 +234,12 @@ struct LogVitalView: View {
         }
         saving = true
         error = nil
+        let needsRecheck = recheckMinutes != nil
         Task {
             defer { saving = false }
             do {
                 try await Backend.shared.insertVital(row)
+                if !needsRecheck { DailyReminder.cancelRecheck(row.kind) }
                 app.vitalsVersion += 1
                 dismiss()
             } catch {

@@ -132,7 +132,9 @@ struct GlucoseSummary: View {
     let unit: GlucoseUnit
 
     var body: some View {
-        SummaryLines(week: line(7), month: line(30))
+        SummaryLines(week: line(7), month: line(30), details: ReadingSummary.glucoseByTime(
+            readings.inLast(days: 30).compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
+            format: { unit.format($0) }))
     }
 
     private func line(_ days: Int) -> String? {
@@ -145,12 +147,15 @@ struct GlucoseSummary: View {
 private struct SummaryLines: View {
     let week: String?
     let month: String?
+    /// More about the 30 days.
+    var details: [String] = []
 
     var body: some View {
         if let month {
             VStack(alignment: .leading, spacing: 2) {
                 if let week { Text("Last 7 days: \(week)") }
                 Text("Last 30 days: \(month)")
+                ForEach(details, id: \.self) { Text($0) }
             }
             .font(.footnote).foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)

@@ -43,6 +43,8 @@ struct DiaryView: View {
     private var targets: Targets { subject?.targets ?? app.targets }
     private var addExercise: Bool { (subject ?? app.profile)?.addExerciseKcal == true }
     private var conditionIds: [String] { (subject ?? app.profile)?.conditions ?? [] }
+    /// With diabetes, carbs are planned meal by meal.
+    private var countsCarbs: Bool { conditionIds.contains("t1_diabetes") || conditionIds.contains("t2_diabetes") }
     private var goal: Double { AppModel.goalKcal(targets: targets, addExerciseKcal: addExercise, day: day) }
     private var remaining: Double { goal - day.consumed.kcal }
 
@@ -151,6 +153,7 @@ struct DiaryView: View {
     private func mealSection(_ meal: Meal) -> some View {
         let rows = day.logs.filter { $0.meal == meal }
         let kcal = rows.reduce(0) { $0 + $1.total.kcal }
+        let carbs = rows.reduce(0) { $0 + $1.total.carbsG }
         return Section {
             ForEach(rows) { row in
                 Button { if !readOnly { editing = row } } label: { logRow(row) }
@@ -175,7 +178,12 @@ struct DiaryView: View {
                 }
             }
         } header: {
-            HStack { Text(meal.title); Spacer(); Text(day.loaded ? "\(Int(kcal.rounded())) kcal" : "–") }
+            HStack {
+                Text(meal.title)
+                Spacer()
+                Text(!day.loaded ? "–" : countsCarbs && !rows.isEmpty
+                     ? "\(Int(carbs.rounded())) g carbs · \(Int(kcal.rounded())) kcal" : "\(Int(kcal.rounded())) kcal")
+            }
         }
     }
 

@@ -110,6 +110,11 @@ final class ScreenTourTests: XCTestCase {
                     let question = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Does your meter show mmol/L")).firstMatch
                     XCTAssertTrue(question.waitForExistence(timeout: 5), "a mmol/L number typed as mg/dL isn't questioned")
                     snap("29b-patient-log-glucose-unit")
+                    sugar.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "62")
+                    let done = app.toolbars.buttons["Done"].firstMatch
+                    if done.exists { done.tap() }  // the advice sits under the keyboard
+                    XCTAssertTrue(app.buttons["Remind me in 15 minutes"].waitForExistence(timeout: 5), "no recheck reminder for a low")
+                    snap("29c-patient-log-low-glucose")
                 }
                 app.buttons["Cancel"].tap()
             }

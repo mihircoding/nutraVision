@@ -49,6 +49,7 @@ public enum VisitSummary {
     if let low = sugars.min(), let high = sugars.max(), sugars.count > 1 {
       sugar.append("Lowest \(formatGlucose(low)), highest \(formatGlucose(high))")
     }
+    sugar += ReadingSummary.glucoseByTime(input.glucose, format: formatGlucose)
     out.append(Section(title: "Blood sugar", lines: sugar))
 
     var weight = none

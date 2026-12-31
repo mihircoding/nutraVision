@@ -243,3 +243,8 @@ Say the phrases in G with a scan result on screen.
   the Dashboard, go back and save. **Expect:** your sodium, and the doctor's other targets. *(Fixed.)*
 - [ ] **N17 (P2) Access ends while the chart is open.** As the patient, revoke the doctor who has your chart open; as the doctor, pull to
   refresh. **Expect:** "no longer shares", never "nothing logged". *(Fixed.)*
+- [ ] **N18 (P2) Reading reminders.** More > **Reminders** > Readings: turn on Blood sugar two minutes from now and lock the phone.
+  **Expect:** "Time for a reading", without naming blood sugar.
+- [ ] **N19 (P3) Carbs per meal.** As Maria (diabetes), open the Diary. **Expect:** each meal shows its carbs next to its calories.
+- [ ] **N20 (P1) Check again after a low.** Vitals > + > Blood sugar, type 62 mg/dL, tap **Remind me in 15 minutes**, lock the phone.
+  **Expect:** the reminder comes after 15 minutes. Do it again, then log 100: no reminder comes.
