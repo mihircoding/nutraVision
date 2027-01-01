@@ -1,0 +1,4 @@
+build/
+node_modules
+icons.js
+package-lock.json
