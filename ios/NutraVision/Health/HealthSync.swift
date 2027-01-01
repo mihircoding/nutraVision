@@ -17,21 +17,21 @@ final class HealthSync {
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var importing = false
 
-    /// Bumped when the stored flag changes so views re-read `requested` and `isAuthorized`.
+    /// Bumped when the stored flag changes so views re-read `isConnected` and `canSave`.
     private var requestTick = 0
 
     private var requestedKey: String? { Backend.shared.userId.map { Self.requestedPrefix + $0.uuidString } }
 
-    /// The request sheet has completed for the signed-in user (per user, so a new account must opt in).
-    var requested: Bool {
+    /// The signed-in user has answered Apple's permission sheet (per user, so a new account must opt in). HealthKit never
+    /// says whether reading was allowed: without it, imports just find nothing.
+    var isConnected: Bool {
         _ = requestTick
-        return requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false
+        return Self.isAvailable && (requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false)
     }
 
-    /// Requested, and the user allowed saving at least one type (HealthKit hides read access, so this is the proxy).
-    var isAuthorized: Bool {
-        Self.isAvailable && requested
-            && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
+    /// Connected, and saving at least one type is allowed.
+    var canSave: Bool {
+        isConnected && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
     }
 
     nonisolated static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -63,7 +63,7 @@ final class HealthSync {
     /// and the weights' one only after `adopt` too: the next import doesn't return the same weigh-in again.
     /// It gets the newest imported weigh-in, or nil when weigh-ins were only deleted.
     func importNew(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
-        guard Self.isAvailable, isAuthorized, !importing else { return }
+        guard isConnected, !importing else { return }
         importing = true
         defer { importing = false }
         try await importWorkouts(userId: userId)
@@ -153,12 +153,12 @@ final class HealthSync {
     // MARK: Today (display only)
 
     func todaySteps() async -> Int? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard isConnected else { return nil }
         return await todaySum(.stepCount, unit: .count()).map { Int($0.rounded()) }
     }
 
     func todayActiveKcal() async -> Double? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard isConnected else { return nil }
         return await todaySum(.activeEnergyBurned, unit: .kilocalorie())
     }
 
@@ -174,7 +174,7 @@ final class HealthSync {
     // MARK: Export (best-effort)
 
     func save(_ log: FoodLogRow) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let total = log.total
         let values: [(HKQuantityTypeIdentifier, HKUnit, Double)] = [
             (.dietaryEnergyConsumed, .kilocalorie(), total.kcal),
@@ -204,7 +204,7 @@ final class HealthSync {
     }
 
     func remove(_ logId: UUID) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID,
                                                     allowedValues: [logId.uuidString])
         let types: [HKObjectType] = [HKCorrelationType(.food)] + nutrientTypes.map { $0 as HKObjectType }
@@ -214,7 +214,7 @@ final class HealthSync {
     }
 
     func save(_ weight: WeightLogRow) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let sample = HKQuantitySample(type: HKQuantityType(.bodyMass),
                                       quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: weight.weightKg),
                                       start: weight.measuredAt, end: weight.measuredAt,
