@@ -75,6 +75,7 @@ struct DashboardView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
                         .controlSize(.large)
+                    HowToCard()
                     AppleHealthCard()
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g", loaded: loaded)

@@ -1,0 +1,7 @@
+{
+  "name": "nutravision-how-to",
+  "private": true,
+  "type": "module",
+  "scripts": { "render": "node render.mjs" },
+  "dependencies": { "lucide-static": "1.98.0", "playwright-core": "1.66.1" }
+}
