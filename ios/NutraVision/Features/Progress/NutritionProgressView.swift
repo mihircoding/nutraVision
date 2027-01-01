@@ -1,14 +1,14 @@
 import NutraCore
 import SwiftUI
 
-/// Progress: month calendar, year heatmap and trend charts. A doctor passes the patient's profile as `subject`.
+/// Progress: the analysis screens, then the month calendar or year heatmap. A doctor passes the patient's profile as `subject`.
 /// Wrap in a NavigationStack (PatientTabs and the doctor's patient list do).
 struct NutritionProgressView: View {
     let userId: UUID
     let subject: ProfileRow?
 
     @Environment(AppModel.self) private var app
-    private enum Mode: String, CaseIterable { case month = "Month", year = "Year", trends = "Trends" }
+    private enum Mode: String, CaseIterable { case month = "Month", year = "Year" }
     @State private var appeared = false
     @State private var mode = Mode.month
     /// Any date inside the month (or year) on screen.
@@ -38,24 +38,21 @@ struct NutritionProgressView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                ProgressTools(userId: userId, subject: subject)
                 Picker("View", selection: $mode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                if mode == .trends {
-                    TrendCharts(userId: userId, profile: profile)
+                stepper
+                if let error {
+                    InlineError(message: error) { Task { await load() } }
+                }
+                if loadedRange != visibleRange {
+                    EmptyNote("", loaded: false, failed: error != nil).frame(maxWidth: .infinity, minHeight: 300)
+                } else if mode == .month {
+                    MonthCalendarView(month: anchor, status: status, onSelect: { selected = $0 })
                 } else {
-                    stepper
-                    if let error {
-                        InlineError(message: error) { Task { await load() } }
-                    }
-                    if loadedRange != visibleRange {
-                        EmptyNote("", loaded: false, failed: error != nil).frame(maxWidth: .infinity, minHeight: 300)
-                    } else if mode == .month {
-                        MonthCalendarView(month: anchor, status: status, onSelect: { selected = $0 })
-                    } else {
-                        YearHeatmapView(year: anchor, status: status, onSelect: { selected = $0 })
-                    }
+                    YearHeatmapView(year: anchor, status: status, onSelect: { selected = $0 })
                 }
             }
             .padding()
@@ -99,7 +96,6 @@ struct NutritionProgressView: View {
 
     /// One query per visible range, grouped by local day.
     private func load() async {
-        guard mode != .trends else { return }
         let range = visibleRange
         do {
             let logs = try await Backend.shared.foodLogs(userId: userId, from: range.start, to: range.end)
