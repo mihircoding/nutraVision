@@ -13,7 +13,7 @@ Everything App Store Connect asks for that isn't code. Fill in the `[brackets]`.
 
 **2. Server**
 
-- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0011: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
+- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0012: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
 - [ ] Authentication > **URL Configuration**: add `nutravision://auth/reset`. Authentication > **Emails > SMTP Settings**: add your own email provider, or password reset emails won't reach the public reliably. Name the provider in the privacy policy, in both copies.
 - [ ] Authentication > **Multi-Factor**: turn on TOTP, which doctors' two-step sign-in uses.
 - [ ] Set your own `FDC_API_KEY` (food search) and check that the Anthropic account has credit (photo scans).
@@ -71,8 +71,9 @@ Your own team can test before the website and policy are finished, and without A
 | Health or Wellness Topics | Yes | Calorie tracking and diet advice. Apple rates this 9+ or higher |
 | Medical or Treatment Information | Frequent (suggested) | Guidance for each condition, and what to do about a dangerous blood pressure or blood sugar reading, or a sudden weight gain. Apple rates "Infrequent" 13+ and "Frequent" 16+ |
 | Messaging and Chat | Yes (suggested) | Doctors can send a patient a written recommendation; patients can't reply |
-| User-Generated Content | No | Nothing is shared publicly. Only doctors a patient accepts see their entries |
-| Advertising, Unrestricted Web Access, Social Media | No | |
+| User-Generated Content | Yes | Patients aged 18 or over can post in the community |
+| Social Media | Check | Read Apple's description next to the question; the community may fit it. Pick the 18+ rating yourself if Apple offers a lower one |
+| Advertising, Unrestricted Web Access | No | |
 
 **Promotional text (170):**
 Log food by photo, barcode or search, see whether each food fits your condition, and share your diary with your doctor.
@@ -126,6 +127,8 @@ Before each submission, run `supabase/demo_refresh.sql` so the demo diaries reac
 > - Apple Health is optional: More › Apple Health. The app reads workouts, weight, steps and active energy, and writes the food and weight the user logs.
 > - An account is needed because the diary is stored in it and can be shared with a doctor.
 > - Two-step sign-in (More, doctors only) is optional and off in the demo account.
+> - AI menu scan (+ button > Menu scan): a photo of a restaurant menu goes to Claude in the same way. Which dishes fit is worked out on the phone.
+> - The community is in More › Community and needs a patient account whose birth date is 18 or over. Members agree to guidelines that don't tolerate objectionable content or abusive users before they can read or post. Posts are filtered on the server. Every post and reply has a "..." menu to report it or block its author; three reports hide it automatically. We review reports within 24 hours, remove the content and ban the author. Contact: nutravision7@gmail.com, shown in the app under Community settings.
 > - Privacy policy and support: More › Privacy & data. It's also linked from sign-up.
 > - Account deletion: More › Delete account.
 > - The app does not diagnose or treat anything. It shows nutrition against targets and says "not medical advice" at sign-up, in More and on every condition screen.
@@ -140,10 +143,10 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 | Contact Info › Email Address | Yes | Sign-in |
 | Health & Fitness › Health | Yes | Conditions, diary, readings, symptoms, weight |
 | Health & Fitness › Fitness | Yes | Workouts |
-| User Content › Photos or Videos | Yes | Food photos, sent to Anthropic for analysis and not stored by us |
+| User Content › Photos or Videos | Yes | Photos of food and menus, sent to Anthropic for analysis and not stored by us |
 | Identifiers › User ID | Yes | The account ID stored with every entry |
 | Sensitive Info | Yes | Pregnancy is one of the conditions, and Apple lists it here |
-| User Content › Other User Content | Yes | Free-text notes, custom foods and doctors' notes |
+| User Content › Other User Content | Yes | Free-text notes, custom foods, doctors' notes and community posts |
 | Other Data › Other Data Types | Yes | Birth date, sex, and doctors' specialty and license number |
 | Usage Data › Other Usage Data | Yes | Daily count of AI scans, to apply a limit, and which patients a doctor viewed and when |
 | Device ID, Diagnostics, Location, Financial | No | |
@@ -154,6 +157,7 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 
 ## Likely review questions
 
+- **1.2 (user content):** before you submit, write two or three friendly posts from another account, so the reviewer finds something to report and block. Check reports daily: [COMMUNITY.md](../COMMUNITY.md).
 - **1.4.1 (medical):** sources are cited in the app, and it doesn't diagnose or suggest medicine doses. It does say what to do when a blood pressure or blood sugar reading is dangerous, or weight goes up suddenly, including when to call 911. If asked, explain that the doctor features are for licensed clinicians whose licenses are checked before they can add patients.
 - **5.1.1(i) (privacy policy):** linked in App Store Connect and in the app, under More › Privacy & data and on the sign-up screen.
 - **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Server logs expire later, as the privacy policy says.

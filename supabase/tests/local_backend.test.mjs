@@ -105,6 +105,24 @@ test('food search, barcodes and photo scans answer through the real handlers', a
   assert.equal((await call('POST', '/functions/v1/analyze-food', { body: photo })).status, 401, 'signed-out scans are refused');
 });
 
+test('a menu scan answers through the real handler, counts as a scan, and its dish can go in the diary', async () => {
+  const token = await signIn('maria');
+  const photo = { image_base64: 'AAAA', media_type: 'image/jpeg' };
+  const left = async () => (await call('POST', '/rest/v1/rpc/claim_ai_scan', { token, body: {} })).body;
+  const before = await left();
+  const { status, body } = await call('POST', '/functions/v1/analyze-menu', { token, body: photo });
+  assert.equal(status, 200);
+  assert.deepEqual([body.is_menu, body.restaurant, body.more_dishes, body.dishes.length], [true, 'Test Kitchen', true, 3]);
+  assert.equal(await left(), before - 2, 'the menu and this check each count as one');
+  assert.equal((await call('POST', '/functions/v1/analyze-menu', { body: photo })).status, 401, 'signed-out scans are refused');
+
+  // The row the app saves for a dish: the database has no source of its own for menus, so it is a photo scan.
+  const [dish] = body.dishes;
+  const row = { user_id: MARIA, logged_at: new Date().toISOString(), meal: 'dinner', name: dish.name, brand: body.restaurant,
+    serving_desc: `${dish.grams} g`, serving_grams: dish.grams, servings: 1, ...dish.nutrients, source: 'photo_ai', ai_confidence: dish.confidence };
+  assert.equal((await call('POST', '/rest/v1/food_logs', { token, body: row })).status, 201);
+});
+
 test('errors from the database keep their message', async () => {
   const token = await signIn('doctor');
   const res = await call('POST', '/rest/v1/rpc/request_patient', { token, body: { patient_email: 'nobody@example.com' } });

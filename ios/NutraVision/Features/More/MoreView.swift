@@ -41,12 +41,15 @@ struct MoreView: View {
                                     }
                                 }
                             }
+                            NavigationLink("Community") { CommunityView() }
                             NavigationLink("Weight history") { WeightHistoryView() }
+                            NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
                             NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
                             NavigationLink("Reminders") { RemindersView() }
                             NavigationLink("Conditions") { ConditionLibraryView() }
+                            NavigationLink("Recipes") { RecipesView() }
                             NavigationLink("Diet Plans") { DietPlansView() }
                             #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
@@ -84,7 +87,7 @@ struct MoreView: View {
                     }
                     .disabled(deleting)
                 } footer: {
-                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations and care team links.")
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations, care team links and community posts.")
                 }
                 .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete account and all data", role: .destructive) { deleteAccount() }

@@ -15,7 +15,7 @@
 6. **Secrets and functions:**
    ```
    supabase secrets set ANTHROPIC_API_KEY=... FDC_API_KEY=...
-   supabase functions deploy food-search analyze-food
+   supabase functions deploy food-search analyze-food analyze-menu
    ```
 7. **App config.** Put the project URL, anon key (Project Settings > API) and your signing team in the
    git-ignored `ios/Config.local.xcconfig`:
@@ -60,7 +60,7 @@ On a new project they use `demo1234` (from `supabase/seed.sql`). On the live pro
 
 The code was written without a compiler or device, so the first build and run will surface fix-ups.
 
-- **(a) First Xcode build compiles.** Likeliest spots: Swift Charts `.value(String, ...)` calls in `TrendCharts`.
+- **(a) First Xcode build compiles.** Likeliest spots: Swift Charts `.value(String, ...)` calls in `NutrientTrendCard` and `WeightTrendChart`.
 - **(b) Hands-free scan.**
   - "Scan this" gives a spoken result.
   - The app must not react to its own speech; if it does, tune `echoTail` in `VoiceLoop`.

@@ -147,7 +147,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    calories, missing sodium isn't pointed out, and short barcodes such as those on soda cans aren't found:
 
    ```bash
-   npx supabase functions deploy food-search analyze-food --remote=fhuqvjediuhpjzflskgo --use-api --yes
+   npx supabase functions deploy food-search analyze-food analyze-menu --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
    Then add the new database rule: a verified doctor who changes their name, specialty or license number has to be checked again.
@@ -169,6 +169,13 @@ Do this **before the must-test list** if you haven't since 31 December: several 
 
    ```bash
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
+   ```
+
+   And the community. Without it the app says the community isn't available yet. Reports in it need a daily look:
+   [COMMUNITY.md](COMMUNITY.md).
+
+   ```bash
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0012_community.sql
    ```
 
 ## Meta glasses (optional)
