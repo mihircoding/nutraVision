@@ -23,12 +23,14 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 
 ## Before you publish
 
-6. **Privacy policy.** Accept Supabase's data processing agreement and check that Anthropic's commercial terms cover your account. Then remove `[CONFIRM_DATA_AGREEMENTS]` and fill in `[EFFECTIVE_DATE]`.
-7. **Turn on the website:** repo Settings > Pages > Source: GitHub Actions. Apple requires the privacy and support links to load.
-8. **Supabase settings:** turn off *Write audit logs to the database* (it keeps the emails of deleted accounts), add an email provider (custom SMTP), and add `nutravision://auth/reset` to the redirect URLs. Password reset doesn't work without that last one.
-9. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
-10. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera and voice don't work in a simulator.
-11. **Upload the app from a Mac** with Xcode 26 or later.
+6. **Work through [app-store/submission.md](app-store/submission.md)** in order. Start with Apple's organization account: it takes longest.
+7. **On the Mac,** `scripts/check-release.sh` says what is still missing. Then `scripts/release-to-app-store.sh` builds the app, and with
+   `--upload` sends it to App Store Connect. Nothing is published until you submit it there.
+8. **Try it on a real iPhone:** [TEST-ON-MAC.md](TEST-ON-MAC.md). The camera and voice don't work in a simulator.
+9. **Meta glasses:** the test build and its tests are in [GLASSES.md](GLASSES.md). Don't promise glasses to App Store users yet: Meta's guide
+   still says apps with its SDK can't be published there. Ask Meta.
+10. **Ask a clinician to check the pregnancy limits** (new on 1 January): blood pressure from 160/110 is an emergency, from 140/90 is a call to
+    the doctor the same day, and the blood sugar goals are under 95 before meals, 140 after one hour and 120 after two.
 
 ## Good to know
 

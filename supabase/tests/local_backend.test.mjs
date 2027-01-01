@@ -138,6 +138,8 @@ test('with two-step sign-in on, a password alone reaches no patient', async () =
     assert.equal((await call('GET', `/rest/v1/${table}?select=*`, { token: stolen })).body.length, 0, table);
   }
   assert.equal((await call('GET', `/rest/v1/profiles?select=*&id=eq.${MARIA}`, { token: stolen })).body.length, 0);
+  await call('PATCH', `/rest/v1/profiles?id=eq.${DOCTOR}`, { token: stolen, body: { full_name: 'Someone Else' } });
+  assert.equal(await patients(both.access_token), 5, 'a new name would take away the doctor\'s verification');
   assert.match((await call('POST', '/rest/v1/rpc/request_patient', { token: stolen, body: { patient_email: 'maria@nutravision.demo' } })).body.message, /code first/);
   assert.match((await call('POST', '/rest/v1/rpc/delete_my_account', { token: stolen })).body.message, /code first/);
   assert.equal((await call('DELETE', `/auth/v1/factors/${factor.id}`, { token: stolen })).status, 422, 'nor turn it off');

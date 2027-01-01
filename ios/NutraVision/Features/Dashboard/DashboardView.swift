@@ -21,7 +21,8 @@ struct DashboardView: View {
     @State private var latestSymptom: SymptomLogRow?
 
     /// Conditions where blood pressure or blood sugar is part of routine care.
-    private static let vitalsConditions: Set<String> = ["t1_diabetes", "t2_diabetes", "hypertension", "heart_disease", "ckd"]
+    private static let vitalsConditions: Set<String> = ["t1_diabetes", "t2_diabetes", "hypertension", "heart_disease", "ckd",
+                                                        "pregnancy"]
     private var showsVitals: Bool {
         latestBloodPressure != nil || latestGlucose != nil
             || !Self.vitalsConditions.isDisjoint(with: app.profile?.conditions ?? [])
@@ -179,9 +180,9 @@ struct DashboardView: View {
                 HStack(alignment: .top, spacing: 12) {
                     vitalTile("Blood pressure", latestBloodPressure.flatMap { v in
                         v.systolic.flatMap { s in v.diastolic.map { d in "\(s)/\(d)" } }
-                    }, latestBloodPressure?.bloodPressureCategory.map { ($0.title, $0.color) })
+                    }, latestBloodPressure?.bloodPressureCategory(pregnant: app.profile?.isPregnant ?? false).map { ($0.title, $0.color) })
                     vitalTile("Blood sugar", latestGlucose?.glucoseMgDl.map(glucoseUnit.format),
-                              latestGlucose?.glucoseCategory.map { ($0.title, $0.color) })
+                              latestGlucose?.glucoseCategory(pregnant: app.profile?.isPregnant ?? false).map { ($0.title, $0.color) })
                 }
             }
             .padding(12)

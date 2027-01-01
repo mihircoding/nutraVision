@@ -1,103 +1,67 @@
-# Meta glasses: turning them back on
+# Meta glasses: test build and release
 
-Version 1 ships without Meta glasses support: NutraVision has no Meta app ID, so the glasses can't work for the
+Version 1 ships without Meta glasses support: Meta hasn't approved NutraVision, so the glasses can't work for the
 public, and App Review may reject Bluetooth and Wi-Fi permissions that nothing uses. The code is still here, inside
-`#if canImport(MWDATCore)`. Put the SDK and the settings below back and the glasses return with no Swift edits:
-**Glasses Mode** with its glasses/phone menu, More > Glasses, and the guided setup.
+`#if canImport(MWDATCore)`. A separate test build adds Meta's SDK and brings back **Glasses Mode** with its
+glasses/phone menu, More > Glasses, and the guided setup.
 
-Commit `cf5c95e` is the last one with glasses enabled, if you want to compare.
+## 1. Put the test build on your iPhone
 
-## 1. The SDK, in `ios/project.yml`
-
-Under `packages:`
-
-```yaml
-  MWDAT:
-    url: https://github.com/meta/meta-wearables-dat-ios
-    from: 1.0.0
+```bash
+scripts/install-on-iphone.sh --glasses                # the only connected iPhone
+scripts/install-on-iphone.sh --glasses "My iPhone"    # or pick one
 ```
 
-Under `targets: > NutraVision: > dependencies:`
+It replaces NutraVision on the phone and keeps its data. Run the script without `--glasses` to go back.
 
-```yaml
-      - package: MWDAT
-        product: MWDATCore
-      - package: MWDAT
-        product: MWDATCamera
-```
+You need:
 
-## 2. `ios/NutraVision/Info.plist`
+- What the normal install needs ([INSTALL-ON-IPHONE.md](INSTALL-ON-IPHONE.md)), and **Xcode 26.4 or later**.
+- A **paid** Apple Developer team. A free Apple ID can't sign the Wi-Fi capabilities the glasses camera uses.
+- A **verified** Meta developer account. Since December 9, 2026 Developer Mode needs one
+  ([verification](https://wearables.developer.meta.com/docs/develop/verification/)): verify your identity or business,
+  name a test account, and sign in to the Meta AI app with that account.
 
-Inside the top-level `<dict>`:
+Then follow More > Glasses in the app.
 
-```xml
-	<!-- Meta glasses (DAT SDK): the session is set up over Bluetooth LE (bluetooth-central) and the camera streams
-	     over a Wi-Fi network the glasses host (Local Network + Bonjour here, Hotspot Configuration in the
-	     entitlements). Without these the glasses end the session right after it starts. No external-accessory /
-	     com.meta.ar.wearable: that's the optional Bluetooth Classic path, which App Review ties to MFi. -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>bluetooth-central</string>
-		<string>bluetooth-peripheral</string>
-	</array>
+## 2. What the test build adds
 
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Needed to connect to Meta AI glasses.</string>
-	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Needed to connect to Meta AI glasses.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Lets your phone find and connect to your Meta glasses over Wi-Fi to see through their camera.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_bonjour._tcp</string>
-	</array>
+| File | What it does |
+|---|---|
+| `ios/project-glasses.yml` | `project.yml` plus the SDK, pinned to the version the code was checked against |
+| `ios/GlassesBuild/Info-extra.plist` | Bluetooth, Local Network and `MWDAT` keys, added to the app's `Info.plist` |
+| `ios/GlassesBuild/Entitlements-extra.plist` | Hotspot and Wi-Fi information, added to the app's entitlements |
+| `ios/GlassesBuild/generate.sh` | Merges those (into a git-ignored folder) and makes `NutraVisionGlasses.xcodeproj` |
 
-	<key>MWDAT</key>
-	<dict>
-		<key>AppLinkURLScheme</key>
-		<string>nutravision://</string>
-		<key>MetaAppID</key>
-		<string></string>
-		<key>TeamID</key>
-		<string>$(DEVELOPMENT_TEAM)</string>
-		<!-- A health app: don't let the SDK send Meta usage analytics. -->
-		<key>Analytics</key>
-		<dict>
-			<key>OptOut</key>
-			<true/>
-		</dict>
-	</dict>
-```
+`NutraVision.xcodeproj` stays the App Store project, and each build has its own build folder, so the SDK can't get into
+the App Store build. CI builds both and checks that.
 
-## 3. `ios/NutraVision/NutraVision.entitlements`
+To work in Xcode, run `ios/GlassesBuild/generate.sh` and open `ios/NutraVisionGlasses.xcodeproj`.
 
-Inside the top-level `<dict>`:
+**Updating the SDK:** change `exactVersion` in `project-glasses.yml` and read Meta's
+[changelog](https://github.com/meta/meta-wearables-dat-ios/blob/main/CHANGELOG.md). Don't use features it marks
+experimental: apps that use them can't be published.
 
-```xml
-	<!-- Meta glasses camera: the phone joins a Wi-Fi network the glasses host (as in Meta's CameraAccess sample). -->
-	<key>com.apple.developer.networking.HotspotConfiguration</key>
-	<true/>
-	<key>com.apple.developer.networking.wifi-info</key>
-	<true/>
-```
+## 3. Can the public use it?
 
-## 4. Build
+**With Meta: yes, after review.** Submissions opened in December 2026. Meta's
+[FAQ](https://developers.meta.com/wearables/faq/) says an approved app can be released from the Wearables Developer
+Center, and people can then use it without Developer Mode.
 
-Run `xcodegen` in `ios/` again (the install script and CI do it themselves). Going the other way, from a build with the
-SDK to one without, clean the build folder first: a leftover `MWDATCore.framework` still counts for `canImport`.
+**In the App Store: not confirmed, so don't plan a release around it yet.** Meta's
+[iOS guide](https://wearables.developer.meta.com/docs/develop/dat/build-integration-ios/) still says App Store publishing
+isn't supported, because the SDK uses Apple's ExternalAccessory framework and lacks a privacy manifest, which can get an
+app rejected. SDK 1.2.0 still links that framework and has no privacy manifest. Ask Meta before submitting.
 
-## 5. Meta's side
+(Checked January 1, 2027, from search excerpts of Meta's pages, so read the pages themselves before deciding.)
 
-- **Your own glasses (testing):** leave `MetaAppID` empty, turn on Developer Mode in Meta AI, and follow More > Glasses.
-  Meta now asks for a [verified developer account](https://developers.meta.com/blog/submissions-open-ai-glasses/) for
-  Developer Mode.
-- **The public:** register NutraVision in the [Wearables Developer Center](https://wearables.developer.meta.com), set
-  `MetaAppID` and add `ClientToken` next to it in the `MWDAT` dict (`TeamID` is already there), then submit the
-  integration for Meta's review. As of December 2026 submissions are open, but we found no Meta page confirming that
-  approved apps can be released to everyone. Check that before planning an App Store release around it.
+To apply: register NutraVision in the [Wearables Developer Center](https://wearables.developer.meta.com), set `MetaAppID`
+and add `ClientToken` next to it in `Info-extra.plist` (`TeamID` is already there), then submit it for review.
 
-## 6. Before an App Store release with glasses
+## 4. Before an App Store release with glasses
 
+- Move the SDK, the plist keys and the entitlements into `project.yml`, `Info.plist` and `NutraVision.entitlements`, and
+  remove the checks that keep them out (`ios-device.yml`, `scripts/check-release.sh`, `scripts/release-to-app-store.sh`).
 - The setup screen (`GlassesSetupView`, step 2) tells people to turn on Developer Mode. Remove that step once Meta has
   approved the app.
 - Mention the glasses again in More > Privacy & data, the privacy policy and the App Store listing and review notes.
@@ -112,14 +76,46 @@ Also run section G of [MANUAL-TESTS.md](MANUAL-TESTS.md) through the glasses.
   ticked > **Allow camera in Meta AI** > Allow always > step 4 ticked > **Start Glasses Mode**.
 - [ ] **GL2 (P1) First camera start.** After GL1, the first Glasses Mode start. **Expect:** iOS asks to find devices
   on your Local Network (tap **Allow**) and to join the glasses' Wi-Fi network (tap **Join**); then the live view
-  appears. Deny Local Network instead. **Expect:** "…couldn't join the glasses' Wi-Fi. Turn on Local Network…", not
-  "the glasses ended the session". *(Before this fix the app lacked the Bluetooth LE and Wi-Fi settings the glasses
-  need, and every start ended with "the glasses ended the session".)*
+  appears. Turn Local Network off for NutraVision in iOS Settings and start again. **Expect:** "Local Network is off for
+  NutraVision…". Turn it back on, start again and tap **Cancel** instead of **Join**. **Expect:** "…couldn't join the
+  glasses' Wi-Fi…".
 - [ ] **GL3 (P1) Glasses update.** If Glasses Mode says "Your glasses need an update from Meta AI…", tap **Update
   glasses**. **Expect:** Meta AI opens on the update for your glasses; install it, come back, tap **Try again**, and
   the live picture appears. (Also under More › Glasses › Update the app on your glasses.)
 - [ ] **GL4 (P1) Clear errors.** With the glasses folded or in the case, start Glasses Mode. **Expect:** "Meta AI
   can't reach your glasses…", with **Glasses setup** and **Try again** buttons. It should never say "not connected"
-  when the real problem is approval.
+  when the real problem is approval. Then unfold them but leave them on the table. **Expect:** either it starts, or
+  "you're not wearing your glasses. Put them on…".
 - [ ] **GL5 (P1) Take the glasses off / fold them.** **Expect:** Glasses Mode ends with "Glasses disconnected"
-  and doesn't hang.
+  or "The glasses camera stopped: your glasses were folded or taken off…", and doesn't hang.
+
+### Voice through the glasses
+
+Wear the glasses, have a plate of food and a packaged food ready, and keep the phone **unlocked with Glasses Mode open** (it can be in a
+pocket after GV1). The app can't hear you while it's speaking, or for half a second after.
+
+- [ ] **GV1 (P1) The right microphone.** Start Glasses Mode. **Expect:** "Ready. Say scan this…" in the glasses, and **Listening through**
+  your glasses' name on the phone, not "iPhone". If it says iPhone, check that the glasses are connected in iPhone Settings > Bluetooth.
+- [ ] **GV2 (P1) Scan.** Put the phone in your pocket, look at the food, say "scan this". **Expect:** "Scanning.", then the food, its
+  calories and whether it fits your plan. Do it 10 times at a normal voice and write down how many worked.
+- [ ] **GV3 (P1) Save.** Say "add it to lunch". **Expect:** "Added…", and the food is in the Diary under Lunch, once.
+- [ ] **GV4 (P1) Refuse.** Scan again and say "don't add it". **Expect:** "Skipped.", and nothing new in the Diary. Repeat with "skip" and "no".
+- [ ] **GV5 (P1) Not its own voice.** Scan and stay silent while it talks. **Expect:** it doesn't scan, save or skip by itself.
+- [ ] **GV6 (P1) Other people talking.** Talk to someone for two minutes with no scan waiting. **Expect:** nothing is scanned or saved.
+  Then say "scan this". **Expect:** it works the first time. *(While a scan is waiting, "yes" or "yeah" saves it, whoever you say it to.)*
+- [ ] **GV7 (P1) Noise.** Repeat GV2 and GV3 with a tap running or music on. **Expect:** it may miss you or ask "I'm not sure I heard you",
+  but it must never save food you didn't ask for.
+- [ ] **GV8 (P2) Other phrases.** "What's in this?", "take a picture", "say that again", "how am I doing?", "help", "add it and scan this".
+- [ ] **GV9 (P2) Barcode.** Look at a barcode from about 20 cm, without speaking. **Expect:** "Found a barcode.", then the product.
+- [ ] **GV10 (P2) Change of microphone.** Connect AirPods during Glasses Mode. **Expect:** the phone shows the glasses' name again within seconds.
+- [ ] **GV11 (P2) Interruption.** Take a short phone call, come back to the app. **Expect:** "scan this" works again.
+- [ ] **GV12 (P1) Leave.** Say "stop scanning". **Expect:** the screen closes and the orange microphone dot goes away.
+
+What it understands: **scan this**, take a picture, what's this, what's in this, how many calories is this · **add it**, log it, save it, yes, add
+it to breakfast/lunch/dinner/snack, add it and scan this · **skip**, no, cancel, don't add it · how am I doing, calories left · help, say that again ·
+**stop scanning**, exit. Start "Hey Meta" only for the glasses' own assistant: NutraVision ignores it.
+
+Meta lists a [known problem](https://wearables.developer.meta.com/docs/develop/dat/knownissues/): an iPhone 17 on iOS 26 may get no sound from a
+Bluetooth microphone, which iOS 27 fixes. If GV1 passes but nothing is ever heard, write down your iPhone model and iOS version.
+
+If one fails, send Claude the number, what you said, and the text on the phone under the picture.

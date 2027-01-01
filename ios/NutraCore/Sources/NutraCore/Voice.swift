@@ -2,6 +2,19 @@ import Foundation
 
 public enum VoiceCommand: Equatable {
     case scan, add(Meal?), addThenScan(Meal?), addAmount, whichMeal, skip, status, exit, none
+    /// "How many calories is this?": scans, or repeats the result that is already waiting.
+    case describe
+    case help, repeatLast
+    /// Sounded like "add it", but not surely enough to save food.
+    case unclear
+
+    /// The recognizer leans towards these.
+    public static let phrases = [
+        "scan this", "scan again", "take a picture", "what's this", "what's in this", "how many calories is this",
+        "add it", "log it", "save it", "add it to breakfast", "add it to lunch", "add it to dinner", "add it to snacks",
+        "don't add it", "skip", "skip it", "how am I doing", "calories left", "what can I say", "say that again",
+        "stop scanning", "stop glasses",
+    ]
 
     static func normalize(_ s: String) -> String {
         let mapped = s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").map { c -> Character in
@@ -12,7 +25,7 @@ public enum VoiceCommand: Equatable {
 
     /// Any of these means the food must not be saved.
     private static let refusals: Set<String> = [
-        "skip", "no", "cancel", "nope", "nah", "nevermind", "wrong", "discard", "remove", "delete", "undo", "off", "nothing",
+        "skip", "skipped", "no", "cancel", "nope", "nah", "nevermind", "wrong", "discard", "remove", "delete", "undo", "off", "nothing",
     ]
     /// These refuse only next to a word about saving: "I won't add that", but not "I'm not sure" or "I can't hear you".
     private static let negations: Set<String> = [
@@ -46,7 +59,7 @@ public enum VoiceCommand: Equatable {
             let restarts = more && ["this", "that", "again"].contains(words[i + 1]) && ["this", "that", "it"].contains(words[i - 1])
             if negations.contains(before) { return restarts }
             switch before {
-            case "skip", "cancel", "discard", "remove", "delete", "undo":
+            case "skip", "skipped", "cancel", "discard", "remove", "delete", "undo":
                 return restarts || words[i - 1] == before && more  // "Skip. Scan this.", but "cancel scan" and "skip this scan" refuse
             case "add", "log":
                 return more && ["this", "that", "it", "again"].contains(words[i + 1])  // "add that. Scan this."
@@ -56,13 +69,98 @@ public enum VoiceCommand: Equatable {
         }
     }
 
+    /// Words around a command that don't change it.
+    private static func core(_ text: String) -> String {
+        var words = normalize(text).split(separator: " ").map(String.init)
+        if words.starts(with: ["can", "you"]) || words.starts(with: ["could", "you"]) { words.removeFirst(2) }
+        while let first = words.first, ["hey", "ok", "okay", "please", "now", "um", "uh", "so"].contains(first) { words.removeFirst() }
+        while let last = words.last, ["please", "now"].contains(last) { words.removeLast() }
+        return words.joined(separator: " ")
+    }
+
+    /// What "scan this" turns into over a Bluetooth microphone. Only as the whole sentence: "can this wait?" isn't one.
+    private static let soundsLikeScan: Set<String> = [
+        "can this", "can these", "scanned this", "scanned it", "scans this", "skin this", "scam this", "skim this", "stan this",
+    ]
+    /// Could be "add it" or "log it", but also the end of "look at it" or "I had it": ask, never save.
+    private static let soundsLikeAdd: Set<String> = [
+        "at it", "ad it", "added", "added it", "had it", "edit it", "adding it", "lock it", "logged it", "log in",
+    ]
+    private static let pictures: Set<String> = Set(["a picture", "a photo", "another picture", "another photo"].flatMap { what in
+        ["", " of this", " of it", " of my food", " of the food", " of this food"].map { "take \(what)\($0)" }
+    })
+    /// Nothing that saves food: "add it" may go on with "to lunch" or "no, wait".
+    private static let complete: Set<String> = [
+        "scan", "scan this", "scan it", "scan that", "scan again", "skip", "skip it", "skip this", "skip that",
+        "stop scanning", "stop glasses", "how am i doing", "say that again", "what can i say",
+    ]
+
+    /// True when a sentence still being recognized can be acted on after a shorter silence.
+    public static func isComplete(_ partial: String) -> Bool { complete.contains(core(partial)) }
+
+    /// "Yes" or "yeah, sounds good": an answer only when a scan is waiting.
+    public static func isBareYes(_ text: String) -> Bool {
+        guard case .add = parse(text) else { return false }
+        return !normalize(text).split(separator: " ").contains { ["add", "log", "save", "edit"].contains($0) }
+    }
+
+    /// "Hey Meta, take a picture" is for the glasses' own assistant.
+    private static func isForMeta(_ text: String) -> Bool { (" " + normalize(text) + " ").contains(" hey meta ") }
+
+    /// Picks a command from the recognizer's guesses, best first. Food is saved only on the best guess, and only when
+    /// no other guess says something else about saving.
+    public static func parse(alternatives texts: [String]) -> VoiceCommand {
+        guard let best = texts.first, !texts.contains(where: isForMeta) else { return .none }
+        let command = parse(best)
+        let others = texts.dropFirst().filter { normalize($0) != normalize(best) }
+        switch command {
+        case .add(let meal), .addThenScan(let meal):
+            var otherMeal = false
+            for other in others {
+                switch parse(other) {
+                case .add(let m), .addThenScan(let m): if let m, m != meal { otherMeal = true }
+                case .skip, .addAmount, .whichMeal, .exit: return .unclear
+                default:  // "did you add it", "I'm not at it"
+                    let words = normalize(other).split(separator: " ").map(String.init)
+                    if words.contains(where: { $0 == "add" || $0 == "log" || negations.contains($0) }) { return .unclear }
+                }
+            }
+            return otherMeal ? .whichMeal : command
+        case .none:
+            // Short guesses only: a command found inside a long sentence is probably background talk.
+            let guesses = others.filter { normalize($0).split(separator: " ").count <= 4 }.map(parse).filter { $0 != .none }
+            guard let first = guesses.first else { return .none }
+            let saves = guesses.contains { if case .add = $0 { return true } else { return $0 == .unclear } }
+            switch first {
+            case .scan, .describe, .skip, .status, .help, .repeatLast: return saves ? .unclear : first
+            default: return .unclear
+            }
+        default:
+            return command
+        }
+    }
+
     public static func parse(_ text: String) -> VoiceCommand {
+        if isForMeta(text) { return .none }
+        let whole = core(text)
+        if soundsLikeScan.contains(whole) || pictures.contains(whole) { return .scan }
+        if soundsLikeAdd.contains(whole) { return .unclear }
+        if ["help", "help me", "what can i say", "what do i say", "what can you do"].contains(whole) { return .help }
+        if ["repeat", "repeat it", "repeat that", "say that again", "say it again", "what did you say"].contains(whole) { return .repeatLast }
+        let command = parseSentence(text)
+        // Said to the app by name, so silence would leave the user guessing.
+        let named = ["nutravision", "nutra vision", "nutrivision", "nutri vision"].contains { normalize(text).contains($0) }
+        return command == .none && named ? .help : command
+    }
+
+    private static func parseSentence(_ text: String) -> VoiceCommand {
         let padded = " " + normalize(text) + " "
         let words = padded.split(separator: " ").map(String.init)
         func has(_ phrases: [String]) -> Bool { phrases.contains { padded.contains(" " + $0 + " ") } }
         // "stop scan" only at the end: "Stop. Scan this." asks for a scan.
         if has(["stop glasses", "stop scanning", "stop hands free", "exit"]) || padded.hasSuffix(" stop scan ") { return .exit }
         if has(["how am i doing", "calories left", "remaining"]) { return .status }
+        if has(["how many calories"]), has(["left", "today", "have i", "did i", "do i have"]) { return .status }
         if let i = scanRequest(words) {
             // Two commands in one breath: "Add it. Scan this." must not lose the food.
             switch answer(Array(words[..<i])) {
@@ -73,6 +171,8 @@ public enum VoiceCommand: Equatable {
             }
         }
         if has(["what is this", "what's this", "what am i eating"]) { return .scan }
+        if has(["what is in this", "what's in this", "whats in this"]) || padded.hasSuffix(" how many calories ")
+            || has(["how many calories"]) && has(["this", "in it"]) { return .describe }
         return answer(words)
     }
 
@@ -84,6 +184,15 @@ public enum VoiceCommand: Equatable {
             while let i = words.indices.first(where: { words[$0...].starts(with: phrase) }) { words.removeSubrange(i..<(i + 2)) }
         }
         if words.starts(with: ["log", "out"]) { return .none }
+        // "Add it two lunch" and "add it to launch" are how "add it to lunch" can be heard.
+        for i in words.indices.dropFirst().dropLast() where ["it", "that", "this"].contains(words[i - 1]) {
+            guard ["to", "two", "2", "too", "for", "four", "4"].contains(words[i]) else { continue }
+            let next = ["launch": "lunch", "diner": "dinner"][words[i + 1]] ?? words[i + 1]
+            if ["breakfast", "lunch", "dinner"].contains(next) {
+                words[i] = "to"
+                words[i + 1] = next
+            }
+        }
         // "Did you add it?" and "Should I add it?" don't ask to.
         if let first = words.first, ["did", "should", "have", "has", "was"].contains(first) || words.starts(with: ["can", "i"]) {
             return .none
@@ -121,10 +230,20 @@ public enum VoiceCommand: Equatable {
     }
 }
 
+/// Which Bluetooth microphone belongs to the glasses, when AirPods or a car may be connected too.
+public enum GlassesMic {
+    /// `deviceNames` are the glasses' names in Meta AI, for glasses the user renamed.
+    public static func matches(_ port: String, deviceNames: [String] = []) -> Bool {
+        let name = " " + VoiceCommand.normalize(port) + " "
+        return (["meta", "ray ban", "rayban", "oakley"] + deviceNames.map(VoiceCommand.normalize))
+            .contains { !$0.isEmpty && name.contains(" \($0) ") }
+    }
+}
+
 public enum VoiceState: Equatable { case idle, analyzing, awaitingConfirm }
 
 public enum VoiceEffect: Equatable {
-    case captureAndAnalyze, log(Meal?), discard, speak(String), speakStatus, stop
+    case captureAndAnalyze, log(Meal?), discard, speak(String), speakStatus, repeatLast, stop
 }
 
 public enum VoiceFlow {
@@ -140,6 +259,12 @@ public enum VoiceFlow {
         case (.idle, .add), (.idle, .addAmount), (.idle, .whichMeal): return (.idle, [.speak(SpokenText.nothingPending)])
         case (.awaitingConfirm, .skip): return (.idle, [.discard, .speak(SpokenText.skipped)])
         case (.idle, .status), (.awaitingConfirm, .status): return (state, [.speakStatus])
+        case (.idle, .describe): return (.analyzing, [.captureAndAnalyze])
+        case (.awaitingConfirm, .describe), (.awaitingConfirm, .repeatLast), (.idle, .repeatLast): return (state, [.repeatLast])
+        case (.idle, .help): return (state, [.speak(SpokenText.helpIdle)])
+        case (.awaitingConfirm, .help): return (state, [.speak(SpokenText.helpPending)])
+        // Only with a scan waiting: otherwise it's most likely talk that isn't meant for the app.
+        case (.awaitingConfirm, .unclear): return (state, [.speak(SpokenText.unclear)])
         case (.awaitingConfirm, .exit): return (.idle, [.discard, .stop])
         case (_, .exit): return (.idle, [.stop])
         default: return (state, [])
@@ -158,6 +283,20 @@ public enum SpokenText {
     public static let lookUpFailed = "Couldn't look up that barcode. Move it away, then show it again."
     public static let dayNotLoaded = "Today's food hasn't loaded yet, so I can't tell. Try again in a moment."
     public static let addedOnly = "Added."
+    public static let scanning = "Scanning."
+    public static let barcodeFound = "Found a barcode."
+    public static let voiceOff = "Voice commands are off. Check your phone."
+    public static let unclear = "I'm not sure I heard you. Say yes to add it, or skip."
+    public static let helpPending = "You can say add it, add it to lunch, say that again, or skip."
+    // Ends in words that aren't a command, in case the microphone catches the end of it.
+    public static let helpIdle =
+        "Say scan this to scan your food, or how am I doing to hear your day. To leave, say stop scanning when you're done."
+
+    /// Said once the glasses' picture is there. `otherMic` is the microphone in use when it isn't the glasses'.
+    public static func ready(otherMic: String?) -> String {
+        let mic = otherMic.map { "The glasses' microphone isn't connected, so I'm listening through \($0) instead. " } ?? ""
+        return "Ready. \(mic)Say scan this when you're looking at your food."
+    }
 
     /// A save that failed after another scan took its place, so "add it" can't retry it.
     public static func lostSave(itemNames: [String]) -> String {

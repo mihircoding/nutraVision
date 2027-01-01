@@ -44,6 +44,15 @@ final class AccountDeletionTests: XCTestCase {
             .waitForExistence(timeout: 90), "a wrong code isn't explained")
         enterCode(Self.code(for: secret), then: "Continue")
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the right code didn't open the app")
+
+        openMore("Two-step sign-in")
+        XCTAssertTrue(app.buttons["Turn off"].waitForExistence(timeout: 90))
+        app.buttons["Turn off"].tap()
+        let confirm = app.buttons.matching(identifier: "Turn off")
+        XCTAssertTrue(app.staticTexts["Turn off two-step sign-in?"].waitForExistence(timeout: 10))
+        confirm.element(boundBy: confirm.count - 1).tap()
+        XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 90), "turned off, but the screen still says it's on")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         try deleteAccount()
     }
 

@@ -92,7 +92,7 @@ struct MoreView: View {
                     Text("This can't be undone.")
                 }
                 Section {
-                    Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                    Text("NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text("Version \(Self.version)").font(.footnote).foregroundStyle(.secondary)
                 }

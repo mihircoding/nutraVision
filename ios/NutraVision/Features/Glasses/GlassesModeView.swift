@@ -110,6 +110,9 @@ private struct GlassesModeScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(!loop.hearsVoice ? "Use the Scan button" : loop.transcript.isEmpty ? "Say \u{201C}scan this\u{201D}" : "\u{201C}\(loop.transcript)\u{201D}")
                     .font(.title3)
+                if loop.isRunning, loop.hearsVoice, let mic = loop.micName {
+                    Label("Listening through \(mic)", systemImage: "mic.fill").font(.footnote).foregroundStyle(.secondary)
+                }
                 if !loop.reply.isEmpty { Text(loop.reply).foregroundStyle(.secondary) }
                 if let error = loop.error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
                 if loop.needsSettings {

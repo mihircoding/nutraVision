@@ -22,7 +22,7 @@
    `scripts/configure-ios.sh --supabase-url https://<ref>.supabase.co --anon-key <key> --team <TEAM_ID> --bundle-id <id>`.
 8. **Generate the Xcode project** (Mac): `brew install xcodegen && cd ios && xcodegen`.
 9. **Signing.** The signing team comes from `ios/Config.local.xcconfig` (step 7). Version 1 has no Meta glasses
-   support; [GLASSES.md](GLASSES.md) says how to turn it back on.
+   support; [GLASSES.md](GLASSES.md) has the separate test build.
 10. **Run** on a physical iPhone (the camera and microphone need real hardware) with iOS 17.2 or later.
     The app is iPhone-only and portrait-only.
 

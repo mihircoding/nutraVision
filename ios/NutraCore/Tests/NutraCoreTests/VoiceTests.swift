@@ -73,6 +73,71 @@ func testTheMealRuledOutIsNeverUsed() {
   XCTAssertEqual(VoiceCommand.parse("Add it, not for lunch"), .whichMeal)
   XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .whichMeal) == (.awaitingConfirm, [.speak(SpokenText.whichMeal)]))
 }
+func testMisheardAndNaturalCommands() {
+  for s in ["can this", "Scanned this", "skin this", "hey, can this please", "scan these", "take a picture", "Can you take a photo of this?", "Skipped. Scan this."] {
+    XCTAssertEqual(VoiceCommand.parse(s), .scan, s)
+  }
+  for s in ["What's in this?", "how many calories is this", "How many calories are in this", "how many calories"] { XCTAssertEqual(VoiceCommand.parse(s), .describe, s) }
+  for s in ["how many calories do I have left", "how many calories did I eat this morning"] { XCTAssertEqual(VoiceCommand.parse(s), .status, s) }
+  for s in ["skipped", "skip it"] { XCTAssertEqual(VoiceCommand.parse(s), .skip, s) }
+  for s in ["help", "What can I say?", "NutraVision, do the thing"] { XCTAssertEqual(VoiceCommand.parse(s), .help, s) }
+  for s in ["repeat", "say that again please"] { XCTAssertEqual(VoiceCommand.parse(s), .repeatLast, s) }
+  for s in ["add it two lunch", "add it to launch", "add it for lunch"] { XCTAssertEqual(VoiceCommand.parse(s), .add(.lunch), s) }
+  XCTAssertEqual(VoiceCommand.parse("add two lunch"), .addAmount)
+}
+func testBackgroundTalkDoesNothing() {
+  for s in ["can this wait", "I had it yesterday", "she can help me move", "take a picture of us", "Hey Meta, take a picture", "Hey Meta, add it",
+            "look at it", "how many calories does an egg have", "don't take a picture"] {
+    XCTAssertEqual(VoiceCommand.parse(s), .none, s)
+  }
+}
+func testSoundingLikeAddAsksInsteadOfSaving() {
+  for s in ["at it", "Added", "had it", "ad it", "log in"] { XCTAssertEqual(VoiceCommand.parse(s), .unclear, s) }
+  XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .unclear) == (.awaitingConfirm, [.speak(SpokenText.unclear)]))
+  XCTAssertTrue(VoiceFlow.next(.idle, .unclear) == (.idle, []))
+  XCTAssertTrue(VoiceFlow.next(.analyzing, .unclear) == (.analyzing, []))
+}
+func testAlternatives() {
+  let cases: [([String], VoiceCommand)] = [
+    ([], .none), (["add it"], .add(nil)), (["add it", "edit", "at it", "Add it."], .add(nil)), (["add it to lunch", "add it"], .add(.lunch)),
+    (["add it", "don't add it"], .unclear), (["add it", "did you add it"], .unclear), (["add it", "add half"], .unclear),
+    (["yes", "yes", "no"], .unclear), (["add it to lunch", "add it to dinner"], .whichMeal), (["add it", "add it to dinner"], .whichMeal),
+    (["add it", "hey meta add it"], .none),
+    (["had at", "add it"], .unclear), (["skit", "skip"], .skip), (["skit", "skip", "add it"], .unclear), (["scandal", "scan this"], .scan),
+    (["we were talking", "we could scan this thing tomorrow"], .none), (["existing", "exit"], .unclear), (["don't add it", "add it"], .skip),
+    (["hello there", "hello their"], .none)]
+  for (s, c) in cases { XCTAssertEqual(VoiceCommand.parse(alternatives: s), c, "\(s)") }
+}
+func testOnlyCommandsThatSaveNothingActEarly() {
+  for s in VoiceCommand.phrases + ["Scan this", "skip", "yes", "add it", "log it", "okay scan this"] where VoiceCommand.isComplete(s) {
+    switch VoiceCommand.parse(s) {
+    case .add, .addThenScan, .addAmount, .none: XCTFail(s)
+    default: break
+    }
+  }
+  XCTAssertTrue(VoiceCommand.isComplete("Okay, scan this"))
+  for s in ["add it", "yes", "don't", "scan this no"] { XCTAssertFalse(VoiceCommand.isComplete(s), s) }
+  for s in VoiceCommand.phrases { XCTAssertNotEqual(VoiceCommand.parse(s), .none, s) }
+}
+func testAskingAndRepeatingKeepTheScan() {
+  XCTAssertTrue(VoiceFlow.next(.idle, .describe) == (.analyzing, [.captureAndAnalyze]))
+  for c in [VoiceCommand.describe, .repeatLast] { XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, c) == (.awaitingConfirm, [.repeatLast])) }
+  XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .help) == (.awaitingConfirm, [.speak(SpokenText.helpPending)]))
+  XCTAssertTrue(VoiceFlow.next(.idle, .help) == (.idle, [.speak(SpokenText.helpIdle)]))
+}
+func testBareYes() {
+  for s in ["yeah", "Yes, sounds good"] { XCTAssertTrue(VoiceCommand.isBareYes(s), s) }
+  for s in ["add it", "yes, save it", "no", "hello", "edit"] { XCTAssertFalse(VoiceCommand.isBareYes(s), s) }
+}
+func testReadyNamesAnotherMicrophone() {
+  XCTAssertEqual(SpokenText.ready(otherMic: nil), "Ready. Say scan this when you're looking at your food.")
+  XCTAssertTrue(SpokenText.ready(otherMic: "iPhone").contains("listening through iPhone instead"))
+}
+func testGlassesMic() {
+  for s in ["Ray-Ban Meta", "Ray-Ban | Meta 0A1B", "RB Meta 00K2", "Oakley Meta HSTN"] { XCTAssertTrue(GlassesMic.matches(s), s) }
+  for s in ["Sam's AirPods Pro", "Metal Box", "CAR MULTIMEDIA"] { XCTAssertFalse(GlassesMic.matches(s, deviceNames: ["", "Shades"]), s) }
+  XCTAssertTrue(GlassesMic.matches("Shades", deviceNames: ["Shades"]))
+}
 func testFlow() {
   XCTAssertTrue(VoiceFlow.next(.idle, .scan) == (.analyzing, [.captureAndAnalyze]))
   XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .scan) == (.analyzing, [.discard, .captureAndAnalyze]))

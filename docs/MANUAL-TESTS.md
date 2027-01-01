@@ -135,7 +135,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 
 ## G. Hands-free scan (phone camera and voice)
 
-The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
+The tests that need Meta glasses, and the test build for them, are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
 
 - [ ] **G1 (P1) Straight to the camera.** Dashboard > **Hands-free scan**, then + > **Hands-free scan**. **Expect:**
   no glasses/phone menu and no mention of glasses. The first time, it explains the AI, then iOS asks for Speech
@@ -264,3 +264,5 @@ Say the phrases in G with a scan result on screen.
   Sign out and in again. **Expect:** it asks for the code before any patient shows, and a wrong code is explained. Turn it off again at the end.
 - [ ] **N27 (P1) Who viewed my records.** As the demo doctor, open Maria and her visit summary. As Maria, More > Care Team > Who viewed my
   records. **Expect:** both views, with the doctor's name and the right times.
+- [ ] **N28 (P1) Blood pressure in pregnancy.** With **Pregnancy** among the conditions, log 165/112. **Expect:** it says this is an emergency
+  and to call now. 145/92 says to call today. Without Pregnancy, 165/112 is "High (stage 2)". Delete them afterwards.

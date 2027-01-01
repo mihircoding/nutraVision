@@ -53,6 +53,7 @@ struct ProfileRow: Codable, Identifiable, Equatable {
                   weightKg: weightKg, activity: activity)
     }
 
+    var isPregnant: Bool { conditions.contains("pregnancy") }
     var displayName: String { fullName.isEmpty ? email : fullName }
 
     /// The birth date as written in the profile, whatever this device's time zone.
@@ -389,13 +390,13 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     var pulse: Int?
     var note: String?
 
-    var bloodPressureCategory: BloodPressureCategory? {
+    func bloodPressureCategory(pregnant: Bool) -> BloodPressureCategory? {
         guard let systolic, let diastolic else { return nil }
-        return BloodPressureCategory.classify(systolic: systolic, diastolic: diastolic)
+        return BloodPressureCategory.classify(systolic: systolic, diastolic: diastolic, pregnant: pregnant)
     }
 
-    var glucoseCategory: GlucoseCategory? {
-        glucoseMgDl.map { GlucoseCategory.classify(mgDl: $0, context: glucoseContext ?? .other) }
+    func glucoseCategory(pregnant: Bool) -> GlucoseCategory? {
+        glucoseMgDl.map { GlucoseCategory.classify(mgDl: $0, context: glucoseContext ?? .other, pregnant: pregnant) }
     }
 
     enum CodingKeys: String, CodingKey {

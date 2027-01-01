@@ -33,7 +33,8 @@ public enum VisitSummary {
   public static func sections(_ input: Input, formatGlucose: (Double) -> String, formatWeight: (Double) -> String) -> [Section] {
     var out: [Section] = []
     var flags = VitalFlags.flags(bloodPressure: input.bloodPressure, glucose: input.glucose,
-                                 fluidDays: input.fluidDays, fluidLimitMl: input.fluidLimitMl)
+                                 fluidDays: input.fluidDays, fluidLimitMl: input.fluidLimitMl,
+                                 pregnant: input.conditions.contains("pregnancy"))
       + SymptomFlags.flags(entries: input.symptoms, days: input.days)
       + PatientFlags.flags(days: input.foodDays, targets: input.targets, dailyGoalKcal: input.targets.kcal,
                            mineralLimits: input.mineralLimits)

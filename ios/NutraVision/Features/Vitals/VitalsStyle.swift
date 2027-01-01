@@ -71,6 +71,8 @@ struct CategoryChip: View {
 struct VitalRowView: View {
     let vital: VitalLogRow
     let unit: GlucoseUnit
+    /// The person the reading is from: the limits are lower in pregnancy.
+    let pregnant: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -82,9 +84,9 @@ struct VitalRowView: View {
                 }
             }
             Spacer()
-            if let c = vital.bloodPressureCategory {
+            if let c = vital.bloodPressureCategory(pregnant: pregnant) {
                 CategoryChip(title: c.title, color: c.color)
-            } else if let c = vital.glucoseCategory {
+            } else if let c = vital.glucoseCategory(pregnant: pregnant) {
                 CategoryChip(title: c.title, color: c.color)
             }
         }
@@ -202,23 +204,24 @@ struct BloodPressureChart: View {
     }
 }
 
-/// Glucose readings as dots colored by category, between the 70 and 180 mg/dL lines.
+/// Glucose readings as dots colored by category, between the 70 and 180 (in pregnancy 140) mg/dL lines.
 struct GlucoseChart: View {
     /// Oldest first.
     let readings: [VitalLogRow]
     let unit: GlucoseUnit
+    let pregnant: Bool
 
     var body: some View {
         Chart {
             ForEach(readings) { v in
                 if let mg = v.glucoseMgDl {
                     PointMark(x: .value("Date", v.measuredAt), y: .value(unit.rawValue, unit.value(mg)))
-                        .foregroundStyle(v.glucoseCategory?.color ?? .secondary)
+                        .foregroundStyle(v.glucoseCategory(pregnant: pregnant)?.color ?? .secondary)
                         .symbolSize(30)
                 }
             }
             RuleMark(y: .value("Low", unit.value(70))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.bad.opacity(0.6))
-            RuleMark(y: .value("High", unit.value(180))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.moderation.opacity(0.6))
+            RuleMark(y: .value("High", unit.value(pregnant ? 140 : 180))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.moderation.opacity(0.6))
         }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartXAxis {

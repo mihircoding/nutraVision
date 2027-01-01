@@ -55,6 +55,8 @@ struct LogVitalView: View {
             : "If it really is \(unit.rawValue), this is dangerously high: contact your doctor now, or call 911 if you're vomiting, confused, very drowsy or breathing fast."
     }
 
+    private var pregnant: Bool { app.profile?.isPregnant ?? false }
+
     private var canSave: Bool {
         switch kind {
         case .bloodPressure: return sys != nil && dia != nil && pulseOK
@@ -154,7 +156,7 @@ struct LogVitalView: View {
         switch kind {
         case .bloodPressure:
             guard let sys, let dia else { return nil }
-            return BloodPressureCategory.classify(systolic: sys, diastolic: dia).recheckMinutes
+            return BloodPressureCategory.classify(systolic: sys, diastolic: dia, pregnant: pregnant).recheckMinutes
         case .glucose:
             return mgDl.flatMap { GlucoseCategory.classify(mgDl: $0, context: context).recheckMinutes }
         }
@@ -189,9 +191,13 @@ struct LogVitalView: View {
         switch kind {
         case .bloodPressure:
             guard let sys, let dia else { return nil }
-            let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia)
+            let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia, pregnant: pregnant)
             let text: String?
             switch c {
+            case .crisis where pregnant:
+                text = "In pregnancy this is an emergency, even if you feel well. Call your doctor or midwife now, or go to the hospital. Measure again in 5 minutes, but don't wait for it to call. If you have a severe headache, vision changes, pain in your upper belly, trouble breathing, chest pain or a seizure, call 911."
+            case .stage2 where pregnant:
+                text = "In pregnancy, call your doctor or midwife today about 140/90 or higher. If you have a severe headache, vision changes, pain in your upper belly, trouble breathing or chest pain, call 911 or go to the hospital now."
             case .crisis:
                 text = "Wait 5 minutes and measure again. If it's still over 180/120, contact your doctor now. If you also have chest pain, shortness of breath, back pain, numbness, weakness, trouble speaking or vision changes, call 911."
             case .low:
@@ -202,7 +208,7 @@ struct LogVitalView: View {
             return (c.title, c.color, text)
         case .glucose:
             guard let mgDl else { return nil }
-            let c = GlucoseCategory.classify(mgDl: mgDl, context: context)
+            let c = GlucoseCategory.classify(mgDl: mgDl, context: context, pregnant: pregnant)
             let text: String?
             switch c {
             case .low:
@@ -212,7 +218,7 @@ struct LogVitalView: View {
             case .veryHigh:
                 text = "Follow your care plan. Check for ketones if you've been told to, and contact your doctor if it stays this high. If you're vomiting, confused, very drowsy, breathing fast, or your breath smells fruity, call 911 or go to the emergency room."
             case .inRange, .high:
-                text = nil
+                text = pregnant ? "Usual goals in pregnancy: under \(unit.format(95)) before meals, \(unit.format(140)) one hour after and \(unit.format(120)) two hours after. Follow the ones your care team gave you." : nil
             }
             return (c.title, c.color, text)
         }

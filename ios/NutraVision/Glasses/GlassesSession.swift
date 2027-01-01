@@ -1,5 +1,5 @@
 //
-// Meta glasses camera on DAT SDK 1.1: live frames, Vision food-barcode detection, and photo capture that
+// Meta glasses camera on DAT SDK 1.2: live frames, Vision food-barcode detection, and photo capture that
 // falls back to the latest frame after 3 s. SDK calls mirror Meta's CameraAccess sample (CameraViewModel.swift).
 //
 
@@ -69,7 +69,7 @@ final class GlassesSession: CameraSource {
         } catch .datAppOnTheGlassesUpdateRequired {
             throw CameraSourceError.glassesAppUpdateRequired
         } catch {
-            throw CameraSourceError.glassesSessionFailed(String(describing: error))
+            throw CameraSourceError.glassesSessionFailed(GlassesErrorText.reason(error))
         }
         session = newSession
         lastError = nil
@@ -225,6 +225,8 @@ enum GlassesErrorText {
             return "Meta AI can't reach your glasses. Unfold them and check Meta AI shows them as connected, then try again."
         case .notRegistered:
             return "NutraVision isn't approved in Meta AI. Tap Glasses setup."
+        case .deviceNotWorn:
+            return "you're not wearing your glasses. Put them on, then try again."
         case .thermalCritical, .thermalEmergency:
             return "your glasses are too hot. Let them cool down, then try again."
         case .batteryCritical, .peakPowerShutdown:
@@ -234,26 +236,30 @@ enum GlassesErrorText {
         case .insufficientSDKVersion:
             return "this version of NutraVision is too old for your glasses' software. Update NutraVision."
         default:
-            return String(describing: error)
+            return error.description
         }
     }
 
     static func reason(_ error: StreamError) -> String {
         switch error {
         case .deviceNotConnected:
-            return "your iPhone couldn't join the glasses' Wi-Fi. Turn on Local Network for NutraVision in Settings › Privacy & Security › Local Network, tap Join if iOS asks to join the glasses' network, then try again."
+            return "your iPhone couldn't join the glasses' Wi-Fi. Try again, and tap Join if iOS asks to join the glasses' network."
+        case .localNetworkPermissionDenied:
+            return "Local Network is off for NutraVision. Turn it on in Settings › Privacy & Security › Local Network, then try again."
         case .permissionDenied:
             return "the glasses camera isn't allowed for NutraVision. Tap Glasses setup."
-        case .hingesClosed:
-            return "your glasses are folded. Unfold them, then try again."
+        case .hingesClosed:  // also reported when they're taken off
+            return "your glasses were folded or taken off. Unfold them and put them on, then try again."
         case .thermalHot:
             return "your glasses are too hot. Let them cool down, then try again."
         case .batteryLow, .peakPowerLimit:
             return "your glasses' battery is too low. Charge them, then try again."
+        case .videoStreamingError:  // the glasses ended the stream: another app, a blocked camera light, inactivity...
+            return "the glasses stopped the camera. Close other apps using your glasses, make sure nothing covers the camera or its light, then try again."
         case .timeout:
             return "the glasses didn't respond. Try again."
         default:
-            return String(describing: error)
+            return error.description
         }
     }
 }
