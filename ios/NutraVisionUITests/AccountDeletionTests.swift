@@ -50,7 +50,13 @@ final class AccountDeletionTests: XCTestCase {
         app.buttons["Turn off"].tap()
         let confirm = app.buttons.matching(identifier: "Turn off")
         XCTAssertTrue(app.staticTexts["Turn off two-step sign-in?"].waitForExistence(timeout: 10))
-        confirm.element(boundBy: confirm.count - 1).tap()
+        // The row behind the question has the same name, but can't be tapped while it's open.
+        var answer: XCUIElement?
+        for _ in 0..<10 where answer == nil {
+            answer = confirm.allElementsBoundByIndex.first(where: \.isHittable)
+            if answer == nil { sleep(1) }
+        }
+        try XCTUnwrap(answer, "no way to confirm turning it off; \(confirm.count) buttons with that name").tap()
         XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 90), "turned off, but the screen still says it's on")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         try deleteAccount()
