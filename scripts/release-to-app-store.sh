@@ -3,6 +3,7 @@
 #
 #   scripts/release-to-app-store.sh            # check, archive, save the .ipa, stop
 #   scripts/release-to-app-store.sh --upload   # the same, then send the build to App Store Connect
+#   scripts/release-to-app-store.sh --testflight   # send a build that only your own team can test, never the App Store
 #   scripts/release-to-app-store.sh --anyway   # build even if scripts/check-release.sh fails (never uploads)
 #
 # Needs: Xcode signed in to the Apple ID of your paid developer team (Xcode > Settings > Accounts) and
@@ -12,17 +13,23 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 IOS="$ROOT/ios"
-UPLOAD="" ANYWAY=""
+UPLOAD="" ANYWAY="" TESTFLIGHT=""
 for arg in "$@"; do
   case "$arg" in
     --upload) UPLOAD=1 ;;
+    --testflight) UPLOAD=1 TESTFLIGHT=1 ;;
     --anyway) ANYWAY=1 ;;
-    *) sed -n '2,10p' "$0"; exit 1 ;;
+    *) sed -n '2,11p' "$0"; exit 1 ;;
   esac
 done
-[ -z "$UPLOAD" ] || [ -z "$ANYWAY" ] || { echo "--anyway can't be used with --upload." >&2; exit 1; }
+[ -z "$UPLOAD" ] || [ -z "$ANYWAY" ] || { echo "--anyway can't be used with --upload or --testflight." >&2; exit 1; }
 
-if ! "$ROOT/scripts/check-release.sh"; then
+# An Xcode that doesn't know the setting could ignore it, and the build wouldn't be limited to your team.
+if [ -n "$TESTFLIGHT" ] && ! xcodebuild -help 2>&1 | grep testFlightInternalTestingOnly > /dev/null; then
+  echo "This Xcode can't mark a build as internal testing only. Update Xcode in the App Store." >&2; exit 1
+fi
+
+if ! "$ROOT/scripts/check-release.sh" ${TESTFLIGHT:+--testflight}; then
   [ -n "$ANYWAY" ] || { echo "Stopped. To build without fixing these, use --anyway." >&2; exit 1; }
 fi
 
@@ -81,6 +88,7 @@ sys.exit(1 if problems else 0)
 EOF
 
 # ---- sign for the App Store
+INTERNAL="${TESTFLIGHT:+true}"  # Apple then refuses to release the build or give it to outside testers
 options() {  # options DESTINATION FILE
   cat > "$2" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -93,6 +101,7 @@ options() {  # options DESTINATION FILE
 	<key>signingStyle</key><string>automatic</string>
 	<key>manageAppVersionAndBuildNumber</key><false/>
 	<key>uploadSymbols</key><true/>
+	<key>testFlightInternalTestingOnly</key><${INTERNAL:-false}/>
 </dict>
 </plist>
 EOF
@@ -121,7 +130,7 @@ if [ -n "$UPLOAD" ]; then
   options upload "$TMP/upload.plist"
   xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$TMP/upload.plist" \
     -exportPath "$TMP/upload" -allowProvisioningUpdates
-  echo "Uploaded build $BUILD. Apple emails you when it's processed; then choose it in App Store Connect."
+  echo "Uploaded build $BUILD. Apple emails you when it's processed; then choose it in App Store Connect${TESTFLIGHT:+ > TestFlight}."
 else
   echo
   echo "Nothing was uploaded. When you're ready, either run this again with --upload, or:"

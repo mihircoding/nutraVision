@@ -2,6 +2,7 @@
 # Checks what App Store Connect or App Review would refuse, before you build. Changes nothing and prints no keys.
 #
 #   scripts/check-release.sh
+#   scripts/check-release.sh --testflight   # for your own testers: the website and policy may still be unfinished
 #
 # FAIL: fix it before you submit (exit code 1). WARN: read it and decide.
 set -uo pipefail
@@ -11,6 +12,8 @@ IOS="$ROOT/ios"
 LOCAL="$IOS/Config.local.xcconfig"
 SITE_URL="https://mihircoding.github.io/nutraVision"  # as in ios/NutraVision/App/AppLinks.swift
 FAILS=0
+TESTFLIGHT=""
+[ "${1:-}" != --testflight ] || TESTFLIGHT=1
 
 pass() { printf 'PASS  %s\n' "$1"; }
 warn() { printf 'WARN  %s\n      %s\n' "$1" "$2"; }
@@ -91,16 +94,19 @@ if [ -n "$(git -C "$ROOT" status --porcelain -- ios 2>/dev/null)" ]; then
   warn "ios/ has changes that aren't committed" "commit them first, so you know what you shipped"
 fi
 
+# Only the public App Store release needs the website and policy.
+public() { if [ -n "$TESTFLIGHT" ]; then warn "$1" "before the App Store: $2"; else fail "$1" "$2"; fi; }
+
 echo; echo "Website and privacy policy"
 TOKENS="$(cd "$ROOT" && grep -rnoE '\[[A-Z][A-Z_]{3,}\]' site docs/app-store/privacy-policy.md)"
 if [ -n "$TOKENS" ]; then
-  fail "Unfinished text:" "fill these in (docs/app-store/submission.md, step 3)"
+  public "Unfinished text:" "fill these in (docs/app-store/submission.md, step 3)"
   printf '%s\n' "$TOKENS" | sed 's/^/        /'
 else pass "No unfinished text in site/ or the policy"; fi
 for page in privacy support; do
   code="$(status "$SITE_URL/$page.html")"
   if [ "$code" = 200 ]; then pass "$SITE_URL/$page.html loads"
-  else fail "$SITE_URL/$page.html doesn't load (HTTP $code)" "GitHub repo > Settings > Pages > Source: GitHub Actions, merge to main, then run Actions > Publish website"; fi
+  else public "$SITE_URL/$page.html doesn't load (HTTP $code)" "GitHub repo > Settings > Pages > Source: GitHub Actions, merge to main, then run Actions > Publish website"; fi
 done
 
 echo; echo "Backend"
@@ -139,4 +145,4 @@ fi
 
 echo
 if [ "$FAILS" -gt 0 ]; then echo "$FAILS to fix before you submit."; exit 1; fi
-echo "Ready to build: scripts/release-to-app-store.sh"
+echo "Ready to build: scripts/release-to-app-store.sh${TESTFLIGHT:+ --testflight}"

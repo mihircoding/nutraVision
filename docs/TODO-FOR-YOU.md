@@ -26,6 +26,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 6. **Work through [app-store/submission.md](app-store/submission.md)** in order. Start with Apple's organization account: it takes longest.
 7. **On the Mac,** `scripts/check-release.sh` says what is still missing. Then `scripts/release-to-app-store.sh` builds the app, and with
    `--upload` sends it to App Store Connect. Nothing is published until you submit it there.
+   **TestFlight first:** `scripts/release-to-app-store.sh --testflight` sends a build that only your own team can install.
 8. **Try it on a real iPhone:** [TEST-ON-MAC.md](TEST-ON-MAC.md). The camera and voice don't work in a simulator.
 9. **Meta glasses:** the test build and its tests are in [GLASSES.md](GLASSES.md). Don't promise glasses to App Store users yet: Meta's guide
    still says apps with its SDK can't be published there. Ask Meta.

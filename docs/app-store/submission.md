@@ -28,6 +28,16 @@ Everything App Store Connect asks for that isn't code. Fill in the `[brackets]`.
 - [ ] Turn off **Supabase > Authentication > Audit Logs > Write audit logs to the database** and clear `auth.audit_log_entries`. It keeps names and emails of deleted accounts. Then drop the policy's "Sign-in records" sentences.
 - [ ] ⚙ Repo **Settings > Pages > Source: GitHub Actions**, then merge to `main`. Apple rejects links that don't load.
 
+**TestFlight first** (needs step 1, the server steps, and the first two items of step 4)
+
+Your own team can test before the website and policy are finished, and without Apple's review.
+
+- [ ] `scripts/release-to-app-store.sh --testflight`. Apple won't let this build reach the App Store or outside testers.
+- [ ] App Store Connect > your app > **TestFlight > Internal Testing > +**: make a group and add people. They must be users of your App Store Connect team (up to 100).
+- [ ] They install Apple's **TestFlight** app, accept the invitation and install NutraVision. A build works for 90 days.
+- [ ] Testers outside your team (up to 10,000) need Apple's beta review and a privacy policy link, so finish step 3 first and use `--upload`.
+- [ ] Use made-up health data: testers reach the real server. The Meta glasses version isn't part of this; install it by cable ([GLASSES.md](../GLASSES.md)).
+
 **4. Build**
 
 - [ ] ⚙ Register the bundle ID and create the app in App Store Connect (**Apps > + > New App**). The bundle ID can't change after the first upload.
