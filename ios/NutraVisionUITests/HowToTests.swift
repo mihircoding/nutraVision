@@ -12,9 +12,13 @@ final class HowToTests: XCTestCase {
         app.launch()
         signInAsMaria()
 
-        app.tabBars.firstMatch.buttons["More"].tap()
+        // A tap while iOS's "Save Password?" sheet is still closing gets lost.
+        for _ in 0..<3 where !app.navigationBars["More"].exists {
+            app.tabBars.firstMatch.buttons["More"].tap()
+            _ = app.navigationBars["More"].waitForExistence(timeout: 5)
+        }
         let row = app.buttons["How to use the app"].firstMatch
-        XCTAssertTrue(app.navigationBars["More"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["More"].exists, "More didn't open")
         for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
         row.tap()
 

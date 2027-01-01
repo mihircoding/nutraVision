@@ -89,7 +89,11 @@ final class CommunityTests: XCTestCase {
 
     /// Joins first, unless this account already did.
     private func openCommunity(joiningAs name: String, screenshots: Bool = false) {
-        app.tabBars.firstMatch.buttons["More"].tap()
+        // A tap while iOS's "Save Password?" sheet is still closing gets lost.
+        for _ in 0..<3 where !app.navigationBars["More"].exists {
+            app.tabBars.firstMatch.buttons["More"].tap()
+            _ = app.navigationBars["More"].waitForExistence(timeout: 5)
+        }
         tap(scrollTo(app.buttons["Community"].firstMatch))
         let field = app.textFields["Display name"]
         let newPost = app.buttons["New post"]
