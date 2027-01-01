@@ -126,11 +126,11 @@ if [ -n "$HOST_OK" ] && [ "$KEY_KIND" = anon ]; then
       if [ "$(ask '/rest/v1/food_logs?select=potassium_mg&limit=1')" = 400 ]; then
         fail "Migration 0010 hasn't been run" "docs/TEST-ON-MAC.md, step 3: potassium and phosphorus aren't saved until then"
       fi
-      for fn in food-search analyze-food; do
+      for fn in food-search analyze-food analyze-menu; do
         code="$(printf 'header = "Authorization: Bearer %s"\n' "$KEY" | status "https://$HOST/functions/v1/$fn" -K - -X POST -H 'Content-Type: application/json' -d '{}')"
         case "$fn $code" in
           *" 401") pass "$fn is deployed and refuses people who aren't signed in" ;;
-          "analyze-food 400") pass "$fn is deployed" ;;  # it refuses an empty photo before it looks at the sign-in
+          "analyze-food 400" | "analyze-menu 400") pass "$fn is deployed" ;;  # it refuses an empty photo before it looks at the sign-in
           *" 404") fail "$fn isn't deployed" "npx supabase functions deploy $fn" ;;
           *" 000" | *" 5"*) fail "$fn doesn't work (HTTP $code)" "look at Supabase > Edge Functions > $fn > Logs" ;;
           *) fail "$fn answers people who aren't signed in (HTTP $code), so it's an old version" "npx supabase functions deploy $fn" ;;
