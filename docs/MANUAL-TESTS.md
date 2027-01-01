@@ -97,6 +97,11 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   once (not twice after reopening).
 - [ ] **D6 (P2) Workout deleted in Health.** Delete that workout in Health, then reopen NutraVision.
   **Expect:** it disappears from the Diary. *(Was never removed before.)*
+- [ ] **D7 (P1) Connect from the dashboard.** With a new account, tap **Connect Apple Health** on the Dashboard > Connect.
+  **Expect:** "Connected", and the card is gone. With another new account, tap the card's ✕: it stays hidden, and More > Apple Health
+  still works.
+- [ ] **D8 (P1) Read only.** In Health > your picture > Apps > NutraVision, turn off everything under "Allow to write". **Expect:** workouts
+  still arrive, and More > Apple Health says saving is off. *(Nothing was imported before.)*
 
 ## E. Doctor and patient (two accounts, ideally two phones)
 

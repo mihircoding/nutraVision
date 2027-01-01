@@ -74,6 +74,7 @@ struct DashboardView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
                         .controlSize(.large)
+                    AppleHealthCard()
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g", loaded: loaded)
                         MacroCard(title: "Carbs", value: consumed.carbsG, target: app.targets.carbsG, unit: "g", loaded: loaded)
@@ -88,7 +89,7 @@ struct DashboardView: View {
                             }
                         }
                         exerciseTile
-                        if HealthSync.shared.isAuthorized {
+                        if HealthSync.shared.isConnected {
                             healthTile("Steps", steps.map { $0.formatted() } ?? "–", "today")
                             healthTile("Active energy", activeKcal.map { "\(Int($0.rounded())) kcal" } ?? "–", "Apple Health")
                         }

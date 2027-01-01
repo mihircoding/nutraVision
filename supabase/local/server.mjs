@@ -3,8 +3,9 @@
 //   node supabase/local/server.mjs [--port 54321] [--cert cert.pem --key key.pem]
 //
 // The parts that hold NutraVision's own logic are real: every migration, the row-level security rules, the seed and
-// demo data (on PGlite, a real Postgres), and the food-search and analyze-food handlers. Imitated: Supabase Auth and
-// PostgREST (only what the app uses), the USDA food database and Claude. Data lives in memory and is gone at exit.
+// demo data (on PGlite, a real Postgres), and the food-search, analyze-food and
+// analyze-menu handlers. Imitated: Supabase Auth and PostgREST (only what the app uses), the USDA food database and
+// Claude. Data lives in memory and is gone at exit.
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { handleAnalyzeFood } from '../functions/_shared/analyze.ts';
+import { handleAnalyzeMenu, parseMenu } from '../functions/_shared/menu.ts';
 import { claimScanVia } from '../functions/_shared/quota.ts';
 import { handleFoodSearch } from '../functions/_shared/search.ts';
 
@@ -309,6 +311,20 @@ const PHOTO = {
   })),
 };
 
+const MENU = {
+  is_menu: true, restaurant: 'Test Kitchen', more_dishes: true,
+  // Name, description, section, price, grams, allergens, ingredients, then the nutrients in this order.
+  dishes: [
+    ['Grilled chicken salad', 'Greens, cucumber, lemon and olive oil', 'Salads', '$14', 350, [], ['chicken', 'lettuce', 'olive oil'], 380, 36, 14, 19, 3, 420, 6, 5, 780, 340],
+    ['Salmon with vegetables', 'Broccoli, rice and lemon butter', 'Mains', '$22', 420, ['fish', 'milk'], ['salmon', 'broccoli', 'butter'], 610, 40, 42, 31, 8, 640, 6, 5, 980, 470],
+    ['Pepperoni pizza', 'Tomato, mozzarella and pepperoni', 'Mains', '$17', 450, ['gluten', 'milk'], ['wheat dough', 'mozzarella', 'tomato'], 1180, 50, 128, 52, 22, 2600, 7, 11, 760, 810],
+  ].map(([name, description, section, price, grams, allergens, ingredients, ...values]) => ({
+    name, description, section, price, grams, allergens, ingredients, confidence: 'high', changes: ['Sauce on the side'],
+    nutrients: Object.fromEntries(['kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sodium_mg', 'fiber_g', 'sugar_g',
+      'potassium_mg', 'phosphorus_mg'].map((key, i) => [key, values[i]])),
+  })),
+};
+
 /** Answers the handlers' USDA and Open Food Facts requests from FOODS. */
 async function foodDatabase(url, options) {
   if (String(url).includes('openfoodfacts')) return json({ status: 0 }, 404);
@@ -334,9 +350,12 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     if (!claims) return json({ code: 'PGRST301', message: 'JWT expired' }, 401);
     if (url.pathname.startsWith('/rest/v1/')) return rest(db, req, url, claims);
     if (url.pathname === '/functions/v1/food-search') return handleFoodSearch(req, { fdcKey: 'local', fetchFn: foodDatabase });
+    const claimScan = claimScanVia(url.origin, ANON_KEY, (target, options) => handle(new Request(target, options)));
     if (url.pathname === '/functions/v1/analyze-food') {
-      const claimScan = claimScanVia(url.origin, ANON_KEY, (target, options) => handle(new Request(target, options)));
       return handleAnalyzeFood(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async () => PHOTO, claimScan });
+    }
+    if (url.pathname === '/functions/v1/analyze-menu') {
+      return handleAnalyzeMenu(req, { callClaude: async () => parseMenu(JSON.stringify(MENU)), claimScan });
     }
     return json({ message: `The local test server doesn't have ${url.pathname}` }, 404);
   }

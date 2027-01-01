@@ -1,4 +1,3 @@
-import AVFoundation
 import NutraCore
 import PhotosUI
 import SwiftUI
@@ -36,27 +35,7 @@ struct PhotoScanSheet: View {
             Group {
                 switch phase {
                 case .capture:
-                    if !aiConsent {
-                        AIConsentView(onContinue: { aiConsent = true }, onCancel: { dismiss() })
-                    } else if [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) {
-                        // The system camera would open on a black screen and not say why.
-                        VStack(spacing: 12) {
-                            Text("Camera access is off. Allow it for NutraVision in Settings.").multilineTextAlignment(.center)
-                            Button("Open Settings") {
-                                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                            }
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
-                        }
-                        .padding()
-                    } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        CameraPicker(onImage: analyze, onCancel: { dismiss() }).ignoresSafeArea()
-                    } else {
-                        VStack(spacing: 12) {
-                            Text("The camera isn't available on this device.").multilineTextAlignment(.center)
-                            photoPicker.buttonStyle(.borderedProminent).tint(Theme.accent)
-                        }
-                        .padding()
-                    }
+                    PhotoCapture(onImage: analyze, onCancel: { dismiss() }) { photoPicker }
                 case .analyzing:
                     ProgressView("Analyzing your food...")
                 case .result:
@@ -173,39 +152,5 @@ struct PhotoScanSheet: View {
                 saveError = error.localizedDescription
             }
         }
-    }
-}
-
-private struct CameraPicker: UIViewControllerRepresentable {
-    let onImage: (UIImage) -> Void
-    let onCancel: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(onImage: onImage, onCancel: onCancel) }
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
-
-    @MainActor
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let onImage: (UIImage) -> Void
-        let onCancel: () -> Void
-
-        init(onImage: @escaping (UIImage) -> Void, onCancel: @escaping () -> Void) {
-            self.onImage = onImage
-            self.onCancel = onCancel
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController,
-                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage { onImage(image) } else { onCancel() }
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onCancel() }
     }
 }
