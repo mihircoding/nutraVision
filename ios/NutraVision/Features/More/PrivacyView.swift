@@ -16,6 +16,8 @@ struct PrivacyView: View {
             Section("Who can see it") {
                 item("person.2", "Doctors you accept",
                      "A doctor sees your diary, progress, weight, readings and symptoms only after you accept their request. They can also keep private notes about your care. Care Team shows when a doctor looked, and lets you revoke access anytime.")
+                item("bubble.left.and.bubble.right", "The community, if you join",
+                     "Other patients who joined can read your posts and replies. They see the display name you choose, never your name, email, conditions or diary. Leaving the community deletes them.")
                 item("eye.slash", "No ads or tracking",
                      "NutraVision has no ads, no tracking and no third-party analytics.")
             }
