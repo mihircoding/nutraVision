@@ -113,6 +113,11 @@ final class AccountDeletionTests: XCTestCase {
     private func enterCode(_ code: String, then button: String) {
         let field = app.textFields["6-digit code"]
         scrollTo(field)
+        // iOS's "Save Password?" sheet can slide up late and cover the screen.
+        for _ in 0..<4 where !field.isHittable { dismissSavePassword() }
+        XCTAssertTrue(field.isHittable, "the code field is covered; on screen: "
+            + "buttons \(app.buttons.allElementsBoundByIndex.map(\.label)), alerts \(app.alerts.count), sheets \(app.sheets.count), "
+            + "system buttons \(XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.allElementsBoundByIndex.prefix(10).map(\.label))")
         field.enter(code)
         let submit = app.buttons[button]
         if !submit.isHittable { app.swipeUp() }
