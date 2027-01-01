@@ -122,7 +122,10 @@ if [ -n "$HOST_OK" ] && [ "$KEY_KIND" = anon ]; then
       # Each answers 404 until its migration has run; for signed-out callers the rest is a refusal, which is right.
       if [ "$(ask '/rest/v1/access_log?select=id&limit=1')" = 404 ]; then
         fail "Migration 0011 hasn't been run" "docs/TEST-ON-MAC.md, step 3: doctors' codes aren't enforced and views aren't recorded until then"
-      else pass "Database has the newest tables"; fi
+      else pass "Database has the doctor sign-in tables"; fi
+      if [ "$(ask /rest/v1/rpc/community_status -X POST -H 'Content-Type: application/json' -d '{}')" = 404 ]; then
+        fail "Migration 0012 hasn't been run" "docs/TEST-ON-MAC.md, step 3: the community doesn't work until then"
+      else pass "Database has the community"; fi
       if [ "$(ask '/rest/v1/food_logs?select=potassium_mg&limit=1')" = 400 ]; then
         fail "Migration 0010 hasn't been run" "docs/TEST-ON-MAC.md, step 3: potassium and phosphorus aren't saved until then"
       fi

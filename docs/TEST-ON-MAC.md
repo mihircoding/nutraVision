@@ -171,6 +171,13 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
    ```
 
+   And the community. Without it the app says the community isn't available yet. Reports in it need a daily look:
+   [COMMUNITY.md](COMMUNITY.md).
+
+   ```bash
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0012_community.sql
+   ```
+
 ## Meta glasses (optional)
 
 This installs a separate test build with glasses support. It replaces NutraVision on the phone and keeps its data.

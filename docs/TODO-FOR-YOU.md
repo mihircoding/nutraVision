@@ -17,9 +17,9 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
-   Step 3 now also has three database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
+   Step 3 now also has four database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
    you run the second, potassium and phosphorus aren't saved. Until you run the third, doctors' sign-in codes aren't enforced and views
-   aren't recorded.
+   aren't recorded. Until you run the fourth, the community says it isn't available yet. Step 3 also turns on the menu scan.
 
 ## Before you publish
 
@@ -32,6 +32,8 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    still says apps with its SDK can't be published there. Ask Meta.
 10. **Ask a clinician to check the pregnancy limits** (new on 1 January): blood pressure from 160/110 is an emergency, from 140/90 is a call to
     the doctor the same day, and the blood sugar goals are under 95 before meals, 140 after one hour and 120 after two.
+11. **Check the community's reports every day,** about 5 minutes: [COMMUNITY.md](COMMUNITY.md). Nothing alerts you, and the app promises an
+    answer within 24 hours. If you can't do that, tell Claude to leave the community out of version 1.
 
 ## Good to know
 

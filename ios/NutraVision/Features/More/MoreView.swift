@@ -41,6 +41,7 @@ struct MoreView: View {
                                     }
                                 }
                             }
+                            NavigationLink("Community") { CommunityView() }
                             NavigationLink("Weight history") { WeightHistoryView() }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
@@ -84,7 +85,7 @@ struct MoreView: View {
                     }
                     .disabled(deleting)
                 } footer: {
-                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations and care team links.")
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations, care team links and community posts.")
                 }
                 .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete account and all data", role: .destructive) { deleteAccount() }

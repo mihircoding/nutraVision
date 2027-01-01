@@ -6,6 +6,7 @@ struct PlusSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var glassesMode: GlassesSource?
     @State private var showPhoto = false
+    @State private var showMenu = false
     @State private var showBarcode = false
     @State private var showSearch = false
     @State private var showExercise = false
@@ -49,6 +50,7 @@ struct PlusSheet: View {
                 Button { glassesMode = .phone } label: { Label("Hands-free scan", systemImage: "mic.fill") }
                 #endif
                 Button { showPhoto = true } label: { Label("Photo scan", systemImage: "camera") }
+                Button { showMenu = true } label: { Label("Menu scan", systemImage: "menucard") }
                 Button { showBarcode = true } label: { Label("Barcode", systemImage: "barcode.viewfinder") }
                 Button { showSearch = true } label: { Label("Search food", systemImage: "magnifyingglass") }
                 Button { showQuickAdd = true } label: { Label("Quick add calories", systemImage: "bolt") }
@@ -63,6 +65,9 @@ struct PlusSheet: View {
             }
             .sheet(isPresented: $showPhoto) {
                 PhotoScanSheet(meal: meal, date: Date(), onLogged: { dismiss() })
+            }
+            .sheet(isPresented: $showMenu) {
+                MenuScanSheet(meal: meal, date: Date(), onLogged: { dismiss() })
             }
             .sheet(isPresented: $showBarcode) {
                 BarcodeScanSheet { code in Task { await lookUp(code) } }

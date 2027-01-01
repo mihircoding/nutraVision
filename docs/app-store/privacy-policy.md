@@ -12,7 +12,8 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
 - **Who viewed your records:** when a doctor you've accepted sees you in their patient list, opens your records or saves a copy in the app, we record their name, what they did and when. You can see this in Care Team.
 - **Two-step sign-in:** if a doctor turns it on, Supabase stores the key that checks their codes.
-- **Food photos:** only when you scan food with the camera or choose a photo to scan. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
+- **Food photos:** only when you scan food or a menu with the camera, or choose a photo to scan. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
+- **Community, if you join:** the display name you choose, your posts, replies and reactions, who you block, and reports you make. We also count recent actions to prevent spam.
 - **Apple Health:** only if you connect it. See "Apple Health" below.
 - **Technical records:** Supabase, which runs our servers, logs requests from the app. These logs can include your account ID, what the app requested, your IP address, the approximate location it suggests, and the type of device or app making the request.
 - **Messages to us:** if you email us, we keep your message to answer it. Our website is hosted by GitHub, which logs visitors' IP addresses.
@@ -38,13 +39,13 @@ We don't sell your data or use it for advertising.
 
 ## Who can see it
 
-- **You.** Other patients can't see your data.
+- **You.** Other patients can't see your data, except what you post in the community. Members who joined see your display name, posts and replies, never your name, email, conditions or diary. Doctors can't use the community with a doctor account. We read reported posts to moderate them.
 - **Doctors you accept.** Doctors can send requests only after we verify their account. They do it by entering your account's email address. Until you accept, they learn only that a patient account with that email exists, and whether and when you answered. Decline requests from doctors you don't know. After you accept, they can see your profile (including birth date and conditions), diary, readings, symptoms, workouts, weight, custom foods and plans, including workouts and weight imported from Apple Health. They can also export the last 30 days of your food log, readings, symptoms and drinks as files, or as a one-page summary, which are then in their hands.
 - **After you revoke access.** You can revoke a doctor's access at any time in Care Team, and they stop seeing your data immediately. They can still see your email address, that they were linked to you, and the recommendations they sent with your answers. They can send a new request, which you can decline. Their private notes about you are hidden from them while access is off.
 - **Us.** We run the database, so we can access what's in it, for example to check a doctor's license number.
 - **Service providers** that process data for us:
   - **Supabase** hosts the database, our server functions and sign-in.
-  - **Anthropic** analyzes food photos.
+  - **Anthropic** analyzes photos of food and menus.
   - **USDA FoodData Central** and **Open Food Facts** answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo. They never receive your account, your diary or your IP address.
 
 If you're a doctor, patients you send a request to can see your name, email address, specialty and license number.
@@ -54,6 +55,8 @@ Supabase and Anthropic process your data under agreements that require them to p
 ## AI food recognition
 
 When you scan food with the camera or choose a photo, a reduced copy of the photo goes through our server to Claude, an AI model made by Anthropic, to identify the food and estimate portions. The copy carries no location or other camera details, and your name, diary and health details aren't sent with it. We don't store the photo.
+
+Menu scan works the same way: a reduced copy of your photo of a restaurant menu goes to Claude to read the dishes and estimate their nutrition. How each dish fits your conditions and daily targets is worked out on your iPhone, and isn't sent to Anthropic.
 
 Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.
 
@@ -91,6 +94,8 @@ Reminders for meals and readings are optional. They're scheduled on your iPhone,
 
 We keep your data while your account exists. In the app you can delete food, workouts, saved foods and inactive plans, symptoms from the last 30 days, readings from the last 90 days, weigh-ins from the last year, and today's latest drink. To delete anything else, email us or delete your account.
 
+Leaving the community or deleting your account deletes your posts, replies and reactions. Your blocks, and any ban, stay until you delete your account. If a post was reported, we keep a copy of its text until the report is closed and up to 6 months after, or until the author deletes their account. Reports you made stay without your account ID after you delete your account.
+
 **More › Delete account** permanently deletes your account and everything in it: profile, diary, readings, symptoms, workouts, weights, foods, plans, care team links, recommendations, doctors' notes about you and the record of who viewed you. If you're a doctor, your name stays in your patients' records of who viewed them, and diet plans a patient has accepted from you stay with that patient, but are no longer linked to you.
 
 Some things are outside your account, so deleting it doesn't remove them:
@@ -106,7 +111,7 @@ Data is encrypted in transit (HTTPS). Database rules limit each patient's data t
 
 ## Children
 
-NutraVision isn't for children under 13, and the app doesn't accept a birth date under that age. If you think a child has given us data, email us and we'll delete it.
+NutraVision isn't for children under 13, and the app doesn't accept a birth date under that age. If you think a child has given us data, email us and we'll delete it. The community is for people aged 18 or over.
 
 ## Not medical advice
 
