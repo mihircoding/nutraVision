@@ -132,18 +132,22 @@ public enum TargetCalculator {
     !conditionIds.contains("pregnancy") && (age(stats, now: now) ?? 18) >= 18
   }
 
+  /// The least calories a day the app ever sets as a target.
+  public static func minimumKcal(sex: Sex) -> Double {
+    switch sex {
+    case .male: return 1500
+    case .female: return 1200
+    case .unspecified: return 1350
+    }
+  }
+
   /// Calories a day before rounding, and the weekly change they really give: the lowest safe intake, pregnancy and
   /// being under 18 all hold back the pace asked for. Nil when height, weight or birth date is missing.
   private static func plan(stats: BodyStats, ids: [String], weeklyRateKg: Double, now: Date) -> (kcal: Double, rateKg: Double)? {
     guard let bmr = bmr(stats, now: now) else { return nil }
     let rate = weeklyRateKg < 0 && !allowsWeightLoss(stats: stats, conditionIds: ids, now: now) ? 0 : weeklyRateKg
     let maintenance = bmr * stats.activity.multiplier
-    let floor: Double
-    switch stats.sex {
-    case .male: floor = 1500
-    case .female: floor = 1200
-    case .unspecified: floor = 1350
-    }
+    let floor = minimumKcal(sex: stats.sex)
     let wanted = maintenance + rate * 7700 / 7
     let real = wanted < floor ? min((floor - maintenance) * 7 / 7700, max(rate, 0)) : rate
     return (max(wanted + (ids.contains("pregnancy") ? 300 : 0), floor), real)
