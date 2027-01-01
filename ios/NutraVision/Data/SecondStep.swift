@@ -18,10 +18,8 @@ extension Backend {
         try await run { try await factors().first { $0.status == .verified }?.id }
     }
 
-    /// `mfa.listFactors()` only reads the copy saved at sign-in, which still has a factor turned off since.
-    private func factors() async throws -> [Factor] {
-        try await client.auth.user().factors ?? []
-    }
+    /// Not mfa.listFactors(): that reads the user saved with the session, which can be an hour old.
+    private func factors() async throws -> [Factor] { try await client.auth.user().factors ?? [] }
 
     /// On, and this session hasn't entered the code yet.
     func needsSecondStep() async throws -> Bool {

@@ -39,7 +39,7 @@ struct GlassesSetupView: View {
 
             step(2, "Developer Mode on in Meta AI", done: approved) {
                 Text("In **Meta AI**: **Settings › App Info**, tap the **App version** number **5 times**, turn on **Developer Mode**, then tap **Enable**.")
-                Text("NutraVision is a test app, so Meta AI only lets it connect in Developer Mode.")
+                Text("NutraVision is a test app, so Meta AI only lets it connect in Developer Mode. Meta needs a verified developer account for that: sign in to Meta AI with its test account.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
 

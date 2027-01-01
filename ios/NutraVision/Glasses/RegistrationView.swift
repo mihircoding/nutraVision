@@ -39,13 +39,13 @@ struct RegistrationView: View {
                             Task {
                                 do { try await request.continueRegistration() } catch {
                                     await MainActor.run {
-                                        viewModel.presentError("Couldn't finish connecting to Meta AI (\(String(describing: error))). Try Glasses setup again.")
+                                        viewModel.presentError("Couldn't finish connecting to Meta AI (\(error.localizedDescription)). Try Glasses setup again.")
                                     }
                                 }
                             }
                         }
                     } catch {
-                        viewModel.presentError("Meta AI's reply couldn't be read (\(String(describing: error))). Try Glasses setup again.")
+                        viewModel.presentError("Meta AI's reply couldn't be read (\(error.localizedDescription)). Try Glasses setup again.")
                     }
                 }
                 #endif

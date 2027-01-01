@@ -125,7 +125,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Daily count of AI scans, to apply a limit. -->
+		<!-- Daily count of AI scans, to apply a limit, and which patients a doctor viewed and when (access_log). -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUsageData</string>
@@ -141,7 +141,7 @@
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- HealthSync keeps its import anchors in UserDefaults (this app's own data). -->
+		<!-- Units, reminders, AI consent and HealthSync's import anchors are in UserDefaults (this app's own data). -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>

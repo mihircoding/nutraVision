@@ -29,7 +29,7 @@ SwiftUI (iOS 17.2+), Swift Charts, HealthKit, XcodeGen; Supabase (Auth, Postgres
 ## Docs
 
 - [Setup guide](docs/SETUP.md) (setup, demo accounts, walkthrough, device checks)
-- [Meta glasses](docs/GLASSES.md) (built, but left out of version 1; how to turn them back on)
+- [Meta glasses](docs/GLASSES.md) (left out of version 1; a separate test build has them)
 - [Design spec](docs/superpowers/specs/2026-11-04-nutravision-design.md)
 - [Implementation plan](docs/superpowers/plans/2026-11-04-nutravision.md)
 

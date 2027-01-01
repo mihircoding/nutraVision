@@ -212,14 +212,14 @@ private struct PatientBodyList: View {
                 if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
                 BloodPressureSummary(readings: bloodPressure)
                 if bloodPressure.count >= 2 { BloodPressureChart(readings: bloodPressure) }
-                ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit, pregnant: patient.isPregnant) }
                 newestNote(of: bloodPressure.count)
             }
             Section("Blood sugar") {
                 if glucose.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
                 GlucoseSummary(readings: glucose, unit: unit)
-                if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit) }
-                ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit, pregnant: patient.isPregnant) }
+                ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit, pregnant: patient.isPregnant) }
                 newestNote(of: glucose.count)
             }
             Section {

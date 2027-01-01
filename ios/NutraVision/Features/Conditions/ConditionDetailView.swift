@@ -70,7 +70,7 @@ struct ConditionDetailView: View {
             } header: {
                 Text("Sources")
             } footer: {
-                Text("The limits and advice above follow these guidelines; the calorie target uses the Mifflin-St Jeor equation. NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                Text("The limits and advice above follow these guidelines; the calorie target uses the Mifflin-St Jeor equation. NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
             }
         }
         .navigationTitle(condition.name)

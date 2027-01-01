@@ -110,7 +110,7 @@ NutraVision isn't for children under 13, and the app doesn't accept a birth date
 
 ## Not medical advice
 
-NutraVision shows nutrition information against targets based on published guidelines. It doesn't diagnose or treat any condition. Talk to your doctor before changing your diet.
+NutraVision shows nutrition information against targets based on published guidelines. It doesn't diagnose or treat any condition. Talk to your doctor before changing your diet or making medical decisions.
 
 ## Changes
 

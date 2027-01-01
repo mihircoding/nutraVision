@@ -47,6 +47,19 @@ final class VitalsTests: XCTestCase {
                                     fluidDays: [3000], fluidLimitMl: nil), [])
   }
 
+  func testPregnancyHasLowerLimits() {
+    func pressure(_ s: Int, _ d: Int) -> BloodPressureCategory { .classify(systolic: s, diastolic: d, pregnant: true) }
+    XCTAssertEqual([pressure(160, 80), pressure(130, 110), pressure(159, 109), pressure(118, 76)], [.crisis, .crisis, .stage2, .normal])
+    func sugar(_ mg: Double, _ when: GlucoseContext) -> GlucoseCategory { .classify(mgDl: mg, context: when, pregnant: true) }
+    XCTAssertEqual([sugar(94, .fasting), sugar(95, .fasting), sugar(139, .afterMeal), sugar(140, .afterMeal), sugar(65, .fasting)],
+                   [.inRange, .high, .inRange, .high, .low])
+    let flags = VitalFlags.flags(bloodPressure: [(165, 112), (142, 88)], glucose: [(125, .fasting)], fluidDays: [], fluidLimitMl: nil, pregnant: true)
+    XCTAssertEqual(flags.map(\.text), ["Blood pressure 160/110 or higher in pregnancy once",
+                                       "Blood pressure 140/90 or higher in pregnancy on 2 of 2 readings",
+                                       "Glucose above the usual pregnancy goals on 1 of 1 readings"])
+    XCTAssertEqual(flags.map(\.isUrgent), [true, true, false])
+  }
+
   func testGlucoseTypedInTheOtherUnit() {
     XCTAssertTrue(GlucoseUnitCheck.looksLikeOtherUnit(45, isMmol: true))    // 45 mg/dL is dangerously low
     XCTAssertTrue(GlucoseUnitCheck.looksLikeOtherUnit(110, isMmol: true))

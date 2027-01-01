@@ -98,7 +98,7 @@ final class PatientsModel {
                 let flags: [DoctorFlag] = weightFlags + VitalFlags.flags(
                     bloodPressure: week.vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
                     glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
-                    fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl)
+                    fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl, pregnant: profile.isPregnant)
                     + symptomFlags
                     + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal,
                                          mineralLimits: profile.mineralLimits)

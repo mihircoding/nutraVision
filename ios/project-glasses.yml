@@ -1,0 +1,19 @@
+# The test build for Meta glasses: project.yml plus Meta's SDK. Never shipped; see docs/GLASSES.md.
+# Generate it with GlassesBuild/generate.sh, which makes the merged Info.plist and entitlements first.
+name: NutraVisionGlasses
+include: project.yml
+packages:
+  MWDAT:
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.2.0  # the version the glasses code was checked against
+targets:
+  NutraVision:
+    settings:
+      base:
+        INFOPLIST_FILE: GlassesBuild/generated/Info.plist
+        CODE_SIGN_ENTITLEMENTS: GlassesBuild/generated/NutraVision.entitlements
+    dependencies:
+      - package: MWDAT
+        product: MWDATCore
+      - package: MWDAT
+        product: MWDATCamera

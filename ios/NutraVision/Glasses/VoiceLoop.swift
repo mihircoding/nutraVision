@@ -5,6 +5,9 @@
 //
 
 import AVFoundation
+#if canImport(MWDATCore)
+import MWDATCore
+#endif
 import NutraCore
 import Observation
 import UIKit
@@ -24,6 +27,9 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     private(set) var isRunning = false
     /// False when voice commands can't work, so the screen doesn't claim to be listening. The buttons still work.
     private(set) var hearsVoice = true
+    /// The microphone in use, e.g. "Ray-Ban Meta" or "iPhone"; nil until listening starts.
+    private(set) var micName: String?
+    @ObservationIgnored private var micIsGlasses = false
     /// The microphone, speech or camera permission is off: only Settings can fix that.
     private(set) var needsSettings = false
     /// The scan waiting for "add it" or "skip". ScanResultCard edits its grams through a binding.
@@ -84,6 +90,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         hearsVoice = true
         needsSettings = false
         reply = ""
+        micName = nil
+        micIsGlasses = false
         source.onBarcode = { [weak self] code in self?.barcodeSeen(code) ?? true }
         #if canImport(MWDATCore)
         (source as? GlassesSession)?.onDisconnect = { [weak self] reason in self?.disconnected(reason) }
@@ -91,8 +99,14 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         speech.onPartial = { [weak self] text in self?.hearing(text) }
         speech.onInterrupted = { [weak self] in self?.interrupted() }
         speech.onNotWorking = { [weak self] in
-            self?.hearsVoice = false
-            self?.error = Self.voiceNotWorking
+            guard let self else { return }
+            self.hearsVoice = false
+            self.error = Self.voiceNotWorking
+            if self.usesGlasses { self.speak(Self.voiceNotWorking) }  // the phone may be in a pocket
+        }
+        speech.onMic = { [weak self] name, isGlasses in
+            self?.micName = name
+            self?.micIsGlasses = isGlasses
         }
         speech.onWorking = { [weak self] in self?.voiceWorks() }
 
@@ -100,7 +114,9 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         guard isRunning else { return }
         if allowed {
             do {
-                try speech.start { [weak self] text in self?.heard(text) }
+                try speech.start(glassesNames: glassesNames) { [weak self] texts in self?.heard(texts) }
+                if usesGlasses { await speech.waitForGlassesMic() }
+                guard isRunning else { return }
             } catch {
                 self.error = error.localizedDescription
                 hearsVoice = false
@@ -123,6 +139,14 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             let notConnected = (error as? CameraSourceError) == .glassesNotConnected
             halt(saying: notConnected ? SpokenText.glassesDisconnected : nil)
         }
+        if usesGlasses { await sayReady() }
+    }
+
+    /// Once the picture is there, so "scan this" works as soon as it's offered.
+    private func sayReady() async {
+        while isRunning, !Task.isCancelled, source.latestFrame == nil { try? await Task.sleep(for: .milliseconds(200)) }
+        guard isRunning, !Task.isCancelled, state == .idle, utterance == nil else { return }
+        speak(hearsVoice ? SpokenText.ready(otherMic: micIsGlasses ? nil : micName) : SpokenText.voiceOff)
     }
 
     /// Stops everything at once: camera, listening and speech. Call when the screen closes.
@@ -147,7 +171,9 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         state = next
         for effect in effects {
             switch effect {
-            case .captureAndAnalyze: work = Task { await captureAndAnalyze() }
+            case .captureAndAnalyze:
+                if usesGlasses { speak(SpokenText.scanning) }
+                work = Task { await captureAndAnalyze() }
             case .log(let meal):
                 // Snapshot now, and keep the task out of `work`: an exit or disconnect must not empty or
                 // cancel a confirmed add.
@@ -157,6 +183,8 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             case .discard: discard()
             case .speak(let text): speak(text)
             case .speakStatus: speakStatus()
+            case .repeatLast:
+                if state == .awaitingConfirm { speakResult() } else { speak(reply.isEmpty ? SpokenText.helpIdle : reply) }
             case .stop:
                 stop()
                 onExit?()
@@ -184,9 +212,11 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         doneSpeaking(ObjectIdentifier(current))
     }
 
-    private func heard(_ text: String) {
-        transcript = text
-        handle(VoiceCommand.parse(text))
+    private func heard(_ texts: [String]) {
+        transcript = texts.first ?? ""
+        // "Yeah" in a conversation must not bring up "Nothing to add".
+        if state == .idle, VoiceCommand.isBareYes(transcript) { return }
+        handle(VoiceCommand.parse(alternatives: texts))
     }
 
     /// False when the code should be offered again: another product's barcode is being handled, and this one would
@@ -197,6 +227,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         guard state == .idle else { return !handlingBarcode }
         state = .analyzing  // looking up: a voice scan waits, exit still works
         handlingBarcode = true
+        if usesGlasses { speak(SpokenText.barcodeFound) }
         work = Task { await lookUp(code) }
         return true
     }
@@ -223,14 +254,27 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     // MARK: Effects
 
-    /// How a photo scan is logged: through the glasses, or (always, without the Meta SDK) the phone camera.
-    private var photoSource: FoodSource {
+    /// False always without the Meta SDK.
+    private var usesGlasses: Bool {
         #if canImport(MWDATCore)
-        return source is GlassesSession ? .glassesAI : .photoAI
+        return source is GlassesSession
         #else
-        return .photoAI
+        return false
         #endif
     }
+
+    /// The glasses' names in Meta AI, to find their microphone; nil when scanning with the phone camera.
+    private var glassesNames: [String]? {
+        guard usesGlasses else { return nil }
+        #if canImport(MWDATCore)
+        return Wearables.shared.devices.compactMap { Wearables.shared.deviceForIdentifier($0)?.nameOrId() }
+        #else
+        return nil
+        #endif
+    }
+
+    /// How a photo scan is logged.
+    private var photoSource: FoodSource { usesGlasses ? .glassesAI : .photoAI }
 
     private func captureAndAnalyze() async {
         handlingBarcode = false
@@ -290,11 +334,17 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         pendingSource = origin
         scanId = UUID()
         selectedMeal = MealSlot.meal(at: Date())
+        state = .awaitingConfirm
+        discardAfter60s()
+        speakResult()
+    }
+
+    /// Worked out anew each time: the grams may have been edited since.
+    private func speakResult() {
+        let items = pending
         let total = items.map(\.nutrients).sum()
         let verdict = app.verdict(name: items.map(\.name).joined(separator: "\n"), item: total)
         self.verdict = verdict
-        state = .awaitingConfirm
-        discardAfter60s()
         speak(SpokenText.scanResult(itemNames: items.map(\.name), total: total,
                                     lowConfidence: items.contains { $0.confidence == .low },
                                     verdict: verdict, conditionName: primaryConditionName,

@@ -86,7 +86,11 @@ extension ConditionCatalog {
       return [GuidanceSource("Pregnancy and Nutrition", "MedlinePlus, National Library of Medicine",
         "https://medlineplus.gov/pregnancyandnutrition.html"),
         GuidanceSource("Advice about Eating Fish", "U.S. Food and Drug Administration",
-        "https://www.fda.gov/food/consumers/advice-about-eating-fish")]
+        "https://www.fda.gov/food/consumers/advice-about-eating-fish"),
+        GuidanceSource("Gestational Hypertension and Preeclampsia: a practice bulletin from ACOG", "American Family Physician",
+        "https://www.aafp.org/pubs/afp/issues/2019/1115/p649.html"),
+        GuidanceSource("Management of Diabetes in Pregnancy: Standards of Care in Diabetes (2026)", "American Diabetes Association",
+        "https://doi.org/10.2337/dc26-S015")]
     default: return [dietaryGuidelines]
     }
   }

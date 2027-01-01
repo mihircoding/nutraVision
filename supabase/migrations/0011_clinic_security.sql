@@ -27,6 +27,10 @@ create policy care_links_second_step on care_links as restrictive for all to aut
 drop policy if exists recommendations_second_step on recommendations;
 create policy recommendations_second_step on recommendations as restrictive for all to authenticated using (second_step_done());
 
+-- Changing a doctor's name or license takes away their verification (0009), and with it every patient.
+drop policy if exists profiles_second_step on profiles;
+create policy profiles_second_step on profiles as restrictive for update to authenticated using (second_step_done());
+
 -- As in 0004, plus the second step.
 create or replace function request_patient(patient_email text) returns care_links
 language plpgsql security definer set search_path = public as $$

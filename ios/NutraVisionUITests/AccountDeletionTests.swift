@@ -45,15 +45,19 @@ final class AccountDeletionTests: XCTestCase {
         enterCode(Self.code(for: secret), then: "Continue")
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the right code didn't open the app")
 
-        // Turning it off has to show at once, not when the saved session is next refreshed.
         openMore("Two-step sign-in")
-        let turnOff = app.buttons["Turn off"]
-        XCTAssertTrue(turnOff.waitForExistence(timeout: 90))
-        turnOff.tap()
-        XCTAssertTrue(app.staticTexts["Turn off two-step sign-in?"].waitForExistence(timeout: 10), "no confirmation before turning it off")
-        let confirmOff = app.buttons.matching(identifier: "Turn off").allElementsBoundByIndex.first { $0.isHittable }  // not the one behind it
-        try XCTUnwrap(confirmOff, "the confirmation has no Turn off button").tap()
-        XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 90), "it still says on after turning it off")
+        XCTAssertTrue(app.buttons["Turn off"].waitForExistence(timeout: 90))
+        app.buttons["Turn off"].tap()
+        let confirm = app.buttons.matching(identifier: "Turn off")
+        XCTAssertTrue(app.staticTexts["Turn off two-step sign-in?"].waitForExistence(timeout: 10))
+        // The row behind the question has the same name, but can't be tapped while it's open.
+        var answer: XCUIElement?
+        for _ in 0..<10 where answer == nil {
+            answer = confirm.allElementsBoundByIndex.first(where: \.isHittable)
+            if answer == nil { sleep(1) }
+        }
+        try XCTUnwrap(answer, "no way to confirm turning it off; \(confirm.count) buttons with that name").tap()
+        XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 90), "turned off, but the screen still says it's on")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         try deleteAccount()
     }

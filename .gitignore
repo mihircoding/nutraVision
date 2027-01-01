@@ -7,6 +7,7 @@
 .DS_Store
 node_modules/
 ios/*.xcodeproj/
+ios/GlassesBuild/generated/
 ios/NutraCore/.build/
 
 # Per-machine iOS settings (signing team, Supabase project)

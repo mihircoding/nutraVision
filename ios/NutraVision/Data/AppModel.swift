@@ -118,7 +118,7 @@ final class AppModel {
         rollOverIfNeeded()  // now, not when the network answers: yesterday's totals must not read as today's
         await startLoad(userId: userId).value
         // Best-effort: a failed import keeps its anchors and is retried on the next refresh.
-        if profile?.role == .patient, HealthSync.shared.canRead {
+        if profile?.role == .patient, HealthSync.shared.isConnected {
             do {
                 try await HealthSync.shared.importNew(userId: userId) { try await adoptImported($0, userId: userId) }
             } catch {

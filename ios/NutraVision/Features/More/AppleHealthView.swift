@@ -3,6 +3,7 @@ import SwiftUI
 /// The only place Apple Health permission is requested.
 struct AppleHealthView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openURL) private var openURL
     @State private var busy = false
     @State private var message: String?
     @State private var error: String?
@@ -14,14 +15,19 @@ struct AppleHealthView: View {
             Section {
                 if !HealthSync.isAvailable {
                     Text("Apple Health is not available on this device.").foregroundStyle(.secondary)
-                } else if health.canRead {
-                    if health.isAuthorized {
-                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                    } else {
-                        Text("Your food and weight aren't saved to Apple Health, and nothing is imported if reading is off too. To change that, open the Health app → Sharing → NutraVision.")
-                            .foregroundStyle(.secondary)
+                } else if health.isConnected {
+                    Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                    Button("Sync now") {
+                        run {
+                            try await HealthSync.shared.requestAccess()  // shows nothing unless this iPhone never asked, like a new one
+                            try await sync()
+                        }
                     }
-                    Button("Sync now") { run { try await sync() } }.disabled(busy)
+                    .disabled(busy)
+                    if !health.canSave {
+                        Text("Saving to Apple Health is off, so the food and weight you log stay in NutraVision only.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 } else {
                     Button("Connect Apple Health") {
                         run {
@@ -36,6 +42,15 @@ struct AppleHealthView: View {
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
             } footer: {
                 Text("Imports workouts and weight, shows today's steps and active energy, and saves the food and weight you log to Apple Health.")
+            }
+            if HealthSync.isAvailable {
+                Section("If something is missing") {
+                    Text("In the Health app, tap your picture, then Apps > NutraVision, and turn on what you want to share.")
+                        .font(.footnote)
+                    if let url = URL(string: "x-apple-health://") {
+                        Button("Open the Health app") { openURL(url) }
+                    }
+                }
             }
         }
         .navigationTitle("Apple Health")

@@ -4,8 +4,9 @@ import Foundation
 public enum BloodPressureCategory: Int, Sendable, Comparable, CaseIterable {
   case low, normal, elevated, stage1, stage2, crisis
 
-  /// The higher of the two numbers' categories decides.
-  public static func classify(systolic: Int, diastolic: Int) -> BloodPressureCategory {
+  /// The higher of the two numbers' categories decides. In pregnancy 160/110 is already an emergency (ACOG).
+  public static func classify(systolic: Int, diastolic: Int, pregnant: Bool = false) -> BloodPressureCategory {
+    if pregnant, systolic >= 160 || diastolic >= 110 { return .crisis }
     if systolic > 180 || diastolic > 120 { return .crisis }
     if systolic >= 140 || diastolic >= 90 { return .stage2 }
     if systolic >= 130 || diastolic >= 80 { return .stage1 }
@@ -48,15 +49,17 @@ public enum GlucoseContext: String, Codable, Sendable, CaseIterable {
 
 /// ADA targets for most non-pregnant adults with diabetes: 80–130 mg/dL before meals, under 180
 /// after; under 70 is low and under 54 is very low. 250 and over is flagged as very high.
+/// In pregnancy the goals are under 95 before meals, 140 one hour after and 120 two hours after.
 public enum GlucoseCategory: Int, Sendable, Comparable {
   case veryLow, low, inRange, high, veryHigh
 
   public static let mgPerMmol = 18.0
 
-  public static func classify(mgDl: Double, context: GlucoseContext) -> GlucoseCategory {
+  public static func classify(mgDl: Double, context: GlucoseContext, pregnant: Bool = false) -> GlucoseCategory {
     if mgDl < 54 { return .veryLow }
     if mgDl < 70 { return .low }
     if mgDl >= 250 { return .veryHigh }
+    if pregnant { return mgDl >= (context == .fasting || context == .beforeMeal ? 95 : 140) ? .high : .inRange }
     switch context {
     case .fasting, .beforeMeal: return mgDl > 130 ? .high : .inRange
     case .afterMeal, .bedtime, .other: return mgDl > 180 ? .high : .inRange
@@ -104,20 +107,20 @@ public struct DoctorFlag: Equatable, Sendable, Hashable {
 public enum VitalFlags {
   public static func flags(bloodPressure: [(systolic: Int, diastolic: Int)],
                            glucose: [(mgDl: Double, context: GlucoseContext)],
-                           fluidDays: [Double], fluidLimitMl: Double?) -> [DoctorFlag] {
+                           fluidDays: [Double], fluidLimitMl: Double?, pregnant: Bool = false) -> [DoctorFlag] {
     var out: [DoctorFlag] = []
-    let bp = bloodPressure.map { BloodPressureCategory.classify(systolic: $0.systolic, diastolic: $0.diastolic) }
+    let bp = bloodPressure.map { BloodPressureCategory.classify(systolic: $0.systolic, diastolic: $0.diastolic, pregnant: pregnant) }
     let crises = bp.filter { $0 == .crisis }.count
     if crises > 0 {
-      out.append(DoctorFlag("Blood pressure over 180/120 \(times(crises))", urgent: true))
+      out.append(DoctorFlag("Blood pressure \(pregnant ? "160/110 or higher in pregnancy" : "over 180/120") \(times(crises))", urgent: true))
     }
     let stage2 = bp.filter { $0 >= .stage2 }.count
     if stage2 > crises {  // counts the crises too, but adds nothing when there is only those
-      out.append(DoctorFlag("Blood pressure 140/90 or higher on \(stage2) of \(bp.count) readings"))
+      out.append(DoctorFlag("Blood pressure 140/90 or higher\(pregnant ? " in pregnancy" : "") on \(stage2) of \(bp.count) readings", urgent: pregnant))
     }
     let low = bp.filter { $0 == .low }.count
     if low > 0 { out.append(DoctorFlag("Blood pressure under 90/60 \(times(low))")) }
-    let g = glucose.map { GlucoseCategory.classify(mgDl: $0.mgDl, context: $0.context) }
+    let g = glucose.map { GlucoseCategory.classify(mgDl: $0.mgDl, context: $0.context, pregnant: pregnant) }
     let lows = g.filter { $0 <= .low }.count
     let veryLow = g.filter { $0 == .veryLow }.count
     if lows > 0 {
@@ -126,6 +129,8 @@ public enum VitalFlags {
     }
     let veryHigh = g.filter { $0 == .veryHigh }.count
     if veryHigh > 0 { out.append(DoctorFlag("Glucose 250 or higher \(times(veryHigh))", urgent: true)) }
+    let high = g.filter { $0 == .high }.count
+    if pregnant, high > 0 { out.append(DoctorFlag("Glucose above the usual pregnancy goals on \(high) of \(g.count) readings")) }
     if let limit = fluidLimitMl, limit > 0 {
       let over = fluidDays.filter { $0 > limit }.count
       if over > 0 { out.append(DoctorFlag("Fluids over limit on \(over) of \(fluidDays.count) logged days")) }

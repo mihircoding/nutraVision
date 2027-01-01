@@ -47,7 +47,7 @@ struct VitalsView: View {
             if !glucose.isEmpty {
                 Section {
                     GlucoseSummary(readings: glucose, unit: unit)
-                    GlucoseChart(readings: glucose, unit: unit)
+                    GlucoseChart(readings: glucose, unit: unit, pregnant: app.profile?.isPregnant ?? false)
                     ForEach(glucose.reversed()) { row($0) }
                 } header: {
                     Text("Blood sugar")
@@ -97,7 +97,7 @@ struct VitalsView: View {
     }
 
     private func row(_ vital: VitalLogRow) -> some View {
-        VitalRowView(vital: vital, unit: unit)
+        VitalRowView(vital: vital, unit: unit, pregnant: app.profile?.isPregnant ?? false)
             .swipeActions {
                 Button(role: .destructive) { Task { await delete(vital) } } label: {
                     Label("Delete", systemImage: "trash")

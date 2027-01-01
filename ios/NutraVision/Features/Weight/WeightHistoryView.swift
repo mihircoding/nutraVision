@@ -46,7 +46,7 @@ struct WeightHistoryView: View {
                     }
                 }
             } footer: {
-                if weights.contains(where: { $0.source == .healthkit }) || HealthSync.shared.isAuthorized {
+                if weights.contains(where: { $0.source == .healthkit }) || HealthSync.shared.isConnected {
                     Text("Deleting a weigh-in here doesn't remove it from Apple Health.")
                 }
             }

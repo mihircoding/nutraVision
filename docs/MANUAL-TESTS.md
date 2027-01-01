@@ -97,6 +97,11 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   once (not twice after reopening).
 - [ ] **D6 (P2) Workout deleted in Health.** Delete that workout in Health, then reopen NutraVision.
   **Expect:** it disappears from the Diary. *(Was never removed before.)*
+- [ ] **D7 (P1) Connect from the dashboard.** With a new account, tap **Connect Apple Health** on the Dashboard > Connect.
+  **Expect:** "Connected", and the card is gone. With another new account, tap the card's ✕: it stays hidden, and More > Apple Health
+  still works.
+- [ ] **D8 (P1) Read only.** In Health > your picture > Apps > NutraVision, turn off everything under "Allow to write". **Expect:** workouts
+  still arrive, and More > Apple Health says saving is off. *(Nothing was imported before.)*
 
 ## E. Doctor and patient (two accounts, ideally two phones)
 
@@ -135,7 +140,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 
 ## G. Hands-free scan (phone camera and voice)
 
-The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
+The tests that need Meta glasses, and the test build for them, are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
 
 - [ ] **G1 (P1) Straight to the camera.** Dashboard > **Hands-free scan**, then + > **Hands-free scan**. **Expect:**
   no glasses/phone menu and no mention of glasses. The first time, it explains the AI, then iOS asks for Speech
@@ -264,3 +269,5 @@ Say the phrases in G with a scan result on screen.
   Sign out and in again. **Expect:** it asks for the code before any patient shows, and a wrong code is explained. Turn it off again at the end.
 - [ ] **N27 (P1) Who viewed my records.** As the demo doctor, open Maria and her visit summary. As Maria, More > Care Team > Who viewed my
   records. **Expect:** both views, with the doctor's name and the right times.
+- [ ] **N28 (P1) Blood pressure in pregnancy.** With **Pregnancy** among the conditions, log 165/112. **Expect:** it says this is an emergency
+  and to call now. 145/92 says to call today. Without Pregnancy, 165/112 is "High (stage 2)". Delete them afterwards.

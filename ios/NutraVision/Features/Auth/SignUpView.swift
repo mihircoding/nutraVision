@@ -60,7 +60,7 @@ struct SignUpView: View {
             Section {
                 NavigationLink("How NutraVision uses your data") { PrivacyView() }
             } footer: {
-                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
             }
         }
         .navigationTitle("Create account")
