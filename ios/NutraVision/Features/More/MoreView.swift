@@ -66,6 +66,7 @@ struct MoreView: View {
                     }
                 }
                 Section {
+                    if app.profile?.role == .patient { NavigationLink("How to use the app") { HowToView() } }
                     NavigationLink("Privacy & data") { PrivacyView() }
                 }
                 Section {

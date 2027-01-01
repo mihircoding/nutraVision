@@ -36,6 +36,8 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
     answer within 24 hours. If you can't do that, tell Claude to leave the community out of version 1.
 12. **Ask a dietitian to check the recipes** before launch: the low-FODMAP amounts, the kidney limits per serving (meals up to 400 mg sodium,
     550 mg potassium, 250 mg phosphorus), the IBD choices, and every tip. Cook a few too: times and yields are estimates.
+13. **The how-to video** uses drawn copies of most screens. To film the real ones, send Claude screenshots from your iPhone:
+    [videos/how-to/README.md](../videos/how-to/README.md).
 
 ## Good to know
 

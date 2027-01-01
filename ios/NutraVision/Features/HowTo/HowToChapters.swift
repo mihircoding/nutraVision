@@ -16,7 +16,7 @@ struct HowToChapter: Identifiable {
     static let all = [
         HowToChapter(id: "welcome", title: "Welcome", start: 0, steps: [
             "This video shows you how to use the app. The steps are also written below.",
-            "The screens show a made-up demo account. Yours may look a little different.",
+            "Most screens in the video are simplified drawings with made-up data. Yours will look a little different.",
         ]),
         HowToChapter(id: "setup", title: "Set up your profile", start: 4.89, steps: [
             "Enter your details, then choose your health condition and your goal.",
