@@ -49,6 +49,7 @@ struct MoreView: View {
                             NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
                             NavigationLink("Reminders") { RemindersView() }
                             NavigationLink("Conditions") { ConditionLibraryView() }
+                            NavigationLink("Recipes") { RecipesView() }
                             NavigationLink("Diet Plans") { DietPlansView() }
                             #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }

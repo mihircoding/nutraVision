@@ -34,6 +34,8 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
     the doctor the same day, and the blood sugar goals are under 95 before meals, 140 after one hour and 120 after two.
 11. **Check the community's reports every day,** about 5 minutes: [COMMUNITY.md](COMMUNITY.md). Nothing alerts you, and the app promises an
     answer within 24 hours. If you can't do that, tell Claude to leave the community out of version 1.
+12. **Ask a dietitian to check the recipes** before launch: the low-FODMAP amounts, the kidney limits per serving (meals up to 400 mg sodium,
+    550 mg potassium, 250 mg phosphorus), the IBD choices, and every tip. Cook a few too: times and yields are estimates.
 
 ## Good to know
 
