@@ -556,7 +556,7 @@ final class Backend {
 
     /// Runs one Supabase call and rethrows server failures as `BackendError.message` with the server's text.
     @discardableResult
-    private func run<T>(_ operation: () async throws -> T) async throws -> T {
+    func run<T>(_ operation: () async throws -> T) async throws -> T {
         do {
             return try await operation()
         } catch FunctionsError.httpError(_, let data) {

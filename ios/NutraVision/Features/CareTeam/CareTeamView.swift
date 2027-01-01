@@ -98,6 +98,7 @@ struct CareTeamView: View {
                     }
                 }
             }
+            Section { NavigationLink("Who viewed my records") { AccessLogView() } }
             Section("Recommendations") {
                 if model.recommendations.isEmpty { EmptyNote("No recommendations yet", loaded: model.loaded, failed: model.error != nil) }
                 ForEach(sortedRecommendations) { rec in

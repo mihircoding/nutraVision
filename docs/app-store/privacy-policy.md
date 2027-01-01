@@ -10,6 +10,8 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 - **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight and daily targets.
 - **Your diary:** foods and servings, nutrition, custom foods, drinks, fluid, potassium and phosphorus limits, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins and diet plans.
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
+- **Who viewed your records:** when a doctor you've accepted sees you in their patient list, opens your records or saves a copy in the app, we record their name, what they did and when. You can see this in Care Team.
+- **Two-step sign-in:** if a doctor turns it on, Supabase stores the key that checks their codes.
 - **Food photos:** only when you scan food with the camera or choose a photo to scan. See "AI food recognition" below. We also count how many AI scans you make each day, to apply a daily limit.
 - **Apple Health:** only if you connect it. See "Apple Health" below.
 - **Technical records:** Supabase, which runs our servers, logs requests from the app. These logs can include your account ID, what the app requested, your IP address, the approximate location it suggests, and the type of device or app making the request.
@@ -89,7 +91,7 @@ Reminders for meals and readings are optional. They're scheduled on your iPhone,
 
 We keep your data while your account exists. In the app you can delete food, workouts, saved foods and inactive plans, symptoms from the last 30 days, readings from the last 90 days, weigh-ins from the last year, and today's latest drink. To delete anything else, email us or delete your account.
 
-**More › Delete account** permanently deletes your account and everything in it: profile, diary, readings, symptoms, workouts, weights, foods, plans, care team links, recommendations and doctors' notes about you. If you're a doctor, diet plans a patient has accepted from you stay with that patient, but are no longer linked to you.
+**More › Delete account** permanently deletes your account and everything in it: profile, diary, readings, symptoms, workouts, weights, foods, plans, care team links, recommendations, doctors' notes about you and the record of who viewed you. If you're a doctor, your name stays in your patients' records of who viewed them, and diet plans a patient has accepted from you stay with that patient, but are no longer linked to you.
 
 Some things are outside your account, so deleting it doesn't remove them:
 
@@ -100,7 +102,7 @@ Some things are outside your account, so deleting it doesn't remove them:
 
 ## Security
 
-Data is encrypted in transit (HTTPS). Database rules limit each patient's data to that patient and the doctors they've accepted.
+Data is encrypted in transit (HTTPS). Database rules limit each patient's data to that patient and the doctors they've accepted. Doctors can protect their account with two-step sign-in.
 
 ## Children
 

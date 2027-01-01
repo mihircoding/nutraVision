@@ -46,8 +46,9 @@ Health apps outside HIPAA can still have duties under the FTC's rules and state 
 Clinics:
 
 - Clinic accounts: several staff sharing patients, with an administrator who can remove someone who leaves.
-- A record of who viewed which patient, and when.
-- Two-step sign-in for staff, and automatic sign-out.
+- The record of who viewed a patient exists, and the patient sees it. Clinics will also want to search it themselves, keep it for years, and
+  have it cover reads outside the app. Today it goes when the patient deletes their account; ask the lawyer how long you must keep it.
+- Two-step sign-in exists for doctors, but each doctor chooses it. Clinics will want it required, and automatic sign-out.
 - Export into the clinic's record system. The PDF summary and CSV work today; a direct connection comes later.
 
 People:

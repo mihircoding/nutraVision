@@ -40,6 +40,13 @@ notifications, and the real server.
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0010_potassium_phosphorus.sql
    ```
 
+   And two-step sign-in for doctors, with the record of who viewed a patient. Without it the app works, but a code isn't required by the
+   database and views aren't recorded:
+
+   ```powershell
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
+   ```
+
 4. Bring with you:
    - the demo password you chose
    - your iPhone (iOS 17.2 or later) and a **data** cable

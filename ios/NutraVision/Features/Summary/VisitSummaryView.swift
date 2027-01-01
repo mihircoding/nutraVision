@@ -33,7 +33,7 @@ struct VisitSummaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { share() } label: { Label("Share as PDF", systemImage: "square.and.arrow.up") }
+                Button { Task { await share() } } label: { Label("Share as PDF", systemImage: "square.and.arrow.up") }
                     .disabled(report == nil)
             }
         }
@@ -53,9 +53,10 @@ struct VisitSummaryView: View {
         }
     }
 
-    private func share() {
+    private func share() async {
         guard let report else { return }
         do {
+            try await Backend.shared.recordAccess(to: [patient.id], .exported)
             exported = ExportFile(url: try DiaryExport.summaryFile(report, patient: patient))
         } catch {
             self.error = error.localizedDescription
@@ -78,6 +79,7 @@ struct VisitReport {
         guard let profile = try await Backend.shared.profiles(ids: [patient.id]).first else {
             throw BackendError.message("\(patient.displayName) no longer shares their records with you.")
         }
+        try await Backend.shared.recordAccess(to: [patient.id], .summary)
         let today = Backend.dayInterval(Date())
         let from = Calendar.current.date(byAdding: .day, value: 1 - days, to: today.start) ?? today.start
         async let vitalRows = Backend.shared.vitals(userId: patient.id, from: from, to: today.end)

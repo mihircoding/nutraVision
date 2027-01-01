@@ -260,3 +260,7 @@ Say the phrases in G with a scan result on screen.
   banana from search. **Expect:** the Dashboard has a Potassium card with its milligrams. Quick add 200 kcal: the card says "1 food doesn't list it".
 - [ ] **N25 (P1) An unknown amount is never 0.** With kidney disease on, open a packaged food whose label has no potassium. **Expect:** "No potassium
   listed for this food". Its entry in the exported CSV has an empty potassium cell.
+- [ ] **N26 (P1) Two-step sign-in.** After migration 0011: as a doctor, More > Two-step sign-in > Turn on, then Add to Passwords. Enter the code.
+  Sign out and in again. **Expect:** it asks for the code before any patient shows, and a wrong code is explained. Turn it off again at the end.
+- [ ] **N27 (P1) Who viewed my records.** As the demo doctor, open Maria and her visit summary. As Maria, More > Care Team > Who viewed my
+  records. **Expect:** both views, with the doctor's name and the right times.

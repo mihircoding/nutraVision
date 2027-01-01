@@ -53,6 +53,7 @@ final class PatientsModel {
         do {
             let links = try await Backend.shared.careLinks().filter { $0.status == .accepted }
             let profiles = try await Backend.shared.profiles(ids: links.map(\.patientId))
+            try await Backend.shared.recordAccess(to: profiles.map(\.id), .list)
             // Local days: from the start of the day 6 days ago to the end of today.
             let today = Backend.dayInterval(Date())
             let from = Calendar.current.date(byAdding: .day, value: -6, to: today.start) ?? today.start

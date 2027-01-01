@@ -55,6 +55,13 @@ struct MoreView: View {
                         }
                     }
                 }
+                if app.profile?.role == .doctor {
+                    Section {
+                        NavigationLink("Two-step sign-in") { SecondStepSettingsView() }
+                    } footer: {
+                        Text("Protects your patients' records if someone learns your password.")
+                    }
+                }
                 Section {
                     NavigationLink("Privacy & data") { PrivacyView() }
                 }

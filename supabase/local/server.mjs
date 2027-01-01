@@ -5,7 +5,7 @@
 // The parts that hold NutraVision's own logic are real: every migration, the row-level security rules, the seed and
 // demo data (on PGlite, a real Postgres), and the food-search and analyze-food handlers. Imitated: Supabase Auth and
 // PostgREST (only what the app uses), the USDA food database and Claude. Data lives in memory and is gone at exit.
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -168,7 +168,8 @@ async function rpc(db, req, name, claims) {
        from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [name]);
   if (!fn) throw new HttpError(404, { code: 'PGRST202', message: `Could not find the function public.${name}` });
   const names = Object.keys(args);
-  const values = names.map((n) => (args[n] !== null && typeof args[n] === 'object' ? JSON.stringify(args[n]) : args[n] === null ? null : String(args[n])));
+  const values = names.map((n) => (Array.isArray(args[n]) && fn.types[fn.names.indexOf(n)].endsWith('[]') ? `{${args[n].map((v) => JSON.stringify(v)).join(',')}}`
+    : args[n] !== null && typeof args[n] === 'object' ? JSON.stringify(args[n]) : args[n] === null ? null : String(args[n])));
   const list = names.map((n, i) => `${quote(n)} => $${i + 1}::text::${fn.types[fn.names.indexOf(n)]}`).join(', ');
   const result = await asCaller(db, claims, (tx) => tx.query(`select to_json(public.${quote(name)}(${list}))::text as body`, values));
   return fn.void ? new Response(null, { status: 204 }) : new Response(result.rows[0].body, { headers: { 'Content-Type': 'application/json' } });
@@ -176,24 +177,38 @@ async function rpc(db, req, name, claims) {
 
 // ---------------------------------------------------------------- Auth
 
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+/** A sign-in code as authenticator apps make it (RFC 6238): 6 digits, a new one every 30 seconds. */
+export function totp(secret, at = Date.now()) {
+  const bits = [...secret].map((c) => BASE32.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const mac = createHmac('sha1', key).update(step).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
 function authRoutes(db) {
-  const refreshTokens = new Map(); // token -> user id
+  const refreshTokens = new Map(); // token -> { id, aal }
 
   const user = async (id) => {
     const { rows: [u] } = await db.query('select * from auth.users where id = $1', [id]);
+    const factors = u && (await db.query(
+      'select id, friendly_name, factor_type, status, created_at, updated_at from auth.mfa_factors where user_id = $1', [id])).rows;
     return u && {
+      ...(factors.length && { factors }),
       id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.email_confirmed_at,
       app_metadata: u.raw_app_meta_data ?? {}, user_metadata: u.raw_user_meta_data ?? {}, identities: [],
       created_at: u.created_at, updated_at: u.updated_at,
     };
   };
-  const session = async (id) => {
+  const session = async (id, aal = 'aal1') => {
     const now = Math.floor(Date.now() / 1000);
     const refresh = randomUUID();
-    refreshTokens.set(refresh, id);
+    refreshTokens.set(refresh, { id, aal });
     const who = await user(id);
     return json({
-      access_token: jwt({ sub: id, role: 'authenticated', aud: 'authenticated', email: who.email, session_id: randomUUID(), iat: now, exp: now + HOUR }),
+      access_token: jwt({ sub: id, role: 'authenticated', aud: 'authenticated', aal, email: who.email, session_id: randomUUID(), iat: now, exp: now + HOUR }),
       token_type: 'bearer', expires_in: HOUR, expires_at: now + HOUR, refresh_token: refresh, user: who,
     });
   };
@@ -210,9 +225,9 @@ function authRoutes(db) {
       return u ? session(u.id) : fail(400, 'invalid_credentials', 'Invalid login credentials');
     }
     if (route === 'POST /token' && url.searchParams.get('grant_type') === 'refresh_token') {
-      const id = refreshTokens.get(body.refresh_token);
+      const { id, aal } = refreshTokens.get(body.refresh_token) ?? {};
       refreshTokens.delete(body.refresh_token);
-      return id && await user(id) ? session(id) : fail(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
+      return id && await user(id) ? session(id, aal) : fail(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
     }
     if (route === 'POST /signup') {
       if ((body.password ?? '').length < 8) fail(422, 'weak_password', 'Password should be at least 8 characters.');
@@ -228,7 +243,7 @@ function authRoutes(db) {
 
     const who = claims?.sub && await user(claims.sub);
     if (route === 'POST /logout') {
-      for (const [token, id] of refreshTokens) if (id === claims?.sub) refreshTokens.delete(token);
+      for (const [token, { id }] of refreshTokens) if (id === claims?.sub) refreshTokens.delete(token);
       return who ? new Response(null, { status: 204 }) : fail(403, 'user_not_found', 'User from sub claim in JWT does not exist');
     }
     if (!who) fail(403, 'user_not_found', 'User from sub claim in JWT does not exist');
@@ -236,6 +251,35 @@ function authRoutes(db) {
     if (route === 'PUT /user') {
       if (body.password) await db.query(`update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 4)) where id = $2`, [body.password, who.id]);
       return json(await user(who.id));
+    }
+    // Two-step sign-in
+    const verified = (who.factors ?? []).some((f) => f.status === 'verified');
+    if (route === 'POST /factors') {
+      if (verified && claims.aal !== 'aal2') fail(403, 'insufficient_aal', 'AAL2 required to enroll a new factor');
+      const secret = [...randomBytes(32)].map((byte) => BASE32[byte & 31]).join('');
+      const { rows: [{ id }] } = await db.query('insert into auth.mfa_factors (user_id, friendly_name, secret) values ($1, $2, $3) returning id',
+        [who.id, body.friendly_name ?? null, secret]);
+      const uri = `otpauth://totp/${encodeURIComponent(`${body.issuer}:${who.email}`)}?secret=${secret}&issuer=${body.issuer}`;
+      return json({ id, type: 'totp', friendly_name: body.friendly_name ?? null, totp: { qr_code: '<svg/>', secret, uri } });
+    }
+    const [, method, factorId, action] = /^(\w+) \/factors\/([\w-]+)(?:\/(challenge|verify))?$/.exec(route) ?? [];
+    if (factorId) {
+      const { rows: [factor] } = await db.query('select * from auth.mfa_factors where id = $1 and user_id = $2', [factorId, who.id]);
+      if (!factor) fail(404, 'mfa_factor_not_found', 'Factor not found');
+      if (method === 'DELETE') {
+        if (factor.status === 'verified' && claims.aal !== 'aal2') fail(422, 'insufficient_aal', 'AAL2 required to unenroll verified factor');
+        await db.query('delete from auth.mfa_factors where id = $1', [factor.id]);
+        return json({ id: factor.id });
+      }
+      if (action === 'challenge') return json({ id: randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+      if (action === 'verify') {
+        // The code before and after too, for a phone whose clock is a little off.
+        if (![-1, 0, 1].some((n) => totp(factor.secret, Date.now() + n * 30_000) === body.code)) {
+          fail(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
+        }
+        await db.query("update auth.mfa_factors set status = 'verified', updated_at = now() where id = $1", [factor.id]);
+        return session(who.id, 'aal2');
+      }
     }
     return fail(404, 'not_found', `The local test server doesn't have ${route}`);
   };

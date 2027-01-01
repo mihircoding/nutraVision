@@ -144,6 +144,7 @@ struct PatientDetailView: View {
 
     private func checkAccess() async {
         do {
+            try await Backend.shared.recordAccess(to: [listed.id], .opened)
             if let row = try await Backend.shared.profiles(ids: [listed.id]).first {
                 fresh = row
                 access = .allowed
@@ -164,6 +165,7 @@ struct PatientDetailView: View {
                 exporting = false
                 return
             }
+            try await Backend.shared.recordAccess(to: [patient.id], .exported)
             exported = ExportFile(url: try await file(patient))
         } catch {
             if !Task.isCancelled { exportError = error.localizedDescription }

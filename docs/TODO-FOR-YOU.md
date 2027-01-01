@@ -17,8 +17,9 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
-   Step 3 now also has two database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
-   you run the second, potassium and phosphorus aren't saved.
+   Step 3 now also has three database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
+   you run the second, potassium and phosphorus aren't saved. Until you run the third, doctors' sign-in codes aren't enforced and views
+   aren't recorded.
 
 ## Before you publish
 
@@ -28,6 +29,11 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
 9. **Apple:** an organization developer account ($99 a year), the App Store listing, the age rating and the medical device question.
 10. **Try it on a real iPhone** with a Mac: [TEST-ON-MAC.md](TEST-ON-MAC.md) has the setup and the 10 tests that matter most. The camera and voice don't work in a simulator.
 11. **Upload the app from a Mac** with Xcode 26 or later.
+
+## Good to know
+
+- **A doctor lost their sign-in codes?** Check that it's really them, by phone, then use `supabase/admin/reset_second_step.sql`.
+- **Two-step sign-in** needs the TOTP (authenticator app) option on in Supabase: Authentication > Multi-Factor. Check it once.
 
 ## Decide
 

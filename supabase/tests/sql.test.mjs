@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const sql = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors', '0010_potassium_phosphorus'];
+const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors', '0010_potassium_phosphorus', '0011_clinic_security'];
 
 test('schema, RLS and functions', async () => {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -390,7 +390,7 @@ test('potassium and phosphorus: unknown stays null, bad numbers are refused, and
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(sql('./auth_stub.sql'));
   await db.exec(sql('../migrations/0001_init.sql'));
-  for (const m of [...MIGRATIONS, '0010_potassium_phosphorus']) await db.exec(sql('../migrations/' + m + '.sql'));
+  for (const m of [...MIGRATIONS, '0010_potassium_phosphorus', '0011_clinic_security']) await db.exec(sql('../migrations/' + m + '.sql'));
   const pat = "'a0000000-0000-4000-8000-00000000000a'";
   await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values (${pat}, 'p@example.com', '{"role":"patient","full_name":"P"}')`);
   const log = (k) => db.exec(`insert into food_logs (user_id, logged_at, meal, name, source, potassium_mg) values (${pat}, now(), 'lunch', 'x', 'manual', ${k})`);

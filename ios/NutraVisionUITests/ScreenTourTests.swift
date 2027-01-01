@@ -80,6 +80,13 @@ final class ScreenTourTests: XCTestCase {
             app.staticTexts["Care Team"].firstMatch.tap()
             sleep(3)
             snap("27-patient-care-team")
+            let viewed = app.buttons["Who viewed my records"].firstMatch
+            XCTAssertTrue(viewed.waitForExistence(timeout: 5), "patients can't see who viewed their records")
+            viewed.tap()
+            sleep(3)
+            snap("27b-patient-who-viewed")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars["Care Team"].waitForExistence(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         let vitals = app.buttons["Vitals"].firstMatch

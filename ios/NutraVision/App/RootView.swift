@@ -9,6 +9,7 @@ struct RootView: View {
             switch app.phase {
             case .loading: LoadingView()
             case .signedOut: WelcomeView()
+            case .secondStep: SecondStepView()
             case .onboarding: OnboardingView()
             case .patient: PatientTabs().id(app.profile?.id).onAppear { startupLog.debug("patient tabs appeared") }
             case .doctor: DoctorTabs().id(app.profile?.id)
@@ -17,7 +18,7 @@ struct RootView: View {
         .tint(Theme.accent)
         // Only once signed in: before that the welcome screen (and its "Reset password" sheet) is still
         // on screen, and a second sheet presented over it would be dropped.
-        .sheet(isPresented: Binding(get: { app.choosingNewPassword && app.phase != .signedOut && app.phase != .loading },
+        .sheet(isPresented: Binding(get: { app.choosingNewPassword && ![.signedOut, .loading, .secondStep].contains(app.phase) },
                                     set: { app.choosingNewPassword = $0 })) {
             NewPasswordView()
         }

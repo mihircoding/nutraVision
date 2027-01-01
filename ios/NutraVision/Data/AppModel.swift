@@ -10,7 +10,7 @@ let startupLog = Logger(subsystem: "com.nutravision.app", category: "Startup")
 @Observable
 @MainActor
 final class AppModel {
-    enum Phase { case loading, signedOut, onboarding, patient, doctor }
+    enum Phase { case loading, signedOut, secondStep, onboarding, patient, doctor }
 
     var phase: Phase = .loading
     var profile: ProfileRow?
@@ -185,6 +185,13 @@ final class AppModel {
             var profile = try await Backend.shared.profile(id: userId)
             startupLog.debug("load: profile arrived after \(Date().timeIntervalSince(started), format: .fixed(precision: 1))s")
             try Task.checkCancellation()  // signed out (or switched user) while fetching
+            // Without the code the server hides every patient, which would read as "no patients".
+            if profile.role == .doctor, try await Backend.shared.needsSecondStep() {
+                try Task.checkCancellation()
+                banner = nil
+                phase = .secondStep
+                return
+            }
             // First load after a doctor signed up (retried by refresh()).
             if profile.role == .doctor, (profile.licenseNumber ?? "").isEmpty,
                userId == Backend.shared.userId, let creds = Backend.shared.signUpCredentials {

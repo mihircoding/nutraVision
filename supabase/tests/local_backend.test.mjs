@@ -1,7 +1,7 @@
 // Drives the local stand-in the way the app drives Supabase: over HTTP, as different users.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ANON_KEY, startLocalBackend } from '../local/server.mjs';
+import { ANON_KEY, startLocalBackend, totp } from '../local/server.mjs';
 
 const MARIA = 'a0000000-0000-4000-8000-000000000002';
 const JAMES = 'a0000000-0000-4000-8000-000000000003';
@@ -110,4 +110,61 @@ test('errors from the database keep their message', async () => {
   const res = await call('POST', '/rest/v1/rpc/request_patient', { token, body: { patient_email: 'nobody@example.com' } });
   assert.equal(res.status, 400);
   assert.match(res.body.message, /No patient with that email/);
+});
+
+test('the sign-in code matches the published example (RFC 6238)', () => {
+  assert.equal(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000), '287082');
+  assert.equal(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 1_111_111_109_000), '081804');
+});
+
+const DOCTOR = 'a0000000-0000-4000-8000-000000000001';
+
+test('with two-step sign-in on, a password alone reaches no patient', async () => {
+  const password = () => signIn('doctor');
+  const first = await password();
+  const patients = async (token) => (await call('GET', `/rest/v1/food_logs?select=*&user_id=eq.${MARIA}&limit=5`, { token })).body.length;
+  assert.equal(await patients(first), 5, 'off: nothing changes');
+
+  const { body: factor } = await call('POST', '/auth/v1/factors', { token: first, body: { factor_type: 'totp', issuer: 'NutraVision' } });
+  const verify = (token, code) => call('POST', `/auth/v1/factors/${factor.id}/verify`, { token, body: { challenge_id: 'x', code } });
+  assert.equal(await patients(first), 5, 'started but not confirmed: still off, or a doctor who gives up is locked out');
+  assert.equal((await verify(first, '000000x')).body.error_code, 'mfa_verification_failed');
+  const both = (await verify(first, totp(factor.totp.secret))).body;
+  assert.equal(await patients(both.access_token), 5);
+
+  const stolen = await password();
+  assert.equal(await patients(stolen), 0);
+  for (const table of ['care_links', 'recommendations', 'clinical_notes', 'vital_logs', 'symptom_logs', 'weight_logs']) {
+    assert.equal((await call('GET', `/rest/v1/${table}?select=*`, { token: stolen })).body.length, 0, table);
+  }
+  assert.equal((await call('GET', `/rest/v1/profiles?select=*&id=eq.${MARIA}`, { token: stolen })).body.length, 0);
+  assert.match((await call('POST', '/rest/v1/rpc/request_patient', { token: stolen, body: { patient_email: 'maria@nutravision.demo' } })).body.message, /code first/);
+  assert.match((await call('POST', '/rest/v1/rpc/delete_my_account', { token: stolen })).body.message, /code first/);
+  assert.equal((await call('DELETE', `/auth/v1/factors/${factor.id}`, { token: stolen })).status, 422, 'nor turn it off');
+
+  // Renewing a session keeps the second step.
+  const renewed = (await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: both.refresh_token } })).body;
+  assert.equal(await patients(renewed.access_token), 5);
+  assert.equal((await call('DELETE', `/auth/v1/factors/${factor.id}`, { token: renewed.access_token })).status, 200);
+  assert.equal(await patients(await password()), 5, 'off again');
+});
+
+test('a patient sees which doctor looked at their records, and nobody can change that', async () => {
+  const [doctor, maria, james] = await Promise.all(['doctor', 'maria', 'james'].map((name) => signIn(name)));
+  const record = (token, what, ids = [MARIA]) => call('POST', '/rest/v1/rpc/record_access', { token, body: { patient_ids: ids, what } });
+  const log = async (token) => (await call('GET', '/rest/v1/access_log?select=*&order=viewed_at.desc', { token })).body;
+  assert.equal((await record(doctor, 'list', [MARIA, JAMES])).status, 204);
+  for (const what of ['list', 'opened', 'opened', 'exported', 'exported']) await record(doctor, what);
+  assert.deepEqual((await log(maria)).map((r) => r.action).sort(), ['exported', 'exported', 'list', 'opened']);
+  assert.deepEqual((await log(maria)).map((r) => [r.doctor_id, r.doctor_name])[0], [DOCTOR, 'Dr. Priya Shah']);
+  assert.equal((await log(james)).length, 1, 'only their own');
+  assert.equal((await log(doctor)).length, 0);
+
+  assert.equal((await record(james, 'opened')).status, 204);
+  assert.equal((await log(maria)).length, 4, 'someone without access is not recorded as a doctor who looked');
+  assert.equal((await record(doctor, 'nonsense')).status, 400);
+  for (const [method, token] of [['DELETE', doctor], ['DELETE', maria], ['PATCH', doctor]]) {
+    assert.equal((await call(method, `/rest/v1/access_log?patient_id=eq.${MARIA}`, { token, body: method === 'PATCH' ? { action: 'list' } : undefined })).status, 403);
+  }
+  assert.equal((await call('GET', '/rest/v1/access_log?select=*')).status, 401);
 });
