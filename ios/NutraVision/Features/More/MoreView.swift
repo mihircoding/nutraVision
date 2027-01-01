@@ -43,6 +43,7 @@ struct MoreView: View {
                             }
                             NavigationLink("Community") { CommunityView() }
                             NavigationLink("Weight history") { WeightHistoryView() }
+                            NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
                             NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
