@@ -256,12 +256,13 @@ struct AddFoodView: View {
     private static func entry(log: FoodLogRow) -> Entry {
         Entry(item: FoodItem(name: log.name, brand: log.brand, source: log.source == .barcode ? .off : .usda,
                              sourceRef: log.sourceRef ?? log.id.uuidString, servingDesc: log.servingDesc,
-                             servingGrams: log.servingGrams, perServing: log.perServing), source: log.source, rowId: log.id)
+                             servingGrams: log.servingGrams, perServing: log.perServing,
+                             missing: log.source == .manual ? nil : log.perServing.likelyMissing), source: log.source, rowId: log.id)
     }
 
     private static func entry(plan: PlanItem) -> Entry {
         Entry(item: FoodItem(name: plan.name, brand: nil, source: .usda, sourceRef: plan.id.uuidString,
                              servingDesc: plan.servingDesc, servingGrams: plan.servingGrams,
-                             perServing: plan.nutrients), source: .plan, rowId: plan.id)
+                             perServing: plan.nutrients, missing: plan.nutrients.likelyMissing), source: .plan, rowId: plan.id)
     }
 }

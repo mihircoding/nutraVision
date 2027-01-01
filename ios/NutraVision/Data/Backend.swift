@@ -347,11 +347,13 @@ final class Backend {
     // MARK: Vitals and fluids
 
     func vitals(userId: UUID, from: Date, to: Date) async throws -> [VitalLogRow] {
-        try await run {
+        // Newest first: the server returns at most 1,000 rows, and the latest readings must not be the ones left out.
+        let rows: [VitalLogRow] = try await run {
             try await client.from("vital_logs").select().eq("user_id", value: userId)
                 .gte("measured_at", value: from).lt("measured_at", value: to)
-                .order("measured_at").execute().value
+                .order("measured_at", ascending: false).execute().value
         }
+        return rows.reversed()
     }
 
     @discardableResult
@@ -375,6 +377,9 @@ final class Backend {
     func insertFluid(_ fluid: FluidLogRow) async throws -> FluidLogRow {
         try await insertOnce([fluid], into: "fluid_logs", retries: fluidRetries)[0]
     }
+
+    /// The unsaved drink was given up, so the same amount again is a new drink and not a retry.
+    func forgetUnsavedFluid() { fluidRetries.succeeded() }
 
     func deleteFluid(id: UUID) async throws {
         try await run { try await client.from("fluid_logs").delete().eq("id", value: id).execute() }

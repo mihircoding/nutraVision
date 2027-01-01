@@ -65,6 +65,7 @@ struct DashboardView: View {
                         Label(gain.advice { weightUnit.format(kg: $0) }, systemImage: "exclamationmark.octagon.fill")
                             .font(.subheadline).foregroundStyle(Theme.bad)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        ForEach(AdviceSources.weightGain, id: \.self) { SourceLink(source: $0) }
                             .padding(12)
                             .background(Theme.bad.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
@@ -87,7 +88,7 @@ struct DashboardView: View {
                             }
                         }
                         exerciseTile
-                        if HealthSync.shared.isAuthorized {
+                        if HealthSync.shared.canRead {
                             healthTile("Steps", steps.map { $0.formatted() } ?? "–", "today")
                             healthTile("Active energy", activeKcal.map { "\(Int($0.rounded())) kcal" } ?? "–", "Apple Health")
                         }

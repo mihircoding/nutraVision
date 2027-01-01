@@ -34,6 +34,9 @@ final class HealthSync {
             && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
     }
 
+    /// Importing needs no write permission. HealthKit doesn't say when reading was denied: nothing arrives then.
+    var canRead: Bool { Self.isAvailable && requested }
+
     nonisolated static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     private var readTypes: Set<HKObjectType> {
@@ -63,7 +66,7 @@ final class HealthSync {
     /// and the weights' one only after `adopt` too: the next import doesn't return the same weigh-in again.
     /// It gets the newest imported weigh-in, or nil when weigh-ins were only deleted.
     func importNew(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
-        guard Self.isAvailable, isAuthorized, !importing else { return }
+        guard canRead, !importing else { return }
         importing = true
         defer { importing = false }
         try await importWorkouts(userId: userId)
@@ -153,12 +156,12 @@ final class HealthSync {
     // MARK: Today (display only)
 
     func todaySteps() async -> Int? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard canRead else { return nil }
         return await todaySum(.stepCount, unit: .count()).map { Int($0.rounded()) }
     }
 
     func todayActiveKcal() async -> Double? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard canRead else { return nil }
         return await todaySum(.activeEnergyBurned, unit: .kilocalorie())
     }
 

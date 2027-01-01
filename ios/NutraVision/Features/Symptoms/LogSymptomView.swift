@@ -63,6 +63,7 @@ struct LogSymptomView: View {
                         Label(advice, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
                             .symbolRenderingMode(.multicolor)
+                        ForEach(AdviceSources.symptoms, id: \.self) { SourceLink(source: $0) }
                     }
                 }
 

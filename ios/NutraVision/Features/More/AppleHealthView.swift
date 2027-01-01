@@ -14,10 +14,13 @@ struct AppleHealthView: View {
             Section {
                 if !HealthSync.isAvailable {
                     Text("Apple Health is not available on this device.").foregroundStyle(.secondary)
-                } else if health.requested && !health.isAuthorized {
-                    Text("Not allowed — enable NutraVision in the Health app → Sharing").foregroundStyle(.secondary)
-                } else if health.isAuthorized {
-                    Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                } else if health.canRead {
+                    if health.isAuthorized {
+                        Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                    } else {
+                        Text("Your food and weight aren't saved to Apple Health, and nothing is imported if reading is off too. To change that, open the Health app → Sharing → NutraVision.")
+                            .foregroundStyle(.secondary)
+                    }
                     Button("Sync now") { run { try await sync() } }.disabled(busy)
                 } else {
                     Button("Connect Apple Health") {

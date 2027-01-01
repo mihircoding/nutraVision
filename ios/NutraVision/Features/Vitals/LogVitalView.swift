@@ -33,6 +33,12 @@ struct LogVitalView: View {
     private var pulseValue: Int? { int(pulse, in: 20...250) }
     private var pulseOK: Bool { pulse.trimmingCharacters(in: .whitespaces).isEmpty || pulseValue != nil }
 
+    /// The bottom number is never the higher one: 130/80 typed as 80/130 would read as a crisis.
+    private var looksSwapped: Bool {
+        guard kind == .bloodPressure, let sys, let dia else { return false }
+        return sys <= dia
+    }
+
     private var typedGlucose: Double? { Double(glucose.replacingOccurrences(of: ",", with: ".")) }
 
     private var mgDl: Double? {
@@ -57,7 +63,7 @@ struct LogVitalView: View {
 
     private var canSave: Bool {
         switch kind {
-        case .bloodPressure: return sys != nil && dia != nil && pulseOK
+        case .bloodPressure: return sys != nil && dia != nil && !looksSwapped && pulseOK
         case .glucose: return mgDl != nil
         }
     }
@@ -97,7 +103,12 @@ struct LogVitalView: View {
                     }
                 }
 
-                if let likelyUnit {
+                if looksSwapped {
+                    Section {
+                        Text("The top number should be higher than the bottom one. Check that they aren't swapped.")
+                            .font(.subheadline).foregroundStyle(Theme.bad)
+                    }
+                } else if let likelyUnit {
                     Section {
                         Text("That's extremely \(unit == .mgDl ? "low" : "high") for \(unit.rawValue). Does your meter show \(likelyUnit.rawValue)?")
                             .font(.subheadline)
@@ -119,6 +130,10 @@ struct LogVitalView: View {
                 Section("Note") {
                     TextField("Optional, e.g. after a walk", text: $note, axis: .vertical)
                         .lineLimit(1...4)
+                }
+
+                Section("Sources") {
+                    ForEach(kind == .glucose ? AdviceSources.glucose : AdviceSources.bloodPressure, id: \.self) { SourceLink(source: $0) }
                 }
 
                 if let error {
@@ -153,7 +168,7 @@ struct LogVitalView: View {
         guard date.timeIntervalSinceNow > -30 * 60 else { return nil }
         switch kind {
         case .bloodPressure:
-            guard let sys, let dia else { return nil }
+            guard let sys, let dia, !looksSwapped else { return nil }
             return BloodPressureCategory.classify(systolic: sys, diastolic: dia).recheckMinutes
         case .glucose:
             return mgDl.flatMap { GlucoseCategory.classify(mgDl: $0, context: context).recheckMinutes }

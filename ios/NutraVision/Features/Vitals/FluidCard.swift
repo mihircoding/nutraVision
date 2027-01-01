@@ -56,6 +56,7 @@ struct FluidCard: View {
                 Button("Discard it") {
                     self.unsaved = nil
                     error = nil
+                    Backend.shared.forgetUnsavedFluid()
                     Task { await load() }  // it may have been stored, with only the reply lost
                 }
                 .font(.footnote).disabled(busy)

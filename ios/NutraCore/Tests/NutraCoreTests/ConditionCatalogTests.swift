@@ -2,6 +2,12 @@ import XCTest
 @testable import NutraCore
 
 final class ConditionCatalogTests: XCTestCase {
+  func testAdviceHasSources() {
+    for sources in [AdviceSources.bloodPressure, AdviceSources.glucose, AdviceSources.weightGain, AdviceSources.symptoms] {
+      XCTAssertFalse(sources.isEmpty)
+      for s in sources { XCTAssertEqual(s.url.scheme, "https", s.title) }
+    }
+  }
   func testTableValues() {
     XCTAssertEqual(ConditionCatalog.all.map(\.id), ["general","t2_diabetes","t1_diabetes","hypertension","heart_disease",
       "high_cholesterol","ckd","liver","celiac","weight_loss","hypothyroid","ibs","ibd","eoe","bodybuilding","endurance","pregnancy"])

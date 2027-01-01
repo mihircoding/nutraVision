@@ -133,6 +133,12 @@ public enum HealthVerdict {
 }
 
 extension Nutrients {
+  /// For a food logged earlier: its entry keeps 0 but not that the database listed nothing. Hardly any food with
+  /// calories has exactly 0 mg of sodium, so warning about those few is better than calling an unknown one a good fit.
+  public var likelyMissing: [String] {
+    (sodiumMg <= 0 && kcal > 20 ? ["sodium"] : []) + (carbsLookMissing ? ["carbs"] : [])
+  }
+
   /// No carbs, yet more calories than its protein and fat explain: a quick entry with only the calories filled in, say.
   /// Someone may dose insulin by a meal's carbs, so such a 0 must not be shown as one.
   public var carbsLookMissing: Bool { carbsG <= 0 && kcal > 4 * proteinG + 9 * fatG + 20 }

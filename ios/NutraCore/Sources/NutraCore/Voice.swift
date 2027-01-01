@@ -1,7 +1,7 @@
 import Foundation
 
 public enum VoiceCommand: Equatable {
-    case scan, add(Meal?), addThenScan(Meal?), addAmount, whichMeal, skip, status, exit, none
+    case scan, add(Meal?), addThenScan(Meal?), addThenExit(Meal?), addAmount, whichMeal, skip, status, exit, none
 
     static func normalize(_ s: String) -> String {
         let mapped = s.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").map { c -> Character in
@@ -19,19 +19,21 @@ public enum VoiceCommand: Equatable {
         "not", "never", "don't", "dont", "won't", "wont", "can't", "cant", "cannot", "didn't", "didnt", "isn't", "isnt",
         "shouldn't", "shouldnt", "wouldn't", "wouldnt",
     ]
-    private static let refusable: Set<String> = ["add", "log", "save", "keep", "want", "scan", "mind", "yes", "yeah", "yep"]
+    private static let refusable: Set<String> = ["add", "log", "save", "keep", "want", "scan", "mind", "yes", "yeah", "yep", "yup"]
     private static let meals: [String: Meal] = ["breakfast": .breakfast, "lunch": .lunch, "dinner": .dinner,
                                                 "snack": .snack, "snacks": .snack]
     /// All that may surround a bare "yes": "Yeah, I had a long day" isn't an answer.
     private static let yesFillers: Set<String> = [
-        "yes", "yeah", "yep", "please", "thanks", "thank", "you", "to", "for", "my", "as", "a", "the", "it", "that", "that's",
+        "yes", "yeah", "yep", "yup", "please", "thanks", "thank", "you", "to", "for", "my", "as", "a", "the", "it", "that", "that's",
         "do", "sure", "right", "correct", "ok", "okay", "good", "go", "ahead", "save", "sounds", "looks", "tonight", "today",
         "absolutely", "perfect", "great", "fine",
     ]
     /// Voice can't change a portion or leave an ingredient out.
     private static let amounts: Set<String> = [
         "half", "quarter", "third", "twice", "double", "triple", "couple", "servings", "portions",
-        "two", "three", "four", "five", "six", "without", "except", "but", "only", "leave", "less", "more", "some", "most",
+        "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "gram", "grams", "ounce", "ounces",
+        "without", "except", "besides", "minus", "but", "only", "leave", "less", "more", "some", "most",
+        "bit", "little", "part", "few", "bite", "bites",
     ]
 
     /// Where "scan" is a request, not the thing being refused or added: "cancel the scan", "add this scan".
@@ -57,11 +59,24 @@ public enum VoiceCommand: Equatable {
     }
 
     public static func parse(_ text: String) -> VoiceCommand {
-        let padded = " " + normalize(text) + " "
-        let words = padded.split(separator: " ").map(String.init)
+        let padded = (" " + normalize(text) + " ").replacingOccurrences(of: " stop spanning ", with: " stop scanning ")
+        var words = padded.split(separator: " ").map(String.init)
+        // "Scan this" is also heard as "scanned this".
+        if words.count > 1, ["scanned", "scans"].contains(words[0]), ["this", "that", "it"].contains(words[1]) { words[0] = "scan" }
         func has(_ phrases: [String]) -> Bool { phrases.contains { padded.contains(" " + $0 + " ") } }
         // "stop scan" only at the end: "Stop. Scan this." asks for a scan.
-        if has(["stop glasses", "stop scanning", "stop hands free", "exit"]) || padded.hasSuffix(" stop scan ") { return .exit }
+        if has(["stop glasses", "stop scanning", "stop the scan", "stop hands free", "exit"])
+            || padded.hasSuffix(" stop scan ") || padded.hasSuffix(" stop scan please ")
+            || [["stop"], ["quit"], ["close"]].contains(words) {
+            // "Add it and stop scanning" must not lose the food.
+            let end = words.firstIndex { ["stop", "exit", "quit", "close"].contains($0) } ?? 0
+            switch answer(Array(words[..<end])) {
+            case .add(let meal): return .addThenExit(meal)
+            case .addAmount: return .addAmount
+            case .whichMeal: return .whichMeal
+            default: return .exit
+            }
+        }
         if has(["how am i doing", "calories left", "remaining"]) { return .status }
         if let i = scanRequest(words) {
             // Two commands in one breath: "Add it. Scan this." must not lose the food.
@@ -79,11 +94,25 @@ public enum VoiceCommand: Equatable {
     /// What was said about the food on screen.
     private static func answer(_ all: [String]) -> VoiceCommand {
         var words = all
+        // "Add it and" before another command; "and" is also heard as "end".
+        while words.count > 1, let last = words.last, ["and", "end", "then"].contains(last) { words.removeLast() }
+        // "Add it" is also heard as "at it", and "add half" as "and half".
+        if words == ["at", "it"] || words.starts(with: ["and", "half"]) { words[0] = "add" }
         // Said while agreeing.
         for phrase in [["why", "not"], ["no", "problem"], ["no", "worries"]] {
             while let i = words.indices.first(where: { words[$0...].starts(with: phrase) }) { words.removeSubrange(i..<(i + 2)) }
         }
         if words.starts(with: ["log", "out"]) { return .none }
+        // "Add it" is also heard as "added" or "ad it". Only as the whole answer: "added to the list" is small talk.
+        let isAnswer = words.dropFirst().allSatisfy { yesFillers.contains($0) || meals[$0] != nil }
+        if isAnswer, let first = words.first {
+            let next = words.dropFirst().first
+            switch first {
+            case "added", "ad", "save": if next == nil ? first != "save" : ["it", "that", "to", "for"].contains(next) { words[0] = "add" }
+            case "edit": if next == nil || next == "to" || next == "for" { words[0] = "add" }
+            default: break
+            }
+        }
         // "Did you add it?" and "Should I add it?" don't ask to.
         if let first = words.first, ["did", "should", "have", "has", "was"].contains(first) || words.starts(with: ["can", "i"]) {
             return .none
@@ -104,17 +133,17 @@ public enum VoiceCommand: Equatable {
             return words.count == 1 && words != ["not"] || words.contains(where: refusable.contains) ? .skip : .none
         }
 
-        let saysYes = words.contains { ["yes", "yeah", "yep"].contains($0) }
+        let saysYes = words.contains { ["yes", "yeah", "yep", "yup"].contains($0) }
             && words.allSatisfy { yesFillers.contains($0) || meals[$0] != nil }
-        // "Add it" is often heard as "edit".
-        guard words.contains("add") || words.contains("log") || saysYes || [["edit"], ["save", "it"], ["save", "that"]].contains(words)
-        else { return .none }
+        guard words.contains("add") || words.contains("log") || saysYes else { return .none }
         // Logging a full portion for "add half" would be wrong. "All three" is everything on the plate.
         let changesAmount = words.indices.contains { i in
             guard amounts.contains(words[i]) || (words[i] != "1" && words[i].allSatisfy(\.isNumber)) else { return false }
             return !(i > 0 && words[i - 1] == "all" && words[i] != "but") && !words[i...].starts(with: ["quarter", "pounder"])
         }
-        if changesAmount { return .addAmount }
+        // "Add just the rice", but not "just add it".
+        let justSome = zip(words, words.dropFirst()).contains { $0 == "just" && $1 == "the" }
+        if changesAmount || justSome { return .addAmount }
         let meal = words.last { meals[$0] != nil }.flatMap { meals[$0] }
         // "Add it, not for lunch": the time of day would pick lunch.
         return meal == nil && ruledOutMeal ? .whichMeal : .add(meal)
@@ -136,6 +165,8 @@ public enum VoiceFlow {
         case (.awaitingConfirm, .addAmount): return (state, [.speak(SpokenText.setAmount)])
         case (.idle, .addThenScan): return (.analyzing, [.captureAndAnalyze])
         case (.awaitingConfirm, .addThenScan(let m)): return (.analyzing, [.log(m), .captureAndAnalyze])
+        case (.awaitingConfirm, .addThenExit(let m)): return (.idle, [.log(m), .stop])
+        case (_, .addThenExit): return (.idle, [.stop])
         case (.awaitingConfirm, .whichMeal): return (state, [.speak(SpokenText.whichMeal)])
         case (.idle, .add), (.idle, .addAmount), (.idle, .whichMeal): return (.idle, [.speak(SpokenText.nothingPending)])
         case (.awaitingConfirm, .skip): return (.idle, [.discard, .speak(SpokenText.skipped)])

@@ -44,6 +44,17 @@ final class AccountDeletionTests: XCTestCase {
             .waitForExistence(timeout: 90), "a wrong code isn't explained")
         enterCode(Self.code(for: secret), then: "Continue")
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 90), "the right code didn't open the app")
+
+        // Turning it off has to show at once, not when the saved session is next refreshed.
+        openMore("Two-step sign-in")
+        let turnOff = app.buttons["Turn off"]
+        XCTAssertTrue(turnOff.waitForExistence(timeout: 90))
+        turnOff.tap()
+        XCTAssertTrue(app.staticTexts["Turn off two-step sign-in?"].waitForExistence(timeout: 10), "no confirmation before turning it off")
+        let confirmOff = app.buttons.matching(identifier: "Turn off").allElementsBoundByIndex.first { $0.isHittable }  // not the one behind it
+        try XCTUnwrap(confirmOff, "the confirmation has no Turn off button").tap()
+        XCTAssertTrue(app.buttons["Turn on"].waitForExistence(timeout: 90), "it still says on after turning it off")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         try deleteAccount()
     }
 

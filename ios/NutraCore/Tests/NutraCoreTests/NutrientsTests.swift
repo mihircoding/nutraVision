@@ -22,5 +22,8 @@ final class NutrientsTests: XCTestCase {
     XCTAssertFalse(Nutrients(kcal: 165, proteinG: 31, fatG: 3.6).carbsLookMissing)
     XCTAssertFalse(Nutrients(kcal: 105, carbsG: 27).carbsLookMissing)
     XCTAssertFalse(Nutrients.zero.carbsLookMissing)
+    XCTAssertEqual(Nutrients(kcal: 90, proteinG: 3, carbsG: 15).likelyMissing, ["sodium"])
+    XCTAssertEqual(Nutrients(kcal: 90, proteinG: 3, carbsG: 15, sodiumMg: 1).likelyMissing, [])
+    XCTAssertEqual(Nutrients(kcal: 2).likelyMissing, [])  // black coffee
   }
 }

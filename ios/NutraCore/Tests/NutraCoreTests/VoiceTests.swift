@@ -73,6 +73,43 @@ func testTheMealRuledOutIsNeverUsed() {
   XCTAssertEqual(VoiceCommand.parse("Add it, not for lunch"), .whichMeal)
   XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .whichMeal) == (.awaitingConfirm, [.speak(SpokenText.whichMeal)]))
 }
+func testSmallAmountsAskInsteadOfSavingEverything() {
+  for s in ["add a few bites", "add a little", "add a bit of it", "add part of it", "add ten grams", "add a hundred grams", "add seven",
+            "add just the rice", "add it minus the rice"] {
+    XCTAssertEqual(VoiceCommand.parse(s), .addAmount, s)
+  }
+}
+func testAddAndStopInOneBreathKeepsTheFood() {
+  for s in ["Add it and stop scanning", "add it then exit", "Yes. Stop scanning."] { XCTAssertEqual(VoiceCommand.parse(s), .addThenExit(nil), s) }
+  XCTAssertEqual(VoiceCommand.parse("add it to lunch and stop scanning"), .addThenExit(.lunch))
+  XCTAssertEqual(VoiceCommand.parse("add half and stop scanning"), .addAmount)
+  for s in ["don't add it, stop scanning", "skip it and exit"] { XCTAssertEqual(VoiceCommand.parse(s), .exit, s) }
+  XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .addThenExit(.lunch)) == (.idle, [.log(.lunch), .stop]))
+  XCTAssertTrue(VoiceFlow.next(.idle, .addThenExit(nil)) == (.idle, [.stop]))
+  XCTAssertTrue(VoiceFlow.next(.analyzing, .addThenExit(nil)) == (.idle, [.stop]))
+}
+func testStopping() {
+  for s in ["stop the scan", "stop scan please", "Stop.", "quit", "close"] { XCTAssertEqual(VoiceCommand.parse(s), .exit, s) }
+  for s in ["close to dinner time", "stop it"] { XCTAssertEqual(VoiceCommand.parse(s), .none, s) }
+}
+/// What Apple's speech recognition made of synthesized voices saying the commands.
+func testMishearingsSeenWithRealRecognition() {
+  for s in ["Edit and stop scanning.", "At it end stop scanning.", "Add it and stop spanning.", "Added, then stop scanning."] {
+    XCTAssertEqual(VoiceCommand.parse(s), .addThenExit(nil), s)
+  }
+  for s in ["Edit and scan this.", "Added and scan this."] { XCTAssertEqual(VoiceCommand.parse(s), .addThenScan(nil), s) }
+  XCTAssertEqual(VoiceCommand.parse("Stop spanning."), .exit)
+  XCTAssertEqual(VoiceCommand.parse("And half of it."), .addAmount)
+  for s in ["I looked at it", "at it again", "and then we left", "edit the list", "don't edit and stop scanning"] {
+    XCTAssertFalse([.add(nil), .addAmount, .addThenExit(nil)].contains(VoiceCommand.parse(s)), s)
+  }
+}
+func testLikelyMishearings() {
+  for s in ["added", "ad it", "added it", "save it please", "yup"] { XCTAssertEqual(VoiceCommand.parse(s), .add(nil), s) }
+  for s in ["added to dinner", "edit to dinner", "save it to dinner"] { XCTAssertEqual(VoiceCommand.parse(s), .add(.dinner), s) }
+  for s in ["scanned this", "scans this"] { XCTAssertEqual(VoiceCommand.parse(s), .scan, s) }
+  for s in ["save it for later", "added to the list", "I scanned this already", "edit it"] { XCTAssertEqual(VoiceCommand.parse(s), .none, s) }
+}
 func testFlow() {
   XCTAssertTrue(VoiceFlow.next(.idle, .scan) == (.analyzing, [.captureAndAnalyze]))
   XCTAssertTrue(VoiceFlow.next(.awaitingConfirm, .scan) == (.analyzing, [.discard, .captureAndAnalyze]))

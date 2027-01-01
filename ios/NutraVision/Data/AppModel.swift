@@ -68,21 +68,34 @@ final class AppModel {
         for await (event, session) in Backend.shared.client.auth.authStateChanges {
             startupLog.debug("auth event \(String(describing: event), privacy: .public), session: \(session != nil), expired: \(session?.isExpired ?? false)")
             if let session {
+                // A reset link can switch accounts without a sign-out: never show one person's data to the next.
+                let switched = profile.map { $0.id != session.user.id } ?? false
+                if switched {
+                    forgetAccount()
+                    phase = .loading
+                }
                 // Not awaited: on a bad network a load can take minutes, and a sign-out arriving
                 // meanwhile must still be handled straight away.
-                if event == .initialSession || event == .signedIn { startLoad(userId: session.user.id) }
+                if event == .initialSession || event == .signedIn || switched { startLoad(userId: session.user.id) }
             } else {
-                currentLoad?.task.cancel()
-                currentLoad = nil
-                profile = nil
-                today = nil
-                banner = nil
+                forgetAccount()
                 choosingNewPassword = false  // the sheet can't save without a session
-                UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
-                DiaryExport.removeFiles()
                 phase = .signedOut
             }
         }
+    }
+
+    /// Everything on this iPhone that belongs to the account that was signed in. The server can end a session too
+    /// (signed out or deleted on another phone), so this doesn't rely on the Sign out button.
+    private func forgetAccount() {
+        currentLoad?.task.cancel()
+        currentLoad = nil
+        profile = nil
+        today = nil
+        banner = nil
+        UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
+        DailyReminder.removeAll()
+        DiaryExport.removeFiles()
     }
 
     /// Saves the profile, recomputing targets first while they are automatic.
@@ -105,7 +118,7 @@ final class AppModel {
         rollOverIfNeeded()  // now, not when the network answers: yesterday's totals must not read as today's
         await startLoad(userId: userId).value
         // Best-effort: a failed import keeps its anchors and is retried on the next refresh.
-        if profile?.role == .patient, HealthSync.shared.isAuthorized {
+        if profile?.role == .patient, HealthSync.shared.canRead {
             do {
                 try await HealthSync.shared.importNew(userId: userId) { try await adoptImported($0, userId: userId) }
             } catch {

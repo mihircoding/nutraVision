@@ -56,6 +56,10 @@ struct VitalsView: View {
                 }
             }
             if !vitals.isEmpty {
+                Section("Sources") {
+                    if !bloodPressure.isEmpty { ForEach(AdviceSources.bloodPressure, id: \.self) { SourceLink(source: $0) } }
+                    if !glucose.isEmpty { ForEach(AdviceSources.glucose, id: \.self) { SourceLink(source: $0) } }
+                }
                 Section {
                     Text("NutraVision is not medical advice. Follow the plan your doctor gave you.")
                         .font(.footnote).foregroundStyle(.secondary)

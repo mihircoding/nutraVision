@@ -87,6 +87,7 @@ struct FoodDetailView: View {
             }
             Section("Nutrition") {
                 NutritionLabel(nutrients: total)
+                if item.source == .off { OpenFoodFactsCredit() }
             }
             Section("Fit for you") {
                 VerdictBadge(verdict: app.verdict(name: item.name, item: total, day: logDay),

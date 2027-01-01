@@ -82,7 +82,7 @@ Reminders for meals and readings are optional. They're scheduled on your iPhone,
 
 ## Withdrawing consent
 
-- **AI photo scans:** stop scanning. Signing out also clears your consent, so the app asks again.
+- **AI photo scans:** turn off **Allow AI photo scans** in More › Privacy & data. Signing out also clears your consent, so the app asks again.
 - **Apple Health:** turn access off in the Health app under Sharing.
 - **A doctor's access:** revoke it in Care Team.
 - **Everything:** delete your account in the app. If you can't sign in, email us and we'll delete it.

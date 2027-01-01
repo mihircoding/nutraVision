@@ -22,6 +22,8 @@ final class SpeechRecognizer {
     var onInterrupted: (() -> Void)?
     /// Recognition keeps failing at once (e.g. Siri and Dictation are off), so nothing is being heard.
     var onNotWorking: (() -> Void)?
+    /// Listening started again after `onNotWorking`, e.g. once a phone call ended.
+    var onWorking: (() -> Void)?
 
     // ponytail: the command words are English, so the recognizer is English whatever the device language.
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
@@ -48,6 +50,12 @@ final class SpeechRecognizer {
     private var quickFailures = 0
     /// Attempts in a row, a second apart, in which listening couldn't even start.
     private var startFailures = 0
+    /// Recognition on the iPhone kept failing (its speech model can be missing or still downloading), so Apple's servers do it.
+    private var onDeviceFailed = false
+    /// When the current utterance's first words were heard.
+    private var firstWords: Date?
+    /// Background talk or a TV never leaves a silence, so an utterance also ends this long after its first words.
+    private static let longestUtterance: TimeInterval = 6
     // ponytail: fixed end-of-utterance silence; tune on device if commands get cut off or feel slow.
     private static let silence: Duration = .seconds(1)
 
@@ -63,15 +71,14 @@ final class SpeechRecognizer {
     /// Starts listening; `onFinal` gets each finished utterance on the main actor.
     func start(onFinal: @escaping (String) -> Void) throws {
         endTask()
-        let session = AVAudioSession.sharedInstance()
-        // .allowBluetooth is HFP (renamed .allowBluetoothHFP in the iOS 26 SDK): glasses mic and speakers.
-        try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .defaultToSpeaker])
-        try session.setActive(true)
+        try setCategory()
+        try AVAudioSession.sharedInstance().setActive(true)
         self.onFinal = onFinal
         listening = true
         paused = false
         quickFailures = 0
         startFailures = 0
+        onDeviceFailed = false
         if observers.isEmpty { observe() }
         do {
             try beginTask()
@@ -106,6 +113,11 @@ final class SpeechRecognizer {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    private func setCategory() throws {
+        // .allowBluetooth is HFP (renamed .allowBluetoothHFP in the iOS 26 SDK): glasses mic and speakers.
+        try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .defaultToSpeaker])
+    }
+
     private func observe() {
         let center = NotificationCenter.default
         // The engine stops itself when the audio route changes (AirPods, or the glasses' HFP link coming up).
@@ -127,6 +139,14 @@ final class SpeechRecognizer {
             let began = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .began
             Task { @MainActor in
                 if began { self?.interrupted() } else { self?.audioChanged() }
+            }
+        })
+        // iOS restarted its audio service, which forgets the category and breaks the engine.
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.listening else { return }
+                try? self.setCategory()
+                self.audioChanged()
             }
         })
         // iOS doesn't always say that an interruption ended, e.g. after leaving the app for a call.
@@ -168,8 +188,8 @@ final class SpeechRecognizer {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop scanning", "stop glasses"]
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition && !onDeviceFailed
+        request.contextualStrings = ["scan this", "add it", "skip", "how am I doing", "stop scanning", "don't add it"]
         // @Sendable: both closures run off the main thread, so they must not inherit main-actor isolation.
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable (buffer, _) in
             request.append(buffer)
@@ -199,9 +219,15 @@ final class SpeechRecognizer {
         if !isFinal && !failed {
             if !text.isEmpty {
                 quickFailures = 0
+                let isNew = text != lastPartial
+                let started = firstWords ?? Date()
+                firstWords = started
                 lastPartial = text
                 onPartial?(text)
-                if !utteranceEnded { endUtteranceAfterSilence() }
+                if !utteranceEnded, isNew {
+                    let left = Self.longestUtterance - Date().timeIntervalSince(started)
+                    endUtterance(after: min(Self.silence, .seconds(max(0, left))))
+                }
             }
             return
         }
@@ -209,19 +235,20 @@ final class SpeechRecognizer {
         let words = text.isEmpty ? lastPartial : text
         endTask()  // clears both
         quickFailures = failed && words.isEmpty && Date().timeIntervalSince(taskStarted) < 2 ? quickFailures + 1 : 0
+        if quickFailures == 3 { onDeviceFailed = true }
         if quickFailures == 5 { onNotWorking?() }
         if finished, !words.isEmpty { onFinal?(words) }
         // onFinal may have paused (the app is about to speak) or stopped listening.
         if listening, !paused { restart(after: isFinal ? .zero : .milliseconds(500)) }  // errors: no hot loop
     }
 
-    /// After `silence` with no new words, ends the audio so the recognizer sends the final result. If none comes,
+    /// After `silence` with no new words (less when the utterance has run too long), ends the audio so the recognizer sends the final result. If none comes,
     /// the words heard so far count, or a command would be lost and listening would never start again.
-    private func endUtteranceAfterSilence() {
+    private func endUtterance(after silence: Duration) {
         silenceTimer?.cancel()
         let ticket = generation
         silenceTimer = Task { [weak self] in
-            try? await Task.sleep(for: Self.silence)
+            try? await Task.sleep(for: silence)
             guard let self, !Task.isCancelled, ticket == self.generation else { return }
             self.utteranceEnded = true
             self.stopAudio()
@@ -240,6 +267,7 @@ final class SpeechRecognizer {
             guard let self, !Task.isCancelled, self.listening, !self.paused, self.task == nil else { return }
             do {
                 try self.beginTask()
+                if self.startFailures >= 15 { self.onWorking?() }
                 self.startFailures = 0
             } catch {
                 self.startFailures += 1
@@ -260,6 +288,7 @@ final class SpeechRecognizer {
     private func endTask() {
         generation += 1
         lastPartial = ""
+        firstWords = nil
         utteranceEnded = false
         silenceTimer?.cancel()
         silenceTimer = nil

@@ -94,6 +94,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
             self?.hearsVoice = false
             self?.error = Self.voiceNotWorking
         }
+        speech.onWorking = { [weak self] in self?.voiceWorks() }
 
         let allowed = await SpeechRecognizer.requestAuthorization()
         guard isRunning else { return }
@@ -135,7 +136,7 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
     func handle(_ command: VoiceCommand) {
         let adds: Bool
         switch command {
-        case .add, .addThenScan: adds = true
+        case .add, .addThenScan, .addThenExit: adds = true
         default: adds = false
         }
         if adds, state == .awaitingConfirm, pending.contains(where: { $0.grams <= 0 }) {
@@ -167,10 +168,13 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
 
     private func hearing(_ text: String) {
         transcript = text
-        if !hearsVoice {  // it works after all
-            hearsVoice = true
-            if error == Self.voiceNotWorking { error = nil }
-        }
+        voiceWorks()
+    }
+
+    private func voiceWorks() {
+        guard !hearsVoice else { return }
+        hearsVoice = true
+        if error == Self.voiceNotWorking { error = nil }
     }
 
     /// A call or Siri cut the app off mid-sentence. The synthesizer may never report that, and listening waits for it.
@@ -391,6 +395,15 @@ final class VoiceLoop: NSObject, AVSpeechSynthesizerDelegate {
         utterance = next
         synth.stopSpeaking(at: .immediate)  // a newer sentence replaces the old one
         synth.speak(next)
+        // Only the end of this sentence turns listening back on, and iOS may never report it, e.g. when a call or
+        // another app took the audio first. Far longer than the sentence takes, so it never cuts one off.
+        let id = ObjectIdentifier(next)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8 + Double(text.count) / 8))
+            guard let self, let current = self.utterance, ObjectIdentifier(current) == id else { return }
+            self.synth.stopSpeaking(at: .immediate)
+            self.doneSpeaking(id)
+        }
     }
 
     private func doneSpeaking(_ id: ObjectIdentifier) {

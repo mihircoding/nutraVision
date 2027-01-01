@@ -5,7 +5,10 @@ struct SignUpView: View {
     /// UI tests launch with -UITests: iOS's strong-password suggestion for `.newPassword` swallows
     /// their typed keystrokes, leaving one character in the field.
     private static var passwordContentType: UITextContentType {
-        ProcessInfo.processInfo.arguments.contains("-UITests") ? .password : .newPassword
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-UITests") { return .password }
+        #endif
+        return .newPassword
     }
 
     @State private var role: Role = .patient

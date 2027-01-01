@@ -22,6 +22,7 @@ struct WeightHistoryView: View {
                 Section {
                     Label(gain.advice { unit.format(kg: $0) }, systemImage: "exclamationmark.octagon.fill")
                         .font(.subheadline).foregroundStyle(Theme.bad)
+                    ForEach(AdviceSources.weightGain, id: \.self) { SourceLink(source: $0) }
                 }
             }
             if loaded && weights.isEmpty && error == nil {

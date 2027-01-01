@@ -46,6 +46,8 @@ struct LogWeightView: View {
                         WeightUnitPicker(unit: $unit).pickerStyle(.segmented).frame(width: 90)
                     }
                 }
+                // Once the weigh-in is stored, Retry only updates the profile: another number would be saved in one place only.
+                .disabled(saving || inserted)
                 if let error {
                     Section {
                         Text(error).font(.footnote).foregroundStyle(Theme.bad)

@@ -15,7 +15,12 @@ extension Backend {
     /// The account's confirmed code generator, or nil when two-step sign-in is off. Asks the server: it may have been
     /// turned on from another phone.
     func secondStepFactor() async throws -> String? {
-        try await run { try await client.auth.mfa.listFactors().all.first { $0.status == .verified }?.id }
+        try await run { try await factors().first { $0.status == .verified }?.id }
+    }
+
+    /// `mfa.listFactors()` only reads the copy saved at sign-in, which still has a factor turned off since.
+    private func factors() async throws -> [Factor] {
+        try await client.auth.user().factors ?? []
     }
 
     /// On, and this session hasn't entered the code yet.
@@ -27,7 +32,7 @@ extension Backend {
     func startSecondStepSetup() async throws -> SecondStepSetup {
         try await run {
             // Left behind by a setup that was never finished.
-            for factor in try await client.auth.mfa.listFactors().all where factor.status != .verified {
+            for factor in try await factors() where factor.status != .verified {
                 _ = try await client.auth.mfa.unenroll(params: MFAUnenrollParams(factorId: factor.id))
             }
             let response = try await client.auth.mfa.enroll(params: MFATotpEnrollParams(issuer: "NutraVision"))

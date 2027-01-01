@@ -3,6 +3,8 @@ import SwiftUI
 /// A plain-language summary of what the app stores, where it goes and who can see it.
 /// Keep it in step with PrivacyInfo.xcprivacy and the App Store privacy label.
 struct PrivacyView: View {
+    @AppStorage(AIConsent.key) private var aiConsent = false
+
     var body: some View {
         List {
             Section("What NutraVision stores") {
@@ -30,6 +32,10 @@ struct PrivacyView: View {
                      "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
             }
             Section("Your choices") {
+                // Turning it on happens on the consent screen, which explains where the photo goes.
+                if aiConsent {
+                    Toggle("Allow AI photo scans", isOn: $aiConsent).tint(Theme.accent)
+                }
                 item("trash", "Delete your account",
                      "More › Delete account permanently removes your account and its data. Server logs expire later; see the privacy policy.")
             }

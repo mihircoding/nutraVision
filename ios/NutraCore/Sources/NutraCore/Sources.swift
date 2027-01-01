@@ -91,3 +91,35 @@ extension ConditionCatalog {
     }
   }
 }
+
+/// Where the advice on readings, sudden weight gain and symptoms comes from, shown next to it (App Review 1.4.1).
+public enum AdviceSources {
+  private static let medlinePlus = "MedlinePlus, National Library of Medicine"
+  private static let cdc = "Centers for Disease Control and Prevention"
+
+  /// The categories, what to do above 180/120, and low readings.
+  public static let bloodPressure = [
+    GuidanceSource("What Is High Blood Pressure?", "NHLBI, National Institutes of Health",
+      "https://www.nhlbi.nih.gov/health/high-blood-pressure"),
+    GuidanceSource("High Blood Pressure: Symptoms", "NHLBI, National Institutes of Health",
+      "https://www.nhlbi.nih.gov/health/high-blood-pressure/symptoms"),
+    GuidanceSource("Low blood pressure", medlinePlus, "https://medlineplus.gov/ency/article/007278.htm"),
+  ]
+  /// Targets before and after meals, treating a low, and ketones with a very high reading.
+  public static let glucose = [
+    GuidanceSource("Monitoring Your Blood Sugar", cdc, "https://www.cdc.gov/diabetes/diabetes-testing/monitoring-blood-sugar.html"),
+    GuidanceSource("Low Blood Sugar (Hypoglycemia)", cdc, "https://www.cdc.gov/diabetes/about/low-blood-sugar-hypoglycemia.html"),
+    GuidanceSource("Treatment of Low Blood Sugar", cdc,
+      "https://www.cdc.gov/diabetes/treatment/treatment-low-blood-sugar-hypoglycemia.html"),
+    GuidanceSource("Diabetic Ketoacidosis", cdc, "https://www.cdc.gov/diabetes/about/diabetic-ketoacidosis.html"),
+  ]
+  public static let weightGain = [
+    GuidanceSource("Heart failure: home monitoring", medlinePlus, "https://medlineplus.gov/ency/patientinstructions/000113.htm"),
+  ]
+  public static let symptoms = [
+    GuidanceSource("Symptoms & Causes of GI Bleeding", "NIDDK, National Institutes of Health",
+      "https://www.niddk.nih.gov/health-information/digestive-diseases/gastrointestinal-bleeding/symptoms-causes"),
+    GuidanceSource("Abdominal pain", medlinePlus, "https://medlineplus.gov/ency/article/003120.htm"),
+    GuidanceSource("Swallowing disorders", medlinePlus, "https://medlineplus.gov/swallowingdisorders.html"),
+  ]
+}

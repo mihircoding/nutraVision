@@ -38,6 +38,7 @@ struct ScanResultCard: View {
                 .font(.footnote).foregroundStyle(.secondary)
             VerdictBadge(verdict: app.verdict(name: items.map(\.name).joined(separator: "\n"), item: total, day: logDay),
                          missing: app.missing(items.flatMap { $0.missing ?? [] }, in: items.map(\.nutrients)))
+            if items.contains(where: { $0.source == .off }) { OpenFoodFactsCredit() }
             Picker("Meal", selection: selectedMeal) {
                 ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
             }
@@ -49,6 +50,14 @@ struct ScanResultCard: View {
             }
         }
         .padding()
+    }
+}
+
+/// Open Food Facts' license asks for its name, the license and a link wherever its data is shown.
+struct OpenFoodFactsCredit: View {
+    var body: some View {
+        Link("Data from Open Food Facts (Open Database License)", destination: URL(string: "https://openfoodfacts.org")!)
+            .font(.caption)
     }
 }
 
