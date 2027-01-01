@@ -51,6 +51,7 @@ struct ConditionDetailView: View {
                 Button(inConditions ? "In my conditions" : "Add to my conditions") { addCondition() }
                     .buttonStyle(.bordered).disabled(busy || inConditions || app.profile == nil)
             }
+            ConditionRecipesSection(conditionId: condition.id)
             let recipes = ConditionCatalog.recipes(for: condition.id)
             if !recipes.isEmpty {
                 Section {
