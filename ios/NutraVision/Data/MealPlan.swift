@@ -152,6 +152,7 @@ extension AppModel {
                              servings: entry.servings, perServing: nutrition, source: .manual, sourceRef: entry.sourceRef)
         row.sendsMinerals = profile?.backendHasMinerals == true
         let added = try await Backend.shared.insertPlannedFood(row)
+        DiarySync.shared.keep(added)  // or it would be gone from the diary if the reload below fails
         rollOverIfNeeded()
         if let today {
             let known = Set(today.logs.map(\.id))

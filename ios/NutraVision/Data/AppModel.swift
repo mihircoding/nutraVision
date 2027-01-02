@@ -78,12 +78,13 @@ final class AppModel {
                 // meanwhile must still be handled straight away.
                 if event == .initialSession || event == .signedIn || switched { startLoad(userId: session.user.id) }
             } else {
-                let lost = Backend.shared.isSigningOut ? 0 : DiarySync.shared.changes.count
+                let asked = Backend.shared.isSigningOut
+                let unsent = asked ? 0 : DiarySync.shared.changes.count
                 Backend.shared.isSigningOut = false
-                forgetAccount()
-                // The Sign out button warns first. When the server ends the session, this is all that can be said.
-                if lost > 0 {
-                    banner = "You were signed out. \(lost == 1 ? "1 entry hadn't synced and wasn't" : "\(lost) entries hadn't synced and weren't") kept. Please log \(lost == 1 ? "it" : "them") again."
+                // The Sign out button warns first. When the server ends the session, nothing that was logged may be lost.
+                forgetAccount(keepingUnsent: !asked)
+                if unsent > 0 {
+                    banner = "You were signed out. \(unsent == 1 ? "1 change hasn't synced and is" : "\(unsent) changes haven't synced and are") still on this iPhone. Sign in with the same account to sync \(unsent == 1 ? "it" : "them")."
                 }
                 choosingNewPassword = false  // the sheet can't save without a session
                 phase = .signedOut
@@ -93,7 +94,7 @@ final class AppModel {
 
     /// Everything on this iPhone that belongs to the account that was signed in. The server can end a session too
     /// (signed out or deleted on another phone), so this doesn't rely on the Sign out button.
-    private func forgetAccount() {
+    private func forgetAccount(keepingUnsent: Bool = false) {
         currentLoad?.task.cancel()
         currentLoad = nil
         profile = nil
@@ -102,7 +103,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
         DailyReminder.removeAll()
         DiaryExport.removeFiles()
-        DiarySync.shared.close()
+        if keepingUnsent { DiarySync.shared.suspend() } else { DiarySync.shared.close() }
         PlannerChoices.forget()
     }
 

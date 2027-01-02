@@ -94,7 +94,28 @@ final class DiarySync {
             guard let self, let store, store === self.store else { return }
             self.changes = store.queue.changes
         }
+        store.onStored = { [weak self, weak store] stored in
+            guard let self, let store, store === self.store, let table = stored.first?.table else { return }
+            switch table {
+            case .food: self.keep(stored, in: \.food)
+            case .fluids: self.keep(stored, in: \.fluids)
+            case .weights: self.keep(stored, in: \.weights)
+            case .workouts: self.keep(stored, in: \.workouts)
+            }
+        }
         changes = store.queue.changes
+    }
+
+    private func keep<Row: DiaryRow>(_ stored: [PendingChange], in rows: WritableKeyPath<SavedDiary, SavedRows<Row>>) {
+        saved[keyPath: rows].add(stored, Row.syncTable)
+        write(saved[keyPath: rows], Row.syncTable.rawValue)
+    }
+
+    /// Foods that went to the server without the queue.
+    func keep(_ foods: [FoodLogRow]) {
+        guard !foods.isEmpty, foods[0].userId == userId else { return }
+        saved.food.replace(foods, from: .distantPast, to: .distantPast)
+        write(saved.food, SyncTable.food.rawValue)
     }
 
     /// Signed out or deleted: nothing of this account stays on the iPhone.
@@ -102,6 +123,14 @@ final class DiarySync {
         store?.close()
         reset()
         AccountFolder.eraseAll(in: Self.root)
+    }
+
+    /// The server ended the session, as when the person signs out or changes their password on another phone. Only what
+    /// hasn't synced stays, until they sign in here again or someone else does.
+    func suspend() {
+        store?.suspend()
+        reset()
+        AccountFolder.keepUnsent(in: Self.root)
     }
 
     private func reset() {
@@ -458,7 +487,7 @@ final class DiarySync {
         let table = Backend.shared.client.from(Row.syncTable.rawValue)
         if batch[0].action == .insert {
             // An id the server already has was stored by an earlier try whose answer got lost.
-            try await table.upsert(rows, onConflict: "id", returning: .minimal, ignoreDuplicates: true).execute()
+            try await table.upsert(rows, onConflict: "id", returning: .minimal, ignoreDuplicates: !batch[0].replacesStored).execute()
         } else {
             try await table.update(rows[0]).eq("id", value: rows[0].id).execute()
         }
@@ -471,7 +500,17 @@ final class DiarySync {
         sendWaiting()
     }
 
-    func discard(_ change: PendingChange) throws { try store?.edit { $0.discard(rowId: change.rowId) } }
+    func discard(_ change: PendingChange) throws {
+        try store?.edit { $0.discard(rowId: change.rowId) }
+        if change.action == .insert { try correctProfileWeight(change, to: nil) }
+    }
+
+    /// A weigh-in that was fixed or given up must not still become the profile weight, which sets the calorie target.
+    func correctProfileWeight(_ change: PendingChange, to kg: Double?) throws {
+        guard change.table == .weights, let pending = profileWeight, let data = change.payload,
+              let old = try? JSONDecoder().decode(WeightLogRow.self, from: data), old.weightKg == pending.kg else { return }
+        try setProfileWeight(kg)
+    }
 
     // MARK: Testing
 

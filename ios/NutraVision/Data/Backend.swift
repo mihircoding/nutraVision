@@ -75,7 +75,7 @@ final class Backend {
     var isSigningOut = false
 
     func signOut() async throws {
-        isSigningOut = true
+        isSigningOut = userId != nil  // without a session there is no event that clears it
         DailyReminder.removeAll()  // or the next person on this phone gets them, and a doctor has no screen to stop them
         try await run { try await client.auth.signOut() }
     }
