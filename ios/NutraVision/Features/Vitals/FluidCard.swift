@@ -67,6 +67,7 @@ struct FluidCard: View {
         .padding(12)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
         .task(id: DayKey.key(for: app.today?.date ?? Date())) { await load() }  // and again after midnight
+        .onReceive(NotificationCenter.default.publisher(for: .drinkLoggedBySiri)) { _ in Task { await load() } }
     }
 
     private var totalText: String {

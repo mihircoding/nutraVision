@@ -31,5 +31,6 @@ struct PatientTabs: View {
             }
         }
         .sheet(isPresented: $showPlus) { PlusSheet() }
+        .opensAddSheet($showPlus)
     }
 }

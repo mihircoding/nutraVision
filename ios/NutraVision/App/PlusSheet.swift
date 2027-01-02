@@ -92,6 +92,15 @@ struct PlusSheet: View {
                 }
             }
         }
+        // From a widget or Siri.
+        .onAddRequest { link in
+            switch link {
+            case .food: showSearch = true
+            case .barcode: showBarcode = true
+            case .photo: showPhoto = true
+            case .menu: showMenu = true
+            }
+        }
     }
 
     private func lookUp(_ code: String) async {

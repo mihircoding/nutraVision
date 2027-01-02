@@ -40,7 +40,7 @@ Your own team can test before the website and policy are finished, and without A
 
 **4. Build**
 
-- [ ] ⚙ Register the bundle ID and create the app in App Store Connect (**Apps > + > New App**). The bundle ID can't change after the first upload.
+- [ ] ⚙ Register the bundle ID and create the app in App Store Connect (**Apps > + > New App**). The bundle ID can't change after the first upload. The widgets use a second ID, `<bundle id>.widget`, and the App Group `group.<bundle id>`; Xcode registers both. Create only one app, for the bundle ID.
 - [ ] ⚙ On a Mac with Xcode 26 or later: `scripts/configure-ios.sh --team <TEAM_ID> --bundle-id <id>`.
 - [ ] `scripts/release-to-app-store.sh` builds, checks and saves the app. Add `--upload` to send it.
 - [ ] Install that build on an iPhone through TestFlight and run the tests in [TEST-ON-MAC.md](../TEST-ON-MAC.md). Apple asks for testing on a device.

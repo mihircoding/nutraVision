@@ -32,6 +32,8 @@ struct PrivacyView: View {
                      "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",
                      "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
+                item("square.grid.2x2", "Widgets",
+                     "If you add a NutraVision widget, today's calories and a few nutrient totals are kept on your iPhone for it. Lock Screen widgets show calories only. They are removed when you sign out.")
             }
             Section("Your choices") {
                 // Turning it on happens on the consent screen, which explains where the photo goes.

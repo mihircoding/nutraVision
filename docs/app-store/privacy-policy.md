@@ -101,6 +101,7 @@ Leaving the community or deleting your account deletes your posts, replies and r
 Some things are outside your account, so deleting it doesn't remove them:
 
 - **Apple Health** keeps what the app wrote there. You can delete it in the Health app.
+- **Widgets** keep today's calories and a few nutrient totals on your iPhone. Lock Screen widgets show calories only. The app removes them when you sign out.
 - **Your iPhone** keeps a few app settings, including Apple Health sync markers labeled with your account ID, until you delete the app.
 - **Files a doctor saved** while they had access stay with that doctor.
 - **Technical records** are kept until Supabase's logs expire. Sign-in records, which can include your name and email address, may stay in our database after that. Email us to have yours removed.
