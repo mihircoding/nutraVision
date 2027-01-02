@@ -43,7 +43,7 @@ jobs:
         working-directory: ios/build/Build/Products/Release-iphoneos/NutraVision.app
         run: |
           for f in Info.plist PrivacyInfo.xcprivacy Assets.car; do test -f "$f" || { echo "::error::$f is missing from the app"; exit 1; }; done
-          for k in NSCameraUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSHealthShareUsageDescription NSHealthUpdateUsageDescription CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
+          for k in NSCameraUsageDescription NSFaceIDUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSHealthShareUsageDescription NSHealthUpdateUsageDescription CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
             /usr/libexec/PlistBuddy -c "Print :$k" Info.plist || { echo "::error::$k is missing from Info.plist"; exit 1; }
           done
           # The widgets: inside the app, under its id, with its version and App Group.
