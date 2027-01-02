@@ -17,9 +17,10 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
-   Step 3 now also has four database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
+   Step 3 now also has eight database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
    you run the second, potassium and phosphorus aren't saved. Until you run the third, doctors' sign-in codes aren't enforced and views
-   aren't recorded. Until you run the fourth, the community says it isn't available yet. Step 3 also turns on the menu scan.
+   aren't recorded. Until you run the fourth, the community says it isn't available yet. **New on 2 January:** the last four turn on favorites and saved meals, the meal planner, fasting with
+   water goals and body measurements, and goals by weekday or meal. Step 3 also turns on the menu scan and describing a meal in words.
 
 ## Before you publish
 
@@ -38,6 +39,12 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
     550 mg potassium, 250 mg phosphorus), the IBD choices, and every tip. Cook a few too: times and yields are estimates.
 13. **The how-to video** uses drawn copies of most screens. To film the real ones, send Claude screenshots from your iPhone:
     [videos/how-to/README.md](../videos/how-to/README.md).
+
+14. **Try the widgets' signing before the first upload:** run `scripts/install-on-iphone.sh` once. The widgets have an Apple ID of their own, which
+    Xcode normally registers by itself. If it can't, the script prints the steps.
+15. **Try importing one real MyFitnessPal file** (More > Import history) before you mention the import to anyone. Its column names couldn't be
+    confirmed; if they don't match, you can pick the columns by hand.
+16. **Ask a clinician to check the fasting timer's rules** too: who isn't offered it, and who is told to ask their doctor first.
 
 ## Good to know
 

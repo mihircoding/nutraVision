@@ -81,7 +81,9 @@ Log food by photo, barcode or search, see whether each food fits your condition,
 **Description:**
 NutraVision is a food diary built around health conditions. Tell it about type 2 diabetes, high blood pressure, kidney disease, IBS, celiac disease or any of 16 conditions and goals, and every food you log is checked against the limits for that condition.
 
-- Log food by snapping a photo, scanning a barcode, searching the USDA database, or saying "scan this" in a hands-free scan.
+- Log food by snapping a photo, describing a meal, scanning a barcode or nutrition label, searching the USDA database, or saying "scan this" in a hands-free scan. Save your usual meals and your own recipes.
+- Plan a week of meals with recipes that fit your conditions, and take the grocery list with you.
+- Log without a connection; it syncs later. See your day in a widget.
 - See calories, protein, carbs, fat, saturated fat, sodium and fiber against daily targets made for your body and conditions.
 - Know why a food doesn't fit: too much sodium for DASH, too many carbs for diabetes, gluten for celiac.
 - Log blood pressure, blood sugar and drinks against a fluid limit, with clear advice when a reading is in a dangerous range, and a reminder to check again.
@@ -127,6 +129,9 @@ Before each submission, run `supabase/demo_refresh.sql` so the demo diaries reac
 > - Apple Health is optional: More › Apple Health. The app reads workouts, weight, steps and active energy, and writes the food and weight the user logs.
 > - An account is needed because the diary is stored in it and can be shared with a doctor.
 > - Two-step sign-in (More, doctors only) is optional and off in the demo account.
+> - Describe a meal (+ button) sends the typed text to Claude after the same consent. Nutrition labels are read on the phone.
+> - Fasting timer (More, if it suits the profile): at most 16 hours, and not offered in pregnancy, under 18, when underweight or with type 1 diabetes.
+> - Progress photos (More › Body measurements) stay on the phone.
 > - AI menu scan (+ button > Menu scan): a photo of a restaurant menu goes to Claude in the same way. Which dishes fit is worked out on the phone.
 > - The community is in More › Community and needs a patient account whose birth date is 18 or over. Members agree to guidelines that don't tolerate objectionable content or abusive users before they can read or post. Posts are filtered on the server. Every post and reply has a "..." menu to report it or block its author; three reports hide it automatically. We review reports within 24 hours, remove the content and ban the author. Contact: nutravision7@gmail.com, shown in the app under Community settings.
 > - Privacy policy and support: More › Privacy & data. It's also linked from sign-up.
@@ -162,6 +167,6 @@ Match `ios/NutraVision/PrivacyInfo.xcprivacy`. Tracking: **No** for everything. 
 - **5.1.1(i) (privacy policy):** linked in App Store Connect and in the app, under More › Privacy & data and on the sign-up screen.
 - **5.1.1(v) (account deletion):** More › Delete account removes the account and its data immediately. Server logs expire later, as the privacy policy says.
 - **5.1.1(ix) (healthcare apps):** submit from an organization account, in the name of the legal entity that runs NutraVision.
-- **5.1.2 (data shared with AI):** a consent screen before the first AI scan names Anthropic's Claude, and photos go to no other AI. The privacy screen and policy say the same.
+- **5.1.2 (data shared with AI):** a consent screen before the first AI scan names Anthropic's Claude, and photos and typed meals go to no other AI. The privacy screen and policy say the same.
 - **5.1.3 (health data):** Apple Health data isn't used for advertising, sold, or sent to the AI. Doctors see it only after the patient accepts them.
 - **2.1 (completeness):** the Supabase project is running, the Anthropic key has credit, the demo data is fresh, and the demo password in the review information works.
