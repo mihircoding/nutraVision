@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Camera (or a photo the user picks) -> analyze-food -> ScanResultCard -> one food_logs row per item.
+/// Camera (or a photo the user picks) -> analyze-food -> MealEstimateCard -> one food_logs row per item.
 struct PhotoScanSheet: View {
     @State private var meal: Meal
     let date: Date
@@ -15,18 +15,17 @@ struct PhotoScanSheet: View {
         self.onLogged = onLogged
     }
 
-    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
 
     private enum Phase { case capture, analyzing, result, failed(String) }
     @State private var phase = Phase.capture
     @State private var jpeg: Data?
-    @State private var items: [AnalyzedItem] = []
+    @State private var entries: [MealEntry] = []
     @State private var notes = ""
     @State private var scanId = UUID()
-    @State private var saveError: String?
-    @State private var lastMeal: Meal?
-    @State private var saving = false
+    /// What the person types about the photo for a second look.
+    @State private var note = ""
+    @State private var recheckError: String?
     @State private var picked: PhotosPickerItem?
     @AppStorage(AIConsent.key) private var aiConsent = false
 
@@ -39,19 +38,7 @@ struct PhotoScanSheet: View {
                 case .analyzing:
                     ProgressView("Analyzing your food...")
                 case .result:
-                    ScrollView {
-                        if !notes.isEmpty {
-                            Text(notes).font(.footnote).foregroundStyle(.secondary).padding([.horizontal, .top])
-                        }
-                        ScanResultCard(items: $items, meal: $meal, onAdd: { add($0) }, onSkip: { dismiss() })
-                        if let saveError {
-                            VStack(spacing: 8) {
-                                Text(saveError).foregroundStyle(Theme.bad).font(.footnote)
-                                Button("Retry") { if let lastMeal { add(lastMeal) } }.buttonStyle(.bordered)
-                            }
-                        }
-                    }
-                    .disabled(saving)
+                    result
                 case .failed(let message):
                     failure(message, canRetry: jpeg != nil)
                 }
@@ -65,6 +52,42 @@ struct PhotoScanSheet: View {
             .onChange(of: picked) { _, item in
                 if let item { load(item) }
             }
+        }
+    }
+
+    private var result: some View {
+        ScrollView {
+            if !notes.isEmpty {
+                Text(notes).font(.footnote).foregroundStyle(.secondary).padding([.horizontal, .top])
+            }
+            MealEstimateCard(entries: $entries, meal: $meal, date: date, scanId: scanId,
+                             hint: "A photo can't show everything. Check the portions, and add any oil, butter or sauce.",
+                             onLogged: { onLogged(); dismiss() }, onSkip: { dismiss() })
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Still not right?").font(.headline)
+                noteField
+                Text("Checking again uses one of today's AI scans and replaces the foods it found. Foods you added stay.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if let recheckError { Text(recheckError).font(.footnote).foregroundStyle(Theme.bad) }
+                Button("Check the photo again") { runAnalysis() }
+                    .buttonStyle(.bordered)
+                    .disabled(!MealText.isUsable(note))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneButton()
+    }
+
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Fried in butter, large plate...", text: $note, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Note about the food")
+                .onChange(of: note) { _, new in note = MealText.clipped(new, to: MealText.noteLimit) }
+            Text("The note is sent with the photo. Write only about the food, no names or health details.")
+                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -84,6 +107,7 @@ struct PhotoScanSheet: View {
     private func load(_ item: PhotosPickerItem) {
         picked = nil  // so the same photo can be chosen again
         jpeg = nil
+        startOver()
         phase = .analyzing
         Task {
             if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
@@ -97,6 +121,7 @@ struct PhotoScanSheet: View {
     private func failure(_ message: String, canRetry: Bool) -> some View {
         VStack(spacing: 12) {
             Text(message).multilineTextAlignment(.center).foregroundStyle(Theme.bad)
+            if canRetry { noteField.padding(.vertical) }
             if canRetry { Button("Retry") { runAnalysis() }.buttonStyle(.borderedProminent).tint(Theme.accent) }
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button("Retake") { phase = .capture }.buttonStyle(.bordered)
@@ -111,46 +136,44 @@ struct PhotoScanSheet: View {
             return
         }
         jpeg = data
+        startOver()
         runAnalysis()
+    }
+
+    private func startOver() {
+        entries = []
+        note = ""
+        recheckError = nil
     }
 
     private func runAnalysis() {
         guard let jpeg else { return }
         phase = .analyzing
+        recheckError = nil
         Task {
             do {
-                let result = try await Backend.shared.analyzePhoto(jpeg: jpeg)
-                if result.isFood && !result.items.isEmpty {
-                    items = result.items
-                    notes = result.notes
+                let found = try await Backend.shared.analyzePhoto(jpeg: jpeg, note: note)
+                if found.isFood && !found.items.isEmpty {
+                    entries = found.items.map(MealEntry.init(scanned:)) + entries.filter(\.isAdded)
+                    notes = found.notes
                     scanId = UUID()
                     phase = .result
                 } else {
-                    phase = .failed(result.notes.isEmpty ? "No food found in that photo." : result.notes)
+                    failed(found.notes.isEmpty ? "No food found in that photo." : found.notes)
                 }
             } catch {
-                phase = .failed(error.localizedDescription)
+                failed(error.localizedDescription)
             }
         }
     }
 
-    private func add(_ meal: Meal) {
-        guard let userId = Backend.shared.userId, !saving else { return }
-        lastMeal = meal
-        saving = true
-        saveError = nil
-        let rows = items.map {
-            FoodLogRow(analyzed: $0, userId: userId, date: date, meal: meal, source: .photoAI, scanId: scanId)
-        }
-        Task {
-            defer { saving = false }
-            do {
-                try await app.addLogs(rows)
-                onLogged()
-                dismiss()
-            } catch {
-                saveError = error.localizedDescription
-            }
+    /// A second look that fails leaves the first answer as it was.
+    private func failed(_ message: String) {
+        if entries.isEmpty {
+            phase = .failed(message)
+        } else {
+            recheckError = message
+            phase = .result
         }
     }
 }
