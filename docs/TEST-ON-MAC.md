@@ -1,7 +1,7 @@
 # Test NutraVision on a Mac and iPhone
 
-Up to an hour for the automated tests (you don't have to watch), then 45 minutes by hand on the phone. The automated
-tests cover sign-up, search, the diary, weight, and the patient and doctor screens in a simulator. The list below covers what they
+About an hour for the automated tests (you don't have to watch), then 45 minutes by hand on the phone. The automated
+tests cover sign-up, search, the diary, weight, the newer features and the patient and doctor screens in a simulator. The list below covers what they
 can't: the camera, voice, Apple Health, notifications, and the real server.
 
 ## Let Claude do it on this Mac
@@ -133,7 +133,25 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
 - [ ] **16. Siri.** "Hey Siri, log water in NutraVision", "how many calories do I have left in NutraVision", "scan a menu with NutraVision".
   *Expect:* the drink is in the Dashboard once, the number matches, and the camera opens. Ask for the calories with the phone locked:
   Siri must ask you to unlock it first.
-- [ ] **17. Everything else** is in [MANUAL-TESTS.md](MANUAL-TESTS.md).
+- [ ] **17. Offline diary.** As a patient, open the Diary, then turn on Airplane Mode. Log a food from **Recent** and a drink, then close the
+  app and open it again. *Expect:* both are still there, and a line at the top says "2 changes waiting to sync". Turn Airplane Mode off.
+  *Expect:* the line goes away by itself and the Diary has each one once. Also try **Sign out** while something is waiting: it must ask first.
+- [ ] **18. Describe a meal.** + > **Describe a meal** > "two eggs and toast with butter". *Expect:* the foods with amounts you can change.
+  Type "a chair". *Expect:* no food found, and nothing in the Diary.
+- [ ] **19. Nutrition label.** + > **Scan a nutrition label** > photograph one with small print. *Expect:* the numbers match the package, and what it
+  couldn't read is blank, not 0. It works in Airplane Mode too, because the photo stays on the iPhone.
+- [ ] **20. Saved meals and the planner.** Diary > **...** next to Breakfast > **Save as a meal**, then **Add Food** > **Meals & recipes** > its +. *Expect:* the
+  whole meal is in the Diary. Then More > **Meal planner** > **Plan my week**, say what to avoid, and use the plan. *Expect:* nothing you avoid is in
+  it, and **Grocery list** has the ingredients.
+- [ ] **21. Goals and Dashboard.** More > Profile & Goals > **Goals by weekday**: give today more. *Expect:* the Dashboard ring, the Diary and the widget all
+  show the same new goal. Dashboard > the edit button at the top > move a card and remove one. *Expect:* it stays that way after you reopen the app.
+- [ ] **22. Fasting timer.** As `alex@nutravision.demo`: More > **Fasting timer** > start one, lock the phone, unlock it. *Expect:* the time is right, and ending
+  early needs one tap and no reason. As a patient under 18 or with pregnancy, the timer isn't offered.
+- [ ] **23. Progress photos.** More > **Body measurements** > progress photos > turn on the lock and take one. *Expect:* it asks for the camera, then saves. Leave the app and
+  come back: it asks for Face ID. The photo isn't in the Photos app, and the doctor can't see it.
+- [ ] **24. Import and export.** More > **Import history** > choose a CSV file from your old app. *Expect:* a preview first, then the entries on the right days.
+  **Undo** removes them all. Then More > **Export my data** > **Export** and save the files. *Expect:* they open in Numbers.
+- [ ] **25. Everything else** is in [MANUAL-TESTS.md](MANUAL-TESTS.md).
 
 ## Update the real server
 

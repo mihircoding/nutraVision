@@ -73,7 +73,8 @@ final class MenuScanTests: XCTestCase {
         while Date() < deadline && !welcome.exists && !tabBar.exists && !signOut.exists { usleep(250_000) }
         if tabBar.exists {
             tabBar.buttons["More"].tap()
-            if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+            _ = signOut.waitForExistence(timeout: 5)
+            for _ in 0..<6 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         }
         if !welcome.exists { signOut.tap() }
         XCTAssertTrue(welcome.waitForExistence(timeout: 15), "no welcome screen to sign in from")

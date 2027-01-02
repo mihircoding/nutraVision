@@ -15,7 +15,7 @@ public enum DashboardCard: String, CaseIterable, Sendable, Identifiable {
     case .meals: return "Meal goals"
     case .vitals: return "Blood pressure and sugar"
     case .symptoms: return "Symptoms"
-    case .fluids: return "Fluids"
+    case .fluids: return "Water & fluids"
     case .weight: return "Weight"
     case .activity: return "Exercise and steps"
     case .streak: return "Logging streak"

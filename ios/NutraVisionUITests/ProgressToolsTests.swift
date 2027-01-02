@@ -137,7 +137,8 @@ final class ProgressToolsTests: XCTestCase {
         if tabs.exists {
             dismissSavePasswordPrompt(within: 0)
             tabs.buttons["More"].tap()
-            if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+            _ = signOut.waitForExistence(timeout: 5)
+            for _ in 0..<6 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         }
         if !welcome.exists { signOut.tap() }
         XCTAssertTrue(welcome.waitForExistence(timeout: 15), "did not reach the welcome screen")

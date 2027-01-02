@@ -94,7 +94,7 @@ final class MealPlannerTests: XCTestCase {
         if tabs.exists && tabs.buttons["Dashboard"].exists { return }  // a patient from another test
         if tabs.exists {
             tabs.buttons["More"].tap()
-            for _ in 0..<4 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
+            for _ in 0..<6 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         }
         if !welcome.exists { signOut.tap() }
         XCTAssertTrue(welcome.waitForExistence(timeout: 90))

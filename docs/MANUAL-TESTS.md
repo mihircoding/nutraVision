@@ -35,8 +35,9 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   account exists.
 - [ ] **A6 (P2) Sign out, then sign in as someone else.** Maria → sign out → James. **Expect:** no trace of
   Maria's diary, and no leftover red error banner. *(Banner fix.)*
-- [ ] **A7 (P2) Airplane mode at launch.** Turn on Airplane mode, force-quit, open the app. **Expect:** an
-  error with Retry and Sign out, not an endless spinner. Turn Airplane mode off and tap Retry.
+- [ ] **A7 (P2) Airplane mode at launch.** Turn on Airplane mode, force-quit, open the app. **Expect:** as a patient, the Dashboard
+  with what was saved on the iPhone and a line that says "No connection". As a doctor, an error with Retry and Sign out, not an
+  endless spinner. Turn Airplane mode off and tap Retry.
 
 ## B. Logging food
 
@@ -192,7 +193,7 @@ The tests that need Meta glasses, and the test build for them, are in [GLASSES.m
   new password. *(Without the fix the link opens a dead localhost page.)*
 - [ ] **I4 (P1) Vitals.** More > Vitals > Log a reading > Blood pressure **185/112**. **Expect:** crisis advice
   appears, and the value saves after you confirm. Glucose in mmol/L with a comma (`5,6`) is accepted.
-- [ ] **I5 (P2) Fluids.** On the Dashboard fluid card tap +250 ml a few times. If a fluid limit applies (kidney
+- [ ] **I5 (P2) Fluids.** On the Dashboard's **Water & fluids** card tap +250 ml a few times. If a fluid limit applies (kidney
   disease), it warns when you go over.
 - [ ] **I6 (P1) Symptom diary.** As `alex@nutravision.demo`: More > Symptoms shows past entries and the "foods
   often followed by symptoms" insight (yogurt). Log one with **Food stuck in throat or chest**: emergency
@@ -225,8 +226,8 @@ Say the phrases in G with a scan result on screen.
 - [ ] **N3 (P2) Amounts by voice.** Say "add half of it". **Expect:** it asks you to set the amount on the phone; nothing is logged yet.
 - [ ] **N4 (P1) Glucose in the wrong unit.** Vitals > + > Blood sugar, choose mmol/L and type 45. **Expect:** it asks if your meter shows
   mg/dL. Tap Change: the advice is now for a *low* reading. Cancel. *(Fixed: it gave the advice for a very high one.)*
-- [ ] **N5 (P1) Drink saved after a dropped connection.** With a fluid limit set, turn on Airplane Mode and tap +250 ml. Turn it off and tap
-  Retry. **Expect:** the 250 ml is added once. *(Fixed.)*
+- [ ] **N5 (P1) Drink saved after a dropped connection.** With a fluid limit set, turn on Airplane Mode and tap +250 ml.
+  **Expect:** it counts at once, and a line at the top says it is waiting to sync. Turn Airplane Mode off: the line goes away and the 250 ml is there once.
 - [ ] **N6 (P1) Doctor's plan edits.** As a doctor: Send recommendation > Diet plan, change the sodium, tap Cancel. **Expect:** it asks before
   discarding. Tap Done instead: the row says it includes your changes. *(Fixed.)*
 - [ ] **N7 (P2) Targets that look like a slip.** As a doctor, send 150 kcal. **Expect:** it asks first. Go back.
@@ -271,3 +272,47 @@ Say the phrases in G with a scan result on screen.
   records. **Expect:** both views, with the doctor's name and the right times.
 - [ ] **N28 (P1) Blood pressure in pregnancy.** With **Pregnancy** among the conditions, log 165/112. **Expect:** it says this is an emergency
   and to call now. 145/92 says to call today. Without Pregnancy, 165/112 is "High (stage 2)". Delete them afterwards.
+
+## Added 2 January (offline diary, planner, fasting, import and more)
+
+The short versions are tests 15 to 24 in [TEST-ON-MAC.md](TEST-ON-MAC.md). These go further. They need migrations 0012 to 0016.
+
+**Offline**
+
+- [ ] **O1 (P1) Edit and delete offline.** In Airplane Mode, log a food, change its servings, and delete an older one. Turn Airplane Mode off. **Expect:** the
+  Diary shows the changed food once, and the deleted one doesn't come back. *Why:* three changes are sent in order.
+- [ ] **O2 (P1) The connection drops halfway.** Log five foods quickly while you turn Airplane Mode on and off. **Expect:** five foods, none twice.
+- [ ] **O3 (P1) Signing out with changes waiting.** In Airplane Mode log a food, then More > **Sign out**. **Expect:** it warns that the food would be lost. Cancel
+  keeps it. After signing out anyway and signing in as someone else, nothing of the first person shows.
+- [ ] **O4 (P2) Nothing wrong while offline.** In Airplane Mode open More > **Sync** and tap **Try now**. **Expect:** it says there is no connection.
+
+**Adding food**
+
+- [ ] **S1 (P1) A wrong label reading.** Scan a label at an angle, then compare every number. **Expect:** a number it isn't sure of is blank or pointed out.
+  Change one and save: My Foods has your number.
+- [ ] **S2 (P2) Label with a comma.** With the region set to Germany, scan a European label ("2,5 g"). **Expect:** 2.5 g, not 25 g.
+- [ ] **S3 (P2) Say no to the camera.** On a fresh install, open **Scan a nutrition label** and tap Don't Allow. **Expect:** a message with **Open Settings** and a
+  way to choose a photo, not a black screen. The same under Progress photos > Take a photo. *(Fixed.)*
+- [ ] **S4 (P2) Copy and move.** Diary > **Diary options** > **Select foods** > choose two > **Move** to yesterday's dinner. **Expect:** they leave today and both
+  days' totals are right. With Apple Health connected, the entries move there too.
+- [ ] **S5 (P2) Your own recipe.** My meals & recipes > **New recipe** with 4 servings. Log one. **Expect:** a quarter of the total.
+
+**Goals, planner, body**
+
+- [ ] **T1 (P1) Weekday goals and your doctor.** Set more on weekends, then accept calories from your doctor. **Expect:** every day has the doctor's number,
+  and Goals by weekday says why it can't be changed.
+- [ ] **T2 (P1) Foods to avoid.** In Plan my week avoid **Peanuts** and turn on **Vegan**. **Expect:** no recipe with peanuts, and the note that recipes must still
+  be checked. It never says a food is safe for an allergy.
+- [ ] **T3 (P2) I ate this.** Meal planner > **I ate this**. **Expect:** it's in the Diary once, and the plan says "In your diary".
+- [ ] **T4 (P1) Who isn't offered fasting.** Add **Type 1 diabetes**, **Pregnancy**, or a weight far too low for the height. **Expect:** no Fasting timer, or the reason
+  why not. With **Type 2 diabetes** it asks you to speak to your doctor first.
+- [ ] **T5 (P2) Water goal and fluid limit.** More > **Water & fluids** > set a goal. Then set a fluid limit in Profile & Goals. **Expect:** the limit replaces the goal,
+  and nothing invites you to drink more.
+- [ ] **T6 (P2) Measurements and the doctor.** Log a waist. **Expect:** the linked doctor sees it under Body > **Body measurements**, and never sees fasts or photos.
+
+**Import and export**
+
+- [ ] **X1 (P1) Dates.** Import a file with dates like 03/04. **Expect:** it asks whether the month or the day comes first, and the preview follows your answer.
+- [ ] **X2 (P1) The same file twice.** Import it again. **Expect:** the preview lists the entries under "Already in your diary" and adds no second copy.
+- [ ] **X3 (P2) Weights.** Import a weight file. **Expect:** it asks kg or lb if the file doesn't say, and the profile weight is the newest one.
+- [ ] **X4 (P2) Export without a connection.** **Expect:** an error, never files with parts missing.

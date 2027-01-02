@@ -42,6 +42,9 @@ struct SyncStatusView: View {
                     }
                 }
                 .disabled(trying)
+                if !sync.isConnected, !trying {
+                    Label("No connection right now", systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
+                }
                 if let problem = error ?? sync.problem { Text(problem).font(.footnote).foregroundStyle(Theme.bad) }
             }
         }

@@ -54,7 +54,7 @@ struct MoreView: View {
                             NavigationLink("Weight history") { WeightHistoryView() }
                             NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
                             NavigationLink("Body measurements") { MeasurementsView(userId: profile.id, subject: nil) }
-                            NavigationLink("Water") { WaterView() }
+                            NavigationLink("Water & fluids") { WaterView() }
                             if profile.offers(.fasting) { NavigationLink("Fasting timer") { FastingView() } }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }

@@ -33,7 +33,7 @@ struct DashboardEditor: View {
                 } header: {
                     Text("On your dashboard")
                 } footer: {
-                    Text((required.contains(.fluids) ? "Fluids stays while you have a fluid limit. " : "")
+                    Text((required.contains(.fluids) ? "Water & fluids stays while you have a fluid limit. " : "")
                          + "Your calories and any safety warnings always show.")
                 }
                 let hidden = DashboardCard.allCases.filter { !shown.contains($0) }
