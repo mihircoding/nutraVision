@@ -56,7 +56,10 @@ struct CommunityFeedView: View {
             }
         }
         .sheet(isPresented: $writing) {
-            WritePostView(topic: model.topic ?? CommunityTopic.general.id) { await model.reload() }
+            WritePostView(topic: model.topic ?? CommunityTopic.general.id) { topic in
+                // Under another topic's filter the new post would be missing, as if it hadn't been sent.
+                if let shown = model.topic, shown != topic { model.topic = topic } else { await model.reload() }
+            }
         }
         // Not .task(id: topic): that would also reload, and lose the place in the list, on coming back from a post.
         .onChange(of: model.topic) { Task { await model.chooseTopic() } }
@@ -97,7 +100,8 @@ struct CommunityByline: View {
 
     private var line: String {
         let name = mine ? "\(author) (you)" : author
-        let when = date.formatted(.relative(presentation: .named))
+        // Never "in 2 minutes", when the phone's clock is behind the server's.
+        let when = min(date, Date()).formatted(.relative(presentation: .named))
         return edited ? "\(name) · \(when) · edited" : "\(name) · \(when)"
     }
 }

@@ -208,6 +208,7 @@ private struct PatientBodyList: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            Section { NavigationLink("Body measurements") { MeasurementsView(userId: patient.id, subject: patient) } }
             Section("Blood pressure") {
                 if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
                 BloodPressureSummary(readings: bloodPressure)

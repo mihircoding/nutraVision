@@ -100,7 +100,9 @@ final class Backend {
     /// then drops the session on this device. The server no longer knows the session, so a failure
     /// telling it about the sign-out is expected and ignored.
     func deleteAccount() async throws {
+        let deletedId = userId
         try await run { try await client.rpc("delete_my_account").execute() }
+        if let deletedId { ProgressPhotoStore.forget(userId: deletedId) }
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }

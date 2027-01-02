@@ -22,6 +22,8 @@
 	<string>$(SUPABASE_HOST)</string>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>AppGroup</key>
+	<string>$(NV_APP_GROUP)</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<!-- Portrait only: no screen has a landscape layout, and PhoneCameraSession assumes portrait. -->
@@ -53,7 +55,9 @@
 	<string>Understand voice commands like 'scan this'. If your iPhone can't do this itself, the audio is sent to Apple.</string>
 
 	<key>NSCameraUsageDescription</key>
-	<string>Scan barcodes and photograph food. If you agree to AI photo scans, food photos are sent to an AI service to identify the food.</string>
+	<string>Scan barcodes, photograph food, and take progress photos that stay on this iPhone. If you agree to AI photo scans, food photos are sent to an AI service to identify the food.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlock your progress photos, if you choose to lock them.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Import your workouts and weight into your NutraVision account, and show today's steps and active energy. Doctors you accept can see imported workouts and weight.</string>
 	<key>NSHealthUpdateUsageDescription</key>

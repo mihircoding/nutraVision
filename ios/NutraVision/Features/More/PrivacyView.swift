@@ -11,13 +11,15 @@ struct PrivacyView: View {
                 item("person.crop.circle", "Your account",
                      "Name, email and whether you're a patient or a doctor. Doctors also give a specialty and license number, and can turn on two-step sign-in.")
                 item("fork.knife", "Your profile and diary",
-                     "Birth date, sex, height, activity level, goal weight, foods, servings, drinks, workouts, weigh-ins, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
+                     "Birth date, sex, height, activity level, goal weight, foods, favorites, saved meals and recipes, servings, drinks, workouts, weigh-ins, body measurements, fasts, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
                 item("externaldrive", "Where it's kept",
                      "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
             }
             Section("Who can see it") {
+                item("photo.on.rectangle", "Progress photos: only you",
+                     "They stay on this iPhone, are never uploaded and aren't in its backups. They're lost if the phone is, and deleted with your account.")
                 item("person.2", "Doctors you accept",
-                     "A doctor sees your diary, progress, weight, readings and symptoms only after you accept their request. They can also keep private notes about your care. Care Team shows when a doctor looked, and lets you revoke access anytime.")
+                     "A doctor sees your diary, progress, weight, body measurements, readings and symptoms only after you accept their request. They never see your fasts or progress photos. They can also keep private notes about your care. Care Team shows when a doctor looked, and lets you revoke access anytime.")
                 item("bubble.left.and.bubble.right", "The community, if you join",
                      "Other patients who joined can read your posts and replies. They see the display name you choose, never your name, email, conditions or diary. Leaving the community deletes them.")
                 item("eye.slash", "No ads or tracking",
@@ -32,6 +34,8 @@ struct PrivacyView: View {
                      "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",
                      "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
+                item("square.grid.2x2", "Widgets",
+                     "If you add a NutraVision widget, today's calories and a few nutrient totals are kept on your iPhone for it. Lock Screen widgets show calories only. They are removed when you sign out.")
             }
             Section("Your choices") {
                 // Turning it on happens on the consent screen, which explains where the photo goes.
