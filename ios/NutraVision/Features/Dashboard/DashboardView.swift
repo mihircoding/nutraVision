@@ -179,6 +179,8 @@ struct DashboardView: View {
                     Text(loaded ? "\(Int(abs(remaining).rounded()))" : "–").font(.system(size: 40, weight: .bold))
                     Text(loaded && remaining < 0 ? "kcal over" : "kcal remaining").font(.footnote).foregroundStyle(.secondary)
                 }
+                .lineLimit(1).minimumScaleFactor(0.4)  // the ring doesn't grow with the text
+                .padding(.horizontal, 20)
             }
             .frame(width: 180, height: 180)
             if loaded { Text(goalText).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }

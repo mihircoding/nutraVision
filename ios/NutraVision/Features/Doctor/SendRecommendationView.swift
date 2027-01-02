@@ -127,7 +127,7 @@ struct SendRecommendationView: View {
             TextField(title, value: $targets.held(path), format: .number)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 100)
+                .numberFieldWidth(100)
         }
     }
 

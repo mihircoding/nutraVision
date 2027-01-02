@@ -78,7 +78,8 @@ public enum MenuRanking {
     }
 
     // Said better above.
-    let replaced = ["May contain gluten", "Common EoE trigger food"] + (diner.has("ckd") ? ["Higher in potassium: keep the portion small"] : [])
+    let replaced = ["May contain gluten", "Common EoE trigger food"] + HealthVerdict.nameOnly
+      + (diner.has("ckd") ? ["Higher in potassium: keep the portion small"] : [])
     let all = first + verdict.reasons.filter { !replaced.contains($0.text) }
     let sorted = all.enumerated().sorted {
       $0.element.severity != $1.element.severity ? $0.element.severity < $1.element.severity : $0.offset < $1.offset

@@ -176,7 +176,7 @@ export function offProductToItem(code: string, p: OffProduct): FoodItem | null {
     serving_desc: "100 g", serving_grams: 100, per_serving: per100,
   };
   if (p.brands) item.brand = p.brands;
-  const has = (...keys: string[]) => keys.some((k) => p.nutriments?.[k] !== undefined && p.nutriments[k] !== "");
+  const has = (...keys: string[]) => keys.some((k) => ![undefined, null, ""].includes(p.nutriments?.[k] as string));
   Object.assign(item, missing({
     calories: has("energy-kcal_100g", "energy_100g"), carbs: has("carbohydrates_100g"),
     "saturated fat": has("saturated-fat_100g"), sodium: has("sodium_100g", "salt_100g"),

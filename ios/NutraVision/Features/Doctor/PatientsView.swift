@@ -31,15 +31,33 @@ struct PatientSummary: Identifiable {
     var id: UUID { profile.id }
 }
 
-/// One patient's last 7 days, fetched together for the list.
-private struct PatientWeek: Sendable {
-    let logs: [FoodLogRow]
-    let vitals: [VitalLogRow]
-    let fluids: [FluidLogRow]
-    let symptoms: [SymptomLogRow]
-    let weights: [WeightLogRow]
-    /// Only fetched when exercise raises the patient's goal.
-    let workouts: [WorkoutRow]
+/// Some patients' last 7 days, fetched together for the list, by patient.
+private struct PatientWeeks: Sendable {
+    let logs: [UUID: [FoodLogRow]]
+    let vitals: [UUID: [VitalLogRow]]
+    let fluids: [UUID: [FluidLogRow]]
+    let symptoms: [UUID: [SymptomLogRow]]
+    let weights: [UUID: [WeightLogRow]]
+    /// Only fetched for patients whose goal exercise raises.
+    let workouts: [UUID: [WorkoutRow]]
+
+    /// `weightsFrom` is further back: a new weigh-in is compared with the month before it.
+    @MainActor
+    static func load(_ patients: [ProfileRow], from: Date, weightsFrom: Date, to: Date) async throws -> PatientWeeks {
+        let ids = patients.map(\.id), active = patients.filter(\.addExerciseKcal).map(\.id)
+        let backend = Backend.shared
+        async let logs: [FoodLogRow] = backend.allRows("food_logs", by: "logged_at", userIds: ids, from: from, to: to)
+        // Not best effort: a list without these would silently miss warnings like "Low glucose".
+        async let vitals: [VitalLogRow] = backend.allRows("vital_logs", by: "measured_at", userIds: ids, from: from, to: to)
+        async let fluids: [FluidLogRow] = backend.allRows("fluid_logs", by: "logged_at", userIds: ids, from: from, to: to)
+        async let symptoms: [SymptomLogRow] = backend.allRows("symptom_logs", by: "logged_at", userIds: ids, from: from, to: to)
+        async let weights: [WeightLogRow] = backend.allRows("weight_logs", by: "measured_at", userIds: ids, from: weightsFrom, to: to)
+        async let workouts: [WorkoutRow] = backend.allRows("workouts", by: "started_at", userIds: active, from: from, to: to)
+        return try await PatientWeeks(
+            logs: Dictionary(grouping: logs, by: \.userId), vitals: Dictionary(grouping: vitals, by: \.userId),
+            fluids: Dictionary(grouping: fluids, by: \.userId), symptoms: Dictionary(grouping: symptoms, by: \.userId),
+            weights: Dictionary(grouping: weights, by: \.userId), workouts: Dictionary(grouping: workouts, by: \.userId))
+    }
 }
 
 @Observable
@@ -61,52 +79,43 @@ final class PatientsModel {
             let from = Calendar.current.date(byAdding: .day, value: -6, to: today.start) ?? today.start
             let todayKey = DayKey.key(for: today.start)
             let end = today.end
-            // Further back: a new weigh-in is compared with the month before it.
             let weightsFrom = today.start.addingTimeInterval(-Double(RapidWeightLoss.lookbackDays) * 86_400)
             let weightUnit = UserDefaults.standard.string(forKey: WeightUnit.storageKey).flatMap(WeightUnit.init(rawValue:))
                 ?? .localDefault
-            // All patients' weeks at once rather than one request after another.
-            let weekByPatient = try await withThrowingTaskGroup(of: (UUID, PatientWeek).self) { group in
-                for (id, addsExercise) in profiles.map({ ($0.id, $0.addExerciseKcal) }) {
-                    group.addTask {
-                        let week = PatientWeek(
-                            logs: try await Backend.shared.foodLogs(userId: id, from: from, to: end),
-                            // Not best effort: a list without these would silently miss warnings like "Low glucose".
-                            vitals: try await Backend.shared.vitals(userId: id, from: from, to: end),
-                            fluids: try await Backend.shared.fluids(userId: id, from: from, to: end),
-                            symptoms: try await Backend.shared.symptoms(userId: id, from: from, to: end),
-                            weights: try await Backend.shared.weights(userId: id, from: weightsFrom, to: end),
-                            workouts: addsExercise ? try await Backend.shared.workouts(userId: id, from: from, to: end) : [])
-                        return (id, week)
-                    }
+            // Twenty patients per request: one each would be hundreds of requests for a busy clinic, every time the app opens.
+            let batches = stride(from: 0, to: profiles.count, by: 20).map { Array(profiles[$0..<min($0 + 20, profiles.count)]) }
+            let weekByPatient = try await withThrowingTaskGroup(of: ([UUID], PatientWeeks).self) { group in
+                for batch in batches {
+                    group.addTask { (batch.map(\.id), try await PatientWeeks.load(batch, from: from, weightsFrom: weightsFrom, to: end)) }
                 }
-                var out: [UUID: PatientWeek] = [:]
-                for try await (id, week) in group { out[id] = week }
+                var out: [UUID: PatientWeeks] = [:]
+                for try await (ids, weeks) in group { for id in ids { out[id] = weeks } }
                 return out
             }
             var result: [PatientSummary] = []
             for profile in profiles.sorted(by: { $0.fullName < $1.fullName }) {
-                let week = weekByPatient[profile.id] ?? PatientWeek(logs: [], vitals: [], fluids: [], symptoms: [], weights: [], workouts: [])
-                let logs = week.logs
+                guard let weeks = weekByPatient[profile.id] else { continue }
+                let id = profile.id
+                let logs = weeks.logs[id] ?? [], vitals = weeks.vitals[id] ?? [], weights = weeks.weights[id] ?? []
                 let byDay = Dictionary(grouping: logs, by: { DayKey.key(for: $0.loggedAt) })
                 let loggedDays = byDay.sorted { $0.key < $1.key }
                 let totals: [Nutrients] = loggedDays.map { $0.value.map(\.total).sum() }
-                let burned = Dictionary(grouping: week.workouts, by: { DayKey.key(for: $0.startedAt) })
+                let burned = Dictionary(grouping: weeks.workouts[id] ?? [], by: { DayKey.key(for: $0.startedAt) })
                     .mapValues { $0.reduce(0) { $0 + $1.kcal } }
                 let dayGoals = profile.dayGoals
                 let goals: [Double] = loggedDays.map { key, rows in
                     profile.goalKcal(on: rows[0].loggedAt, exerciseKcal: burned[key] ?? 0, goals: dayGoals)
                 }
-                let fluidDays = Dictionary(grouping: week.fluids, by: { DayKey.key(for: $0.loggedAt) })
+                let fluidDays = Dictionary(grouping: weeks.fluids[id] ?? [], by: { DayKey.key(for: $0.loggedAt) })
                     .sorted { $0.key < $1.key }.map { $0.value.reduce(0) { $0 + $1.ml } }
-                let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
-                let gain = RapidWeightGain.find(in: week.weights.map(\.weighIn), conditions: profile.conditions, now: Date())
-                let loss = RapidWeightLoss.find(in: week.weights.map(\.weighIn), now: Date())
+                let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: (weeks.symptoms[id] ?? []).map(\.entry), days: 7)
+                let gain = RapidWeightGain.find(in: weights.map(\.weighIn), conditions: profile.conditions, now: Date())
+                let loss = RapidWeightLoss.find(in: weights.map(\.weighIn), now: Date())
                 let weightFlags: [DoctorFlag] = [gain?.flag { weightUnit.format(kg: $0) }, loss?.flag { weightUnit.format(kg: $0) }]
                     .compactMap { $0 }
                 let flags: [DoctorFlag] = weightFlags + VitalFlags.flags(
-                    bloodPressure: week.vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
-                    glucose: week.vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
+                    bloodPressure: vitals.compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } },
+                    glucose: vitals.compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl, pregnant: profile.isPregnant)
                     + symptomFlags
                     + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal,

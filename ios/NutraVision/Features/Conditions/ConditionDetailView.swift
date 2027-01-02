@@ -15,12 +15,17 @@ struct ConditionDetailView: View {
 
     private var inConditions: Bool { app.profile?.conditions.contains(condition.id) ?? false }
 
+    private var warnings: [String] {
+        let age = app.profile.flatMap { TargetCalculator.age($0.bodyStats, now: Date()) }
+        return ConditionCatalog.warnings(for: condition.id, profileConditions: app.profile?.conditions ?? [], isUnder18: age.map { $0 < 18 } ?? false)
+    }
+
     var body: some View {
         List {
             Section {
                 Label(condition.name, systemImage: condition.icon).font(.headline).foregroundStyle(Theme.accent)
                 Text(condition.summary)
-                if let warning = ConditionCatalog.potassiumWarning(for: condition.id, profileConditions: app.profile?.conditions ?? []) {
+                ForEach(warnings, id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Theme.bad)
                 }
             }

@@ -24,4 +24,15 @@ extension View {
             }
         }
     }
+
+    /// The width of a number field: `width` at the usual text size, and wider with larger text, so the digits still fit.
+    func numberFieldWidth(_ width: Double) -> some View { modifier(NumberFieldWidth(width: width)) }
+}
+
+private struct NumberFieldWidth: ViewModifier {
+    let width: Double
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+
+    // Up to double: the label beside it needs room too.
+    func body(content: Content) -> some View { content.frame(width: width * min(max(scale, 1), 2)) }
 }

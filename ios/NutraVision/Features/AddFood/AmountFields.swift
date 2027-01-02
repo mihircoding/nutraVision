@@ -52,7 +52,7 @@ struct AmountFields: View {
                 Text("Amount")
                 Spacer()
                 TextField(measure, text: typedGrams)
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                     .accessibilityLabel(measure == "ml" ? "Amount in milliliters" : "Amount in grams")
                 Text(measure).foregroundStyle(.secondary)
             }

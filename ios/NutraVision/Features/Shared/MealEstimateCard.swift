@@ -145,7 +145,7 @@ private struct MealEntryRow: View {
                     .accessibilityLabel("\(unitName) of \(item.name)")
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
-                    .frame(width: 72)
+                    .numberFieldWidth(72)
                     .textFieldStyle(.roundedBorder)
                 Text(item.unit).foregroundStyle(.secondary)
                 Spacer()

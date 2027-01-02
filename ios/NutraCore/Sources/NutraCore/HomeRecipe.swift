@@ -272,7 +272,8 @@ extension HomeRecipe {
     let found = conflicts(with: conditionIds)
     guard !found.isEmpty else { return verdict }
     let order: [Severity] = [.bad, .caution, .good]
-    let all = found + verdict.reasons
+    // The ingredients say more than the name.
+    let all = found + verdict.reasons.filter { !HealthVerdict.nameOnly.contains($0.text) }
     let bad = verdict.level == .notRecommended || found.contains { $0.severity == .bad }
     let reasons = order.flatMap { severity in all.filter { $0.severity == severity } }
     return Verdict(level: bad ? .notRecommended : .moderation, reasons: Array(reasons.prefix(2)))
