@@ -23,7 +23,7 @@ select r.id as report_id, now() - r.created_at > interval '24 hours' as overdue,
 -- 4. BAN THE AUTHOR of a reported post. Everything they wrote disappears and they can't come back in.
 --    For good:
 -- select community_ban('<report_id>', '<why, for your own notes>');
---    For 7 days:
+--    For 7 days (what was reported stays hidden afterwards; query 3 shows it again):
 -- select community_ban('<report_id>', '<why, for your own notes>', 7);
 
 -- 5. CLOSE A REPORT whose post is already deleted:

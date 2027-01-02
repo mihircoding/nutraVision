@@ -5,7 +5,8 @@ import SwiftUI
 struct WritePostView: View {
     @Environment(\.dismiss) private var dismiss
     private let editing: CommunityPost?
-    private let onSaved: () async -> Void
+    /// Gets the topic it was posted under.
+    private let onSaved: (String) async -> Void
     @State private var topic: String
     @State private var title: String
     @State private var text: String
@@ -14,7 +15,7 @@ struct WritePostView: View {
     @State private var saving = false
     @State private var error: String?
 
-    init(topic: String, onSaved: @escaping () async -> Void) {
+    init(topic: String, onSaved: @escaping (String) async -> Void) {
         editing = nil
         self.onSaved = onSaved
         _topic = State(initialValue: topic)
@@ -24,7 +25,7 @@ struct WritePostView: View {
 
     init(editing post: CommunityPost, onSaved: @escaping () async -> Void) {
         editing = post
-        self.onSaved = onSaved
+        self.onSaved = { _ in await onSaved() }
         _topic = State(initialValue: post.topic)
         _title = State(initialValue: post.title)
         _text = State(initialValue: post.body)
@@ -84,7 +85,7 @@ struct WritePostView: View {
                     let id = retry.id(for: "\(topic)\n\(title)\n\(text)")
                     try await Backend.shared.addCommunityPost(id: id, topic: topic, title: title, body: text)
                 }
-                await onSaved()
+                await onSaved(topic)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

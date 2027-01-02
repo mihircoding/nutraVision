@@ -425,6 +425,9 @@ declare
   author community_members;
 begin
   if num_nonnulls(which_post, which_reply) <> 1 then raise exception 'Choose a post or a reply'; end if;
+  -- Sent again after a lost answer. This very report may have hidden it, and then it can't be found below.
+  if exists (select 1 from community_reports
+              where reporter_id = me.user_id and (post_id = which_post or reply_id = which_reply) and resolved_at is null) then return; end if;
   if which_reply is not null then
     reply := community_find_reply(which_reply, me);
     perform 1 from community_replies where id = which_reply for update;  -- so reports sent together are all counted
@@ -457,9 +460,11 @@ declare
   author community_members;
 begin
   if num_nonnulls(which_post, which_reply) <> 1 then raise exception 'Choose a post or a reply'; end if;
+  -- Also when it's hidden: the third person to report something often blocks its author in the same step.
   select * into author from community_members
-   where id = case when which_reply is not null then (community_find_reply(which_reply, me)).member_id
-                   else (community_find_post(which_post, me)).member_id end;
+   where id = coalesce((select member_id from community_replies where id = which_reply),
+                       (select member_id from community_posts where id = which_post));
+  if not found then raise exception 'This % isn''t available any more', case when which_reply is null then 'post' else 'reply' end; end if;
   if author.id = me.id then raise exception 'You can''t block yourself'; end if;
   perform community_count('block', 50, 100);
   insert into community_blocks (blocker_id, blocked_id, blocked_name) values (me.user_id, author.user_id, author.display_name)
@@ -497,6 +502,7 @@ begin
 end $$;
 
 -- Bans the author a report is about, for some days or (null) for good. Everything they wrote disappears meanwhile.
+-- What people reported stays hidden after a ban for some days; community_moderate can bring it back.
 create or replace function community_ban(report uuid, why text, days integer default null) returns text
 language plpgsql security definer set search_path = public as $$
 declare
@@ -507,6 +513,10 @@ begin
   insert into community_bans (user_id, display_name, reason, until)
   values (r.author_id, r.author_name, why, now() + make_interval(days => days))
   on conflict (user_id) do update set reason = excluded.reason, until = excluded.until, banned_at = now();
+  update community_posts set hidden_at = now() where hidden_at is null
+    and id in (select post_id from community_reports where author_id = r.author_id and (resolved_at is null or id = r.id));
+  update community_replies set hidden_at = now() where hidden_at is null
+    and id in (select reply_id from community_reports where author_id = r.author_id and (resolved_at is null or id = r.id));
   update community_reports set resolved_at = now(), resolution = 'banned' where author_id = r.author_id and resolved_at is null;
   return r.author_name || ' is banned';
 end $$;
