@@ -189,7 +189,7 @@ enum DiaryExport {
     static func removeFiles() {
         let folder = FileManager.default.temporaryDirectory
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        let markers = [foodMarker, readingsMarker, summaryMarker, weightsMarker, workoutsMarker, measurementsMarker, fastsMarker, planMarker,
+        let markers = ["monthly-review-", foodMarker, readingsMarker, summaryMarker, weightsMarker, workoutsMarker, measurementsMarker, fastsMarker, planMarker,
                        savedFoodsMarker]
         for file in files where ["csv", "pdf"].contains(file.pathExtension)
             && markers.contains(where: { file.lastPathComponent.contains($0) }) {

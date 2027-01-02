@@ -152,6 +152,9 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
 - [ ] **24. Import and export.** More > **Import history** > choose a CSV file from your old app. *Expect:* a preview first, then the entries on the right days.
   **Undo** removes them all. Then More > **Export my data** > **Export** and save the files. *Expect:* they open in Numbers.
 - [ ] **25. Everything else** is in [MANUAL-TESTS.md](MANUAL-TESTS.md).
+- [ ] **26. Calorie check and monthly review.** More > **Check my calorie target**. *Expect:* an estimate with a range, or a list of what is still
+  missing; your target changes only if you tap to accept. Then Progress > **Monthly review**: share it as text and as a PDF. Progress >
+  **Milestones**: turn them off and on again.
 
 ## Update the real server
 

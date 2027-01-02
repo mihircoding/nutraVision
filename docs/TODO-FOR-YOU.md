@@ -46,7 +46,8 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
     Xcode normally registers by itself. If it can't, the script prints the steps.
 15. **Try importing one real MyFitnessPal file** (More > Import history) before you mention the import to anyone. Its column names couldn't be
     confirmed; if they don't match, you can pick the columns by hand.
-16. **Ask a clinician to check the fasting timer's rules** too: who isn't offered it, and who is told to ask their doctor first.
+16. **Ask a clinician to check the fasting timer's rules** too: who isn't offered it, and who is told to ask their doctor first. And the limits of **Check my calorie
+    target**: it suggests at most 100 kcal at a time, never under the safe minimum, and not with heart, kidney or liver disease.
 
 ## Good to know
 
