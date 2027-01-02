@@ -43,11 +43,15 @@ public struct WeightPlanAnalysis: Equatable, Sendable {
     }
 
     public struct Energy: Equatable, Sendable {
-        /// Average of the logged days.
+        /// Average of the days that look fully logged.
         public let intakeKcal: Double
         public let loggedDays: Int
+        /// Logged days that look half logged, and don't count.
+        public let leftOutDays: Int
         /// What the weight says: negative when more was used than eaten.
         public let balanceKcal: Double
+        /// How far off `usedKcal` can be, either way, about nine times in ten. Food that is never logged isn't in it.
+        public let marginKcal: Double
         public var usedKcal: Double { intakeKcal - balanceKcal }
     }
 
@@ -62,7 +66,7 @@ public struct WeightPlanAnalysis: Equatable, Sendable {
     public static let fastLossPercent = 1.0
     /// The usual line for underweight in adults (WHO).
     public static let underweightBMI = 18.5
-    private static let kcalPerKg = 7700.0
+    static let kcalPerKg = 7700.0
 
     public init(_ input: Input, now: Date, calendar: Calendar = .current) {
         let trend = WeightTrend(input.weighIns, now: now, calendar: calendar)
@@ -100,14 +104,7 @@ public struct WeightPlanAnalysis: Equatable, Sendable {
         self.trend = trend
         projection = cautions.isEmpty ? Self.project(goalKg: input.goalKg, trend: trend, now: now) : .withheld
 
-        // Half the days, or the average says more about what was logged than about what was eaten.
-        if cautions.isEmpty, let pace, logged.count >= WeightTrend.paceDays / 2,
-           let intake = TrendNutrient.calories.average(of: logged) {
-            let energy = Energy(intakeKcal: intake, loggedDays: logged.count, balanceKcal: pace * Self.kcalPerKg / 7)
-            self.energy = energy.usedKcal > 0 ? energy : nil
-        } else {
-            energy = nil
-        }
+        energy = cautions.isEmpty ? trend.pace.flatMap { Energy(pace: $0, logged: logged, stats: input.stats, now: now) } : nil
     }
 
     private static func project(goalKg: Double?, trend: WeightTrend, now: Date) -> Projection {

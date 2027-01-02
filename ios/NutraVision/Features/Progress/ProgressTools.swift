@@ -26,6 +26,7 @@ struct ProgressTools: View {
     let subject: ProfileRow?
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage(MilestonesSetting.hiddenKey) private var hidesMilestones = false
 
     var body: some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2)
@@ -36,11 +37,18 @@ struct ProgressTools: View {
             NavigationLink { WeeklyReportView(userId: userId, subject: subject) } label: {
                 tile("Weekly report", "This week and last", "calendar")
             }
+            // For the person only, like the milestones: both speak to them, not about them.
+            if subject == nil {
+                NavigationLink { MonthlyReviewView() } label: { tile("Monthly review", "Last month in plain words", "calendar.badge.checkmark") }
+            }
             NavigationLink { WeightPlanView(userId: userId, subject: subject) } label: {
                 tile("Weight plan", "Trend, pace and goal", "scalemass")
             }
             NavigationLink { HistoryView(userId: userId, subject: subject) } label: {
                 tile("Timeline", "Everything, day by day", "list.bullet.below.rectangle")
+            }
+            if subject == nil, !hidesMilestones {
+                NavigationLink { MilestonesView() } label: { tile("Milestones", "Things you've done", "checkmark.seal") }
             }
         }
         .buttonStyle(.plain)

@@ -58,8 +58,11 @@ enum MacroDisplay {
 enum DashboardLayout {
     static func key(_ userId: UUID?) -> String { "dashboard.cards.\(userId?.uuidString ?? "")" }
 
-    /// When the account is deleted: the cards hint at someone's conditions.
-    static func forget(_ userId: UUID) { UserDefaults.standard.removeObject(forKey: key(userId)) }
+    /// When the account is deleted: the cards hint at someone's conditions. What the calorie check kept goes too.
+    static func forget(_ userId: UUID) {
+        UserDefaults.standard.removeObject(forKey: key(userId))
+        CalorieCheckMemory.forget(userId)
+    }
 }
 
 extension Backend {

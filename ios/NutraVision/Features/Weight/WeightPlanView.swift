@@ -90,6 +90,7 @@ private struct WeightPlanCards: View {
             pace
             if analysis.showsPlan { goal }
             if let energy = analysis.energy { EnergyCard(energy: energy) }
+            if analysis.showsPlan, !forDoctor { CalorieCheckLink() }
             meaning
         } else {
             ContentUnavailableView("No weigh-ins in the last 90 days", systemImage: "scalemass",
@@ -149,18 +150,43 @@ private struct WeightPlanCards: View {
     }
 }
 
+private struct CalorieCheckLink: View {
+    var body: some View {
+        NavigationLink { CalorieCheckView() } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Check my calorie target").font(.subheadline.weight(.semibold))
+                    Text("Does it fit what your diary and weight show?").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(12)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct EnergyCard: View {
     let energy: WeightPlanAnalysis.Energy
 
     var body: some View {
         ReportCard(title: "Estimated energy balance") {
             ReportLine(name: "Eaten", value: "\(about(energy.intakeKcal)) kcal a day",
-                       detail: "Average of \(counted(energy.loggedDays, "logged day")) in the last 4 weeks")
+                       detail: eaten)
             ReportLine(name: "Used", value: "\(about(energy.usedKcal)) kcal a day", detail: "Worked out from the food log and the weight trend")
             ReportLine(name: "Difference", value: difference)
             Text("A rough estimate. Food that wasn't logged, portion sizes and water weight can put it off by hundreds of calories. It isn't a reason to eat less.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private var eaten: String {
+        "Average of \(counted(energy.loggedDays, "logged day")) in the last 4 weeks"
+            + (energy.leftOutDays == 0 ? "" : ", leaving out \(energy.leftOutDays) that \(energy.leftOutDays == 1 ? "looks" : "look") half logged")
     }
 
     private var difference: String {

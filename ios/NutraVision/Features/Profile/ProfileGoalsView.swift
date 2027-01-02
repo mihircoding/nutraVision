@@ -399,6 +399,7 @@ struct ProfileGoalsView: View {
     @State private var saved = false
     @AppStorage(MacroDisplay.percentKey) private var inPercent = false
     @AppStorage(MacroDisplay.netCarbsKey) private var netCarbs = false
+    @AppStorage(MilestonesSetting.hiddenKey) private var hidesMilestones = false
 
     init(profile: ProfileRow) {
         var start = profile
@@ -438,6 +439,7 @@ struct ProfileGoalsView: View {
             }
             .disabled(saving || !draft.hasUsableBody)
             planSection
+            milestonesSection
         }
         .navigationTitle("Profile & Goals")
         .keyboardDoneButton()
@@ -465,6 +467,14 @@ struct ProfileGoalsView: View {
         }
     }
 
+    private var milestonesSection: some View {
+        Section {
+            Toggle("Show milestones", isOn: Binding(get: { !hidesMilestones }, set: { hidesMilestones = !$0 }))
+        } footer: {
+            Text("A private page under Progress with things you've done, such as a first week logged.")
+        }
+    }
+
     /// These save on their own screens, and count from the targets as last saved.
     private var planSection: some View {
         Section("Plan the week and the day") {
@@ -473,6 +483,9 @@ struct ProfileGoalsView: View {
             }
             NavigationLink { MealGoalsView() } label: {
                 planRow("Goals per meal", app.profile?.goalSettings.mealSplit == nil ? "Not set" : "Calories and carbs")
+            }
+            NavigationLink { CalorieCheckView() } label: {
+                planRow("Check my calorie target", "Against your diary and weight")
             }
         }
     }
