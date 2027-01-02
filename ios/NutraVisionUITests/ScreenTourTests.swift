@@ -89,9 +89,8 @@ final class ScreenTourTests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Care Team"].waitForExistence(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        let vitals = app.buttons["Vitals"].firstMatch
-        if vitals.waitForExistence(timeout: 3) || app.staticTexts["Vitals"].exists {
-            (vitals.exists ? vitals : app.staticTexts["Vitals"].firstMatch).tap()
+        do {
+            openFromMore("Vitals")
             sleep(3)
             snap("28-patient-vitals")
             let log = app.navigationBars["Vitals"].buttons["Log a reading"]
@@ -128,9 +127,8 @@ final class ScreenTourTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         // The symptom diary, and the advice for a red-flag symptom (cancelled, never saved).
-        let symptoms = app.buttons["Symptoms"].firstMatch
-        if symptoms.waitForExistence(timeout: 3) {
-            symptoms.tap()
+        do {
+            openFromMore("Symptoms")
             sleep(3)
             snap("28b-patient-symptoms")
             let log = app.navigationBars["Symptoms"].buttons["Log symptoms"]
@@ -151,9 +149,7 @@ final class ScreenTourTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         // The page to take to an appointment.
-        let summary = app.buttons["Visit summary"].firstMatch
-        if !summary.waitForExistence(timeout: 3) { app.swipeUp() }
-        summary.tap()
+        openFromMore("Visit summary")
         // Maria's blood sugar line: near the top, since a list only loads the rows on screen.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "% from 70 ")).firstMatch
             .waitForExistence(timeout: 90), "the visit summary is empty")  // as sign-up: CI's requests can stall
@@ -167,9 +163,8 @@ final class ScreenTourTests: XCTestCase {
         sleep(1)
         app.navigationBars["Visit summary"].buttons.element(boundBy: 0).tap()
         // A digestive condition, with its recipe ideas.
-        let conditions = app.buttons["Conditions"].firstMatch
-        if conditions.waitForExistence(timeout: 3) {
-            conditions.tap()
+        do {
+            openFromMore("Conditions")
             let ibd = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "IBD")).firstMatch
             if !ibd.waitForExistence(timeout: 3) { app.swipeUp() }
             if ibd.exists {
@@ -274,7 +269,7 @@ final class ScreenTourTests: XCTestCase {
         snap("40-profile-goals")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        app.buttons["Weight history"].firstMatch.tap()
+        openFromMore("Weight history")
         let logWeight = app.navigationBars["Weight"].buttons["Log weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 5))
         logWeight.tap()
@@ -480,9 +475,20 @@ final class ScreenTourTests: XCTestCase {
         guard tabBar.exists else { return }
         tabBar.buttons["More"].tap()
         let signOut = app.buttons["Sign out"]
-        if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+        _ = signOut.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         signOut.tap()
         XCTAssertTrue(welcome.waitForExistence(timeout: 15), "sign-out did not return to the welcome screen")
+    }
+
+    /// Taps a row of the More list, which is longer than the screen: looks further down first, then back up.
+    private func openFromMore(_ name: String) {
+        let row = app.buttons[name].firstMatch
+        _ = row.waitForExistence(timeout: 3)
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeDown() }
+        XCTAssertTrue(row.exists, "\(name) isn't in More")
+        row.tap()
     }
 
     private func snap(_ name: String) {

@@ -42,19 +42,25 @@ struct MoreView: View {
                                 }
                             }
                             NavigationLink("Community") { CommunityView() }
+                        }
+                        Section("Food") {
+                            NavigationLink("Recipes") { RecipesView() }
+                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Conditions") { ConditionLibraryView() }
+                        }
+                        Section("Health") {
                             NavigationLink("Weight history") { WeightHistoryView() }
                             NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
                             NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
+                        }
+                        Section("Settings") {
                             NavigationLink("Reminders") { RemindersView() }
-                            NavigationLink("Conditions") { ConditionLibraryView() }
-                            NavigationLink("Recipes") { RecipesView() }
-                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Apple Health") { AppleHealthView() }
                             #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
                             #endif
-                            NavigationLink("Apple Health") { AppleHealthView() }
                         }
                     }
                 }

@@ -53,7 +53,7 @@ async function account({ role = 'patient', years = 40, join = true } = {}) {
   if (join) await ok(user.token, 'join', { new_name: user.name, accept_guidelines: true });
   return user;
 }
-async function post(user, { topic = 'general', title = 'A title', body = `Text ${randomUUID()}` } = {}) {
+async function post(user, { topic = 'general', title = 'A title', body = `Text ${randomUUID().replace(/\d/g, 'x')}` } = {}) {  // ten digits in a row read as a phone number
   const id = randomUUID();
   await ok(user.token, 'add_post', { new_id: id, in_topic: topic, new_title: title, new_body: body });
   return id;
