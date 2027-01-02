@@ -147,6 +147,9 @@ if [ -n "$HOST_OK" ] && [ "$KEY_KIND" = anon ]; then
       if [ "$(ask '/rest/v1/profiles?select=goal_settings&limit=1')" = 400 ]; then
         fail "Migration 0016 hasn't been run" "docs/TEST-ON-MAC.md, step 3: no goals by weekday or meal until then"
       fi
+      if [ "$(ask '/rest/v1/vital_logs?select=healthkit_uuid&limit=1')" = 400 ]; then
+        fail "Migration 0017 hasn't been run" "docs/TEST-ON-MAC.md, step 3: no readings from Apple Health until then"
+      fi
       for fn in food-search analyze-food analyze-menu analyze-text; do
         code="$(printf 'header = "Authorization: Bearer %s"\n' "$KEY" | status "https://$HOST/functions/v1/$fn" -K - -X POST -H 'Content-Type: application/json' -d '{}')"
         case "$fn $code" in

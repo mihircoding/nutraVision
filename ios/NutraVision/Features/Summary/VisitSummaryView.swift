@@ -67,7 +67,7 @@ struct VisitSummaryView: View {
 /// What the page says.
 struct VisitReport {
     static let days = 30
-    static let note = "Entered by the patient or a connected device, and not checked by NutraVision. Not medical advice."
+    static let note = "Entered by the patient or a connected device, and not checked by NutraVision. Entries that haven't synced from the patient's iPhone are missing. Not medical advice."
 
     let name: String
     let details: [String]

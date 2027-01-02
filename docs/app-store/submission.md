@@ -13,7 +13,7 @@ Everything App Store Connect asks for that isn't code. Fill in the `[brackets]`.
 
 **2. Server**
 
-- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0016: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
+- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0017: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
 - [ ] Authentication > **URL Configuration**: add `nutravision://auth/reset`. Authentication > **Emails > SMTP Settings**: add your own email provider, or password reset emails won't reach the public reliably. Name the provider in the privacy policy, in both copies.
 - [ ] Authentication > **Multi-Factor**: turn on TOTP, which doctors' two-step sign-in uses.
 - [ ] Set your own `FDC_API_KEY` (food search) and check that the Anthropic account has credit (photo scans).
@@ -126,7 +126,7 @@ Before each submission, run `supabase/demo_refresh.sql` so the demo diaries reac
 > - Doctor account: Patients, then tap a patient. Doctors can see a patient only after the patient accepts a request. New doctor accounts start unverified, and can't add patients until we check their license number.
 > - AI photo scan: the app explains, before the first scan, that the photo goes to Anthropic's Claude to identify the food. Photos aren't stored on our server.
 > - Hands-free scan (Dashboard, or the + button) uses the phone's camera and microphone. Say "scan this", then "add it" or "skip". The on-screen buttons do the same if you don't allow the microphone. The app listens only while that screen is open, and doesn't keep audio.
-> - Apple Health is optional: More › Apple Health. The app reads workouts, weight, steps and active energy, and writes the food and weight the user logs.
+> - Apple Health is optional: More › Apple Health. The app reads workouts, weight, steps and active energy, and writes the food and weight the user logs. Two separate switches on the same screen, off by default, import blood pressure, pulse and blood sugar, and save the readings the user logs.
 > - An account is needed because the diary is stored in it and can be shared with a doctor.
 > - Two-step sign-in (More, doctors only) is optional and off in the demo account.
 > - Describe a meal (+ button) sends the typed text to Claude after the same consent. Nutrition labels are read on the phone.

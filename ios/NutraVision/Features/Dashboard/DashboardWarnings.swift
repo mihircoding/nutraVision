@@ -28,6 +28,8 @@ struct DashboardWarnings: View {
             .background(Theme.bad.opacity(0.12))
             .clipShape(RoundedRectangle(cornerRadius: 12))
         }
+        // From a cuff or meter, so there was no form to say what to do.
+        FreshReadingAdvice(bloodPressure: bloodPressure, glucose: glucose, pregnant: profile.isPregnant)
         if !shown.contains(.vitals) {
             ForEach(readings, id: \.self) { text in
                 NavigationLink { VitalsView() } label: { warning(text) }.buttonStyle(.plain)
@@ -55,11 +57,11 @@ struct DashboardWarnings: View {
     /// Today's readings that call for another one.
     private var readings: [String] {
         var out: [String] = []
-        if let v = bloodPressure, isToday(v), let s = v.systolic, let d = v.diastolic,
+        if let v = bloodPressure, isToday(v), !v.needsAdvice(pregnant: profile.isPregnant), let s = v.systolic, let d = v.diastolic,
            v.bloodPressureCategory(pregnant: profile.isPregnant)?.recheckMinutes != nil {
             out.append("Your last blood pressure was very high: \(s)/\(d). Tap to check again.")
         }
-        if let v = glucose, isToday(v), let mg = v.glucoseMgDl, v.glucoseCategory(pregnant: profile.isPregnant)?.recheckMinutes != nil {
+        if let v = glucose, isToday(v), !v.needsAdvice(pregnant: profile.isPregnant), let mg = v.glucoseMgDl, v.glucoseCategory(pregnant: profile.isPregnant)?.recheckMinutes != nil {
             out.append("Your last blood sugar was low: \(glucoseUnit.format(mg)). Tap to check again.")
         }
         return out

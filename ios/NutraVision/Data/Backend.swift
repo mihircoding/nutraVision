@@ -112,6 +112,7 @@ final class Backend {
         isSigningOut = true
         if let deletedId { ProgressPhotoStore.forget(userId: deletedId) }
         if let deletedId { DashboardLayout.forget(deletedId) }
+        if let deletedId { HealthReadings.shared.forget(userId: deletedId) }
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
@@ -365,16 +366,7 @@ final class Backend {
     // MARK: Vitals and fluids
 
     func vitals(userId: UUID, from: Date, to: Date) async throws -> [VitalLogRow] {
-        try await allRows("vital_logs", by: "measured_at", userId: userId, from: from, to: to)
-    }
-
-    @discardableResult
-    func insertVital(_ vital: VitalLogRow) async throws -> VitalLogRow {
-        try await insertOnce([vital], into: "vital_logs", retries: vitalRetries)[0]
-    }
-
-    func deleteVital(id: UUID) async throws {
-        try await run { try await client.from("vital_logs").delete().eq("id", value: id).execute() }
+        try await savedVitals(userId: userId, from: from, to: to)  // and the rest in Readings.swift
     }
 
     func fluids(userId: UUID, from: Date, to: Date) async throws -> [FluidLogRow] {
@@ -399,16 +391,7 @@ final class Backend {
     // MARK: Symptom diary
 
     func symptoms(userId: UUID, from: Date, to: Date) async throws -> [SymptomLogRow] {
-        try await allRows("symptom_logs", by: "logged_at", userId: userId, from: from, to: to)
-    }
-
-    @discardableResult
-    func insertSymptom(_ symptom: SymptomLogRow) async throws -> SymptomLogRow {
-        try await insertOnce([symptom], into: "symptom_logs", retries: symptomRetries)[0]
-    }
-
-    func deleteSymptom(id: UUID) async throws {
-        try await run { try await client.from("symptom_logs").delete().eq("id", value: id).execute() }
+        try await savedSymptoms(userId: userId, from: from, to: to)  // and the rest in Readings.swift
     }
 
     // MARK: Clinical notes (doctor only)
@@ -538,8 +521,6 @@ final class Backend {
 
     // What was last sent to each table without a success, so tapping Save again can't store it twice.
     private let customFoodRetries = RetryMemory<CustomFoodRow>()
-    private let vitalRetries = RetryMemory<VitalLogRow>()
-    private let symptomRetries = RetryMemory<SymptomLogRow>()
     private let noteRetries = RetryMemory<ClinicalNoteRow>()
     private let recommendationRetries = RetryMemory<RecommendationRow>()
 

@@ -208,6 +208,7 @@ private struct PatientBodyList: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            if loaded { Section { MayNotHaveSyncedNote() } }
             Section { NavigationLink("Body measurements") { MeasurementsView(userId: patient.id, subject: patient) } }
             Section("Blood pressure") {
                 if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
@@ -222,6 +223,9 @@ private struct PatientBodyList: View {
                 if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit, pregnant: patient.isPregnant) }
                 ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit, pregnant: patient.isPregnant) }
                 newestNote(of: glucose.count)
+                if glucose.contains(where: { $0.source == .healthkit }) {
+                    Text(HealthReadingsSection.sensorNote).font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Section {
                 if symptoms.isEmpty { EmptyNote("No symptoms in the last 30 days", loaded: loaded, failed: error != nil) }

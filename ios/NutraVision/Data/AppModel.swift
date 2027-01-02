@@ -147,6 +147,7 @@ final class AppModel {
             }
             try? await reloadToday()  // imported workouts, even when the weights failed
         }
+        Task { try? await importReadings() }  // a choice of its own; not awaited, as the first one brings in a year
         try? await dropProfileWeight(userId: userId)  // one that a lost connection interrupted
         try? await adoptOfflineWeight()
     }

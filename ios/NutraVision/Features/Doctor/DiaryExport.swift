@@ -37,12 +37,14 @@ enum DiaryExport {
         async let fluids = Backend.shared.fluids(userId: patient.id, from: from, to: end)
         var entries: [(time: Date, cells: [String])] = []
         for v in try await vitals {
+            let origin: String? = v.source == .healthkit ? "From Apple Health: \(v.sourceName ?? "unknown app")" : nil
+            func detail(_ text: String?) -> String { CSV.text([text, origin].compactMap { $0 }.joined(separator: "; ")) }
             if let systolic = v.systolic, let diastolic = v.diastolic {
                 entries.append((v.measuredAt, ["Blood pressure", "\(systolic)/\(diastolic)", "mmHg",
-                                               v.pulse.map { "Pulse \($0)" } ?? "", CSV.text(v.note ?? "")]))
+                                               detail(v.pulse.map { "Pulse \($0)" }), CSV.text(v.note ?? "")]))
             } else if let glucose = v.glucoseMgDl {
                 entries.append((v.measuredAt, ["Blood sugar", number(glucose, 0), "mg/dL (\(number(glucose / 18, 1)) mmol/L)",
-                                               v.glucoseContext?.title ?? "", CSV.text(v.note ?? "")]))
+                                               detail(v.glucoseContext?.title), CSV.text(v.note ?? "")]))
             }
         }
         for s in try await symptoms {

@@ -389,7 +389,7 @@ struct DietPlanRow: Codable, Identifiable, Equatable {
 enum VitalKind: String, Codable { case glucose, bloodPressure = "blood_pressure" }
 
 /// One blood pressure or glucose reading; the other kind's columns are nil.
-struct VitalLogRow: Codable, Identifiable, Equatable {
+struct VitalLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var measuredAt: Date
@@ -400,6 +400,11 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     var diastolic: Int?
     var pulse: Int?
     var note: String?
+    /// These three are nil for a typed reading, so they are never sent to a server without migration 0017.
+    var source: EntrySource?
+    /// The app or device that wrote it to Apple Health.
+    var sourceName: String?
+    var healthkitUuid: String?
 
     func bloodPressureCategory(pregnant: Bool) -> BloodPressureCategory? {
         guard let systolic, let diastolic else { return nil }
@@ -411,7 +416,9 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, systolic, diastolic, pulse, note
+        case id, kind, systolic, diastolic, pulse, note, source
+        case sourceName = "source_name"
+        case healthkitUuid = "healthkit_uuid"
         case userId = "user_id"
         case measuredAt = "measured_at"
         case glucoseMgDl = "glucose_mg_dl"
@@ -449,7 +456,7 @@ struct ClinicalNoteRow: Codable, Identifiable, Equatable {
 }
 
 /// One symptom diary entry. Unknown symptom names (from a newer app version) are skipped when decoding.
-struct SymptomLogRow: Codable, Identifiable, Equatable {
+struct SymptomLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date

@@ -166,6 +166,7 @@ struct PatientsView: View {
                 ForEach(shown) { patient in
                     NavigationLink { PatientDetailView(patient: patient.profile, drafts: model) } label: { row(patient) }
                 }
+                if !shown.isEmpty { Section { MayNotHaveSyncedNote() } }
             }
             .overlay { if !model.loaded { ProgressView() } }
             .navigationTitle("Patients")

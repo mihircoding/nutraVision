@@ -35,7 +35,7 @@ struct PrivacyView: View {
                 item("mic", "Voice commands",
                      "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",
-                     "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. Doctors you accept can see imported workouts and weight.")
+                     "Only if you connect it: workouts, weight, steps and active energy come in; food and weight go out. If you also turn it on, blood pressure, pulse and blood sugar come in, with the name of the app or device they came from, and readings you log go out. Doctors you accept can see what came in, except steps and active energy.")
                 item("square.and.arrow.up", "Files you import or export",
                      "An import reads only the file you choose, on your iPhone, and adds its entries to your diary. An export makes files with your health data; whoever you share them with can read them.")
                 item("square.grid.2x2", "Widgets",

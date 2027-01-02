@@ -155,6 +155,11 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
 - [ ] **26. Calorie check and monthly review.** More > **Check my calorie target**. *Expect:* an estimate with a range, or a list of what is still
   missing; your target changes only if you tap to accept. Then Progress > **Monthly review**: share it as text and as a PDF. Progress >
   **Milestones**: turn them off and on again.
+- [ ] **27. Readings from Apple Health.** In the Health app, add a blood pressure and a blood sugar by hand (or use your own cuff or meter). Then More >
+  **Apple Health** > turn on **Import readings**. *Expect:* both are in Vitals once, with a heart and where they came from, also after you reopen
+  the app. Delete one in Health: it leaves Vitals the next time the app syncs. Turn on **Save the readings I log**, log one: it shows in Health, and isn't doubled in the app.
+- [ ] **28. A reading without a connection.** Airplane Mode on, log blood pressure 185/112. *Expect:* the emergency advice right away, and a note that
+  your care team won't see it yet. Turn Airplane Mode off: it syncs once. Delete it afterwards.
 
 ## Update the real server
 
@@ -200,7 +205,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
    ```
 
-   And the newest features: the community, favorites and saved meals, the meal planner, fasting, water goals and body measurements, and goals by weekday or meal.
+   And the newest features: the community, favorites and saved meals, the meal planner, fasting, water goals and body measurements, goals by weekday or meal, and readings from Apple Health.
    Until each has run, the app says that feature isn't available yet. Reports in the community need a daily look: [COMMUNITY.md](COMMUNITY.md).
 
    ```bash
@@ -209,6 +214,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0014_meal_planner.sql
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0015_fasting_water_measurements.sql
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0016_goal_settings.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0017_health_readings.sql
    ```
 
 ## Meta glasses (optional)
