@@ -5,10 +5,13 @@ import Supabase
 enum BackendError: LocalizedError {
     /// The server's own words: an Edge Function's `{error}`, a Postgres exception or an auth failure.
     case message(String)
+    /// The table is from a migration the server doesn't have yet.
+    case notAvailable
 
     var errorDescription: String? {
         switch self {
         case .message(let text): return text
+        case .notAvailable: return "This feature isn't available on the server yet. Please try again later."
         }
     }
 }
@@ -68,7 +71,11 @@ final class Backend {
         try await run { try await client.auth.signIn(email: email, password: password) }
     }
 
+    /// The person asked to sign out, rather than the server ending the session. Cleared by `AppModel`.
+    var isSigningOut = false
+
     func signOut() async throws {
+        isSigningOut = true
         DailyReminder.removeAll()  // or the next person on this phone gets them, and a doctor has no screen to stop them
         try await run { try await client.auth.signOut() }
     }
@@ -101,6 +108,7 @@ final class Backend {
     /// telling it about the sign-out is expected and ignored.
     func deleteAccount() async throws {
         try await run { try await client.rpc("delete_my_account").execute() }
+        isSigningOut = true
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
@@ -108,13 +116,29 @@ final class Backend {
     // MARK: Profiles
 
     /// False until migration 0010 is run. Sending its columns before that would make every food entry fail.
-    private var hasMinerals = true
+    private(set) var hasMinerals = true
 
+    /// Without a connection, a patient's own profile comes from the copy on this iPhone, marked by `savedCopy`.
     func profile(id: UUID) async throws -> ProfileRow {
+        do {
+            return try await currentProfile(id: id)
+        } catch where error.isNoConnection {
+            guard id == userId, let saved = DiarySync.shared.savedProfile(userId: id) else { throw error }
+            DiarySync.shared.lostConnection()
+            hasMinerals = saved.backendHasMinerals
+            return saved
+        }
+    }
+
+    /// The profile as the server has it now, never a copy.
+    func currentProfile(id: UUID) async throws -> ProfileRow {
         let profile: ProfileRow = try await run {
             try await client.from("profiles").select().eq("id", value: id).single().execute().value
         }
-        if id == userId { hasMinerals = profile.backendHasMinerals }
+        if id == userId {
+            hasMinerals = profile.backendHasMinerals
+            DiarySync.shared.keep(profile)
+        }
         return profile
     }
 
@@ -136,6 +160,7 @@ final class Backend {
 
     func updateProfile(_ profile: ProfileRow) async throws {
         try await run { try await client.from("profiles").update(profile).eq("id", value: profile.id).execute() }
+        if profile.id == userId { DiarySync.shared.keep(profile) }
     }
 
     // MARK: Food logs
@@ -148,14 +173,15 @@ final class Backend {
     /// PostgREST returns at most 1000 rows per request, so longer ranges are fetched page by page.
     private static let pageSize = 1000
 
-    /// Logs with `from <= logged_at < to`, oldest first (ties by id so pages never overlap or skip).
-    func foodLogs(userId: UUID, from: Date, to: Date) async throws -> [FoodLogRow] {
-        try await run { () async throws -> [FoodLogRow] in
-            var all: [FoodLogRow] = []
+    /// A person's rows with `from <= column < to`, oldest first (ties by id so pages never overlap or skip).
+    func allRows<Row: Decodable & Sendable>(_ table: String, by column: String, userId: UUID,
+                                            from: Date, to: Date) async throws -> [Row] {
+        try await run { () async throws -> [Row] in
+            var all: [Row] = []
             while true {
-                let page: [FoodLogRow] = try await client.from("food_logs").select().eq("user_id", value: userId)
-                    .gte("logged_at", value: from).lt("logged_at", value: to)
-                    .order("logged_at").order("id")
+                let page: [Row] = try await client.from(table).select().eq("user_id", value: userId)
+                    .gte(column, value: from).lt(column, value: to)
+                    .order(column).order("id")
                     .range(from: all.count, to: all.count + Self.pageSize - 1).execute().value
                 all += page
                 if page.count < Self.pageSize { return all }
@@ -163,34 +189,32 @@ final class Backend {
         }
     }
 
-    /// Returns the rows as saved: a retry keeps the ids of the first attempt.
+    func foodLogs(userId: UUID, from: Date, to: Date) async throws -> [FoodLogRow] {
+        try await DiarySync.shared.read(\.food, userId: userId, from: from, to: to) {
+            try await allRows("food_logs", by: "logged_at", userId: userId, from: from, to: to)
+        }
+    }
+
+    /// Saves the rows, or keeps them to send later when there is no connection (`DiarySync`). Throws only when the
+    /// server refuses them.
     @discardableResult
     func insertFoodLogs(_ logs: [FoodLogRow]) async throws -> [FoodLogRow] {
-        let rows = logs.map { log in
-            var row = log
-            row.sendsMinerals = hasMinerals
-            return row
-        }
-        return try await insertOnce(rows, into: "food_logs", retries: foodLogRetries)
+        try await DiarySync.shared.insert(logs)
+        return logs
     }
 
-    func updateFoodLog(_ log: FoodLogRow) async throws {
-        var row = log
-        row.sendsMinerals = hasMinerals
-        let update = row
-        try await run { try await client.from("food_logs").update(update).eq("id", value: log.id).execute() }
-    }
+    func updateFoodLog(_ log: FoodLogRow) async throws { try await DiarySync.shared.update(log) }
 
-    func deleteFoodLog(id: UUID) async throws {
-        try await run { try await client.from("food_logs").delete().eq("id", value: id).execute() }
-    }
+    func deleteFoodLog(id: UUID) async throws { try await DiarySync.shared.delete(.food, id: id) }
 
     /// Newest first, one row per food name (case-insensitive).
     func recentFoods(userId: UUID, limit: Int = 30) async throws -> [FoodLogRow] {
         // ponytail: dedupes the newest limit x 5 logs on the device; a distinct-on view if that misses foods.
-        let rows: [FoodLogRow] = try await run {
-            try await client.from("food_logs").select().eq("user_id", value: userId)
-                .order("logged_at", ascending: false).limit(limit * 5).execute().value
+        let rows: [FoodLogRow] = try await DiarySync.shared.readNewest(\.food, userId: userId) {
+            try await run {
+                try await client.from("food_logs").select().eq("user_id", value: userId)
+                    .order("logged_at", ascending: false).limit(limit * 5).execute().value
+            }
         }
         var seen = Set<String>()
         return Array(rows.filter { seen.insert($0.name.lowercased()).inserted }.prefix(limit))
@@ -201,8 +225,8 @@ final class Backend {
     /// The signed-in user's own foods (row-level security) whose name contains `query`.
     /// Matched here, not on the server: a filter would put the search words in the URL, and so in the server's logs.
     func customFoods(matching query: String) async throws -> [CustomFoodRow] {
-        let foods: [CustomFoodRow] = try await run {
-            try await client.from("custom_foods").select().order("name").execute().value
+        let foods: [CustomFoodRow] = try await DiarySync.shared.readCustomFoods {
+            try await run { try await client.from("custom_foods").select().order("name").execute().value }
         }
         return query.isEmpty ? foods : foods.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
@@ -222,16 +246,20 @@ final class Backend {
     // MARK: Edge Functions
 
     func searchFoods(query: String) async throws -> [FoodItem] {
-        try await run {
-            let response: FoodItems = try await client.functions.invoke("food-search", options: .init(body: ["query": query]))
-            return response.items
+        try await DiarySync.shared.search(query) {
+            try await run {
+                let response: FoodItems = try await client.functions.invoke("food-search", options: .init(body: ["query": query]))
+                return response.items
+            }
         }
     }
 
     func lookupBarcode(_ code: String) async throws -> [FoodItem] {
-        try await run {
-            let response: FoodItems = try await client.functions.invoke("food-search", options: .init(body: ["barcode": code]))
-            return response.items
+        try await DiarySync.shared.barcode(code) {
+            try await run {
+                let response: FoodItems = try await client.functions.invoke("food-search", options: .init(body: ["barcode": code]))
+                return response.items
+            }
         }
     }
 
@@ -249,16 +277,15 @@ final class Backend {
     // MARK: Workouts
 
     func workouts(userId: UUID, from: Date, to: Date) async throws -> [WorkoutRow] {
-        try await run {
-            try await client.from("workouts").select().eq("user_id", value: userId)
-                .gte("started_at", value: from).lt("started_at", value: to)
-                .order("started_at").execute().value
+        try await DiarySync.shared.read(\.workouts, userId: userId, from: from, to: to) {
+            try await allRows("workouts", by: "started_at", userId: userId, from: from, to: to)
         }
     }
 
     @discardableResult
     func insertWorkout(_ workout: WorkoutRow) async throws -> WorkoutRow {
-        try await insertOnce([workout], into: "workouts", retries: workoutRetries)[0]
+        try await DiarySync.shared.insert([workout])
+        return workout
     }
 
     /// Apple Health imports: a workout already stored under the same `healthkit_uuid` is left as it is.
@@ -275,7 +302,7 @@ final class Backend {
     }
 
     func deleteWorkout(id: UUID) async throws {
-        try await run { try await client.from("workouts").delete().eq("id", value: id).execute() }
+        try await DiarySync.shared.delete(.workouts, id: id)
     }
 
     /// Apple Health deletions: removes the rows imported from these Health samples.
@@ -293,20 +320,19 @@ final class Backend {
     // MARK: Weights
 
     func weights(userId: UUID, from: Date, to: Date) async throws -> [WeightLogRow] {
-        // Newest first on the wire: the server sends at most 1000 rows, and the latest weigh-ins must be among them.
-        let rows: [WeightLogRow] = try await run {
-            try await client.from("weight_logs").select().eq("user_id", value: userId)
-                .gte("measured_at", value: from).lt("measured_at", value: to)
-                .order("measured_at", ascending: false).execute().value
+        try await DiarySync.shared.read(\.weights, userId: userId, from: from, to: to) {
+            try await allRows("weight_logs", by: "measured_at", userId: userId, from: from, to: to)
         }
-        return rows.reversed()
     }
 
     /// The most recent weigh-in, if any.
     func latestWeight(userId: UUID) async throws -> WeightLogRow? {
-        let rows: [WeightLogRow] = try await run {
-            try await client.from("weight_logs").select().eq("user_id", value: userId)
-                .order("measured_at", ascending: false).limit(1).execute().value
+        let rows: [WeightLogRow] = try await DiarySync.shared.readNewest(\.weights, userId: userId) {
+            try await run {
+                // A few, as the newest may be one whose deletion is still waiting to sync.
+                try await client.from("weight_logs").select().eq("user_id", value: userId)
+                    .order("measured_at", ascending: false).limit(20).execute().value
+            }
         }
         return rows.first
     }
@@ -325,11 +351,12 @@ final class Backend {
 
     @discardableResult
     func insertWeight(_ weight: WeightLogRow) async throws -> WeightLogRow {
-        try await insertOnce([weight], into: "weight_logs", retries: weightRetries)[0]
+        try await DiarySync.shared.insert([weight])
+        return weight
     }
 
     func deleteWeight(id: UUID) async throws {
-        try await run { try await client.from("weight_logs").delete().eq("id", value: id).execute() }
+        try await DiarySync.shared.delete(.weights, id: id)
     }
 
     /// Apple Health imports: a weight already stored under the same `healthkit_uuid` is left as it is.
@@ -347,13 +374,7 @@ final class Backend {
     // MARK: Vitals and fluids
 
     func vitals(userId: UUID, from: Date, to: Date) async throws -> [VitalLogRow] {
-        // Newest first: the server returns at most 1,000 rows, and the latest readings must not be the ones left out.
-        let rows: [VitalLogRow] = try await run {
-            try await client.from("vital_logs").select().eq("user_id", value: userId)
-                .gte("measured_at", value: from).lt("measured_at", value: to)
-                .order("measured_at", ascending: false).execute().value
-        }
-        return rows.reversed()
+        try await allRows("vital_logs", by: "measured_at", userId: userId, from: from, to: to)
     }
 
     @discardableResult
@@ -366,33 +387,28 @@ final class Backend {
     }
 
     func fluids(userId: UUID, from: Date, to: Date) async throws -> [FluidLogRow] {
-        try await run {
-            try await client.from("fluid_logs").select().eq("user_id", value: userId)
-                .gte("logged_at", value: from).lt("logged_at", value: to)
-                .order("logged_at").execute().value
+        try await DiarySync.shared.read(\.fluids, userId: userId, from: from, to: to) {
+            try await allRows("fluid_logs", by: "logged_at", userId: userId, from: from, to: to)
         }
     }
 
     @discardableResult
     func insertFluid(_ fluid: FluidLogRow) async throws -> FluidLogRow {
-        try await insertOnce([fluid], into: "fluid_logs", retries: fluidRetries)[0]
+        try await DiarySync.shared.insert([fluid])
+        return fluid
     }
 
-    /// The unsaved drink was given up, so the same amount again is a new drink and not a retry.
-    func forgetUnsavedFluid() { fluidRetries.succeeded() }
+    /// The unsaved drink was given up. Nothing to forget: what the server refused is no longer kept.
+    func forgetUnsavedFluid() {}
 
     func deleteFluid(id: UUID) async throws {
-        try await run { try await client.from("fluid_logs").delete().eq("id", value: id).execute() }
+        try await DiarySync.shared.delete(.fluids, id: id)
     }
 
     // MARK: Symptom diary
 
     func symptoms(userId: UUID, from: Date, to: Date) async throws -> [SymptomLogRow] {
-        try await run {
-            try await client.from("symptom_logs").select().eq("user_id", value: userId)
-                .gte("logged_at", value: from).lt("logged_at", value: to)
-                .order("logged_at").execute().value
-        }
+        try await allRows("symptom_logs", by: "logged_at", userId: userId, from: from, to: to)
     }
 
     @discardableResult
@@ -530,12 +546,8 @@ final class Backend {
     // MARK: Saving once
 
     // What was last sent to each table without a success, so tapping Save again can't store it twice.
-    private let foodLogRetries = RetryMemory<FoodLogRow>()
     private let customFoodRetries = RetryMemory<CustomFoodRow>()
-    private let workoutRetries = RetryMemory<WorkoutRow>()
-    private let weightRetries = RetryMemory<WeightLogRow>()
     private let vitalRetries = RetryMemory<VitalLogRow>()
-    private let fluidRetries = RetryMemory<FluidLogRow>()
     private let symptomRetries = RetryMemory<SymptomLogRow>()
     private let noteRetries = RetryMemory<ClinicalNoteRow>()
     private let recommendationRetries = RetryMemory<RecommendationRow>()
@@ -563,6 +575,7 @@ final class Backend {
     @discardableResult
     func run<T>(_ operation: () async throws -> T) async throws -> T {
         do {
+            try DiarySync.checkTestConnection()
             return try await operation()
         } catch FunctionsError.httpError(_, let data) {
             let body = try? JSONDecoder().decode(ErrorBody.self, from: data)
@@ -570,7 +583,7 @@ final class Backend {
         } catch let error as PostgrestError {
             // A table from a migration the server doesn't have yet: PostgREST's text names its schema cache.
             if error.code == "PGRST205" || error.code == "42P01" {
-                throw BackendError.message("This feature isn't available on the server yet. Please try again later.")
+                throw BackendError.notAvailable
             }
             throw BackendError.message(error.message)
         } catch let error as AuthError {

@@ -64,6 +64,8 @@ final class AppModel {
     /// Follows the auth state for the app's lifetime; call once from the root view's `.task`.
     func start() async {
         DiaryExport.removeFiles()  // left behind when the app was closed while sharing one
+        DiarySync.shared.onSynced = { [weak self] in try? await self?.adoptOfflineWeight() }
+        DiarySync.shared.onReconnect = { [weak self] in await self?.refresh() }
         startupLog.debug("start: subscribing to auth state")
         for await (event, session) in Backend.shared.client.auth.authStateChanges {
             startupLog.debug("auth event \(String(describing: event), privacy: .public), session: \(session != nil), expired: \(session?.isExpired ?? false)")
@@ -78,7 +80,13 @@ final class AppModel {
                 // meanwhile must still be handled straight away.
                 if event == .initialSession || event == .signedIn || switched { startLoad(userId: session.user.id) }
             } else {
+                let lost = Backend.shared.isSigningOut ? 0 : DiarySync.shared.changes.count
+                Backend.shared.isSigningOut = false
                 forgetAccount()
+                // The Sign out button warns first. When the server ends the session, this is all that can be said.
+                if lost > 0 {
+                    banner = "You were signed out. \(lost == 1 ? "1 entry hadn't synced and wasn't" : "\(lost) entries hadn't synced and weren't") kept. Please log \(lost == 1 ? "it" : "them") again."
+                }
                 choosingNewPassword = false  // the sheet can't save without a session
                 phase = .signedOut
             }
@@ -96,11 +104,22 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
         DailyReminder.removeAll()
         DiaryExport.removeFiles()
+        DiarySync.shared.close()
     }
 
     /// Saves the profile, recomputing targets first while they are automatic.
     func saveProfile(_ profile: ProfileRow) async throws {
         var updated = profile
+        if let base = profile.savedCopy.flatMap(DiarySync.profile(in:)) {
+            // Made from the copy on this iPhone. Only what was changed may be saved: a doctor may have set new targets since.
+            do {
+                updated = try await Backend.shared.currentProfile(id: profile.id).applyingChanges(from: base, to: profile)
+            } catch where error.isNoConnection && profile.differsOnlyInWeight(from: base) {
+                try DiarySync.shared.setProfileWeight(profile.weightKg)
+                self.profile = DiarySync.shared.savedProfile(userId: profile.id) ?? self.profile
+                return
+            }
+        }
         updated.conditions = ConditionCatalog.normalized(updated.conditions)
         if updated.targetsSource == .auto {
             updated.targets = TargetCalculator.targets(stats: updated.bodyStats, conditionIds: updated.conditions,
@@ -129,6 +148,23 @@ final class AppModel {
             try? await reloadToday()  // imported workouts, even when the weights failed
         }
         try? await dropProfileWeight(userId: userId)  // one that a lost connection interrupted
+        try? await adoptOfflineWeight()
+    }
+
+    /// The weight that was logged without a connection becomes the profile weight, unless there has been a newer one since.
+    func adoptOfflineWeight() async throws {
+        guard let userId = Backend.shared.userId, let pending = DiarySync.shared.profileWeight,
+              !DiarySync.shared.hasUnsentWeights else { return }
+        let latest = try await Backend.shared.latestWeight(userId: userId)
+        // The server's copy: a save sends every column, and a stale one could undo targets a doctor just set.
+        var current = try await Backend.shared.currentProfile(id: userId)
+        let replaced = latest.map { $0.measuredAt > pending.at && abs($0.weightKg - pending.kg) >= 0.05 } ?? false
+        if !replaced, current.weightKg != pending.kg {
+            current.weightKg = pending.kg
+            try await saveProfile(current)
+        }
+        // Logged again while this was on its way: that one still has to go.
+        if DiarySync.shared.profileWeight == pending { try DiarySync.shared.setProfileWeight(nil) }
     }
 
     /// A weigh-in from a smart scale counts like one typed here: the charts reload, and a recent one that is
@@ -193,6 +229,8 @@ final class AppModel {
 
     private func load(userId: UUID) async {
         let started = Date()
+        let allRead = DiarySync.shared.resume(userId: userId)
+        showSavedCopy(userId: userId)
         startupLog.debug("load: fetching profile")
         do {
             var profile = try await Backend.shared.profile(id: userId)
@@ -213,7 +251,8 @@ final class AppModel {
                 try await Backend.shared.updateProfile(profile)
                 try Task.checkCancellation()  // a sign-out during the update must not bring the doctor tabs back
             }
-            banner = nil
+            banner = allRead ? nil : "Some entries that were waiting to sync couldn't be read. Check your diary for anything missing."
+            if profile.savedCopy == nil { DiarySync.shared.start(with: profile) }
             self.profile = profile
             guard profile.role == .patient else {
                 today = nil
@@ -221,16 +260,28 @@ final class AppModel {
                 return
             }
             phase = profile.heightCm == nil ? .onboarding : .patient
+            DiarySync.shared.sendWaiting()
             // Keep today's model on refresh; start a new one after midnight or for another user.
             if today?.userId != userId || !Calendar.current.isDateInToday(today?.date ?? .distantPast) {
                 today = DayModel(userId: userId, date: Date())
             }
             try await today?.load()
             logsVersion += 1
+            Task { await DiarySync.shared.refreshCopy() }
         } catch {
             if Task.isCancelled { return }  // superseded: the newer state already applies
             startupLog.error("load failed after \(Date().timeIntervalSince(started), format: .fixed(precision: 1))s: \(String(describing: error), privacy: .public)")
             banner = error.localizedDescription
         }
+    }
+
+    /// At launch, before the server answers: the patient's last known profile and day. A doctor never has a copy, so their
+    /// second step can't be skipped this way.
+    private func showSavedCopy(userId: UUID) {
+        guard profile == nil, let saved = DiarySync.shared.savedProfile(userId: userId), saved.heightCm != nil else { return }
+        profile = saved
+        today = DayModel(userId: userId, date: Date())
+        today?.showSavedCopy()
+        phase = .patient
     }
 }

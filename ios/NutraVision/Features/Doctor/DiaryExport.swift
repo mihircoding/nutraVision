@@ -8,15 +8,23 @@ enum DiaryExport {
     static let days = 30
 
     /// Fetches the last `days` days of `patient`'s food log and writes it to a temporary .csv file.
-    static func foodFile(for patient: ProfileRow) async throws -> URL {
-        let (from, end) = period
+    static func foodFile(for patient: ProfileRow, days: Int = days) async throws -> URL {
+        let (from, end) = period(days)
         let logs = try await Backend.shared.foodLogs(userId: patient.id, from: from, to: end)
         return try write(CSV.document(header: header, rows: logs.map(row)), patient: patient, marker: foodMarker)
     }
 
     /// The same days of blood pressure, blood sugar, symptoms and drinks: one row per entry, oldest first.
     static func readingsFile(for patient: ProfileRow) async throws -> URL {
-        let (from, end) = period
+        guard let file = try await readingsFileIfAny(for: patient, days: days) else {
+            throw BackendError.message("There are no readings, symptoms or drinks in the last \(days) days.")
+        }
+        return file
+    }
+
+    /// Nil when there is nothing in those days.
+    static func readingsFileIfAny(for patient: ProfileRow, days: Int) async throws -> URL? {
+        let (from, end) = period(days)
         async let vitals = Backend.shared.vitals(userId: patient.id, from: from, to: end)
         async let symptoms = Backend.shared.symptoms(userId: patient.id, from: from, to: end)
         async let fluids = Backend.shared.fluids(userId: patient.id, from: from, to: end)
@@ -37,9 +45,7 @@ enum DiaryExport {
         for f in try await fluids {
             entries.append((f.loggedAt, ["Drink", number(f.ml, 0), "ml", "", ""]))
         }
-        guard !entries.isEmpty else {
-            throw BackendError.message("There are no readings, symptoms or drinks in the last \(days) days.")
-        }
+        guard !entries.isEmpty else { return nil }
         let rows: [[String]] = entries.sorted { $0.time < $1.time }.map { entry in
             [DayKey.key(for: entry.time), timeFormat.string(from: entry.time)] + entry.cells
         }
@@ -47,13 +53,67 @@ enum DiaryExport {
         return try write(CSV.document(header: titles, rows: rows), patient: patient, marker: readingsMarker)
     }
 
+    /// Every weigh-in, in both units.
+    static func weightsFile(for patient: ProfileRow, days: Int) async throws -> URL {
+        let (from, end) = period(days)
+        let rows = try await Backend.shared.weights(userId: patient.id, from: from, to: end).map { w in
+            stamp(w.measuredAt) + [number(w.weightKg, 2), number(WeightUnit.lb.value(fromKg: w.weightKg), 1), w.source.rawValue]
+        }
+        return try write(CSV.document(header: stampHeader + ["weight_kg", "weight_lb", "source"], rows: rows),
+                         patient: patient, marker: weightsMarker)
+    }
+
+    static func workoutsFile(for patient: ProfileRow, days: Int) async throws -> URL {
+        let (from, end) = period(days)
+        let rows = try await Backend.shared.workouts(userId: patient.id, from: from, to: end).map { w in
+            stamp(w.startedAt) + [w.kind.title, number(w.durationMin, 0), number(w.kcal, 0), w.distanceKm.map { number($0, 2) } ?? "",
+                                  CSV.text(w.notes ?? ""), w.source.rawValue]
+        }
+        return try write(CSV.document(header: stampHeader + ["type", "minutes", "kcal", "distance_km", "notes", "source"], rows: rows),
+                         patient: patient, marker: workoutsMarker)
+    }
+
+    /// Nil when there are none, or the server doesn't have measurements yet (migration 0015).
+    static func measurementsFile(for patient: ProfileRow, days: Int) async throws -> URL? {
+        let (from, end) = period(days)
+        let found: [ExportedMeasurement] = try await ifAvailable {
+            try await Backend.shared.allRows("body_measurements", by: "measured_at", userId: patient.id, from: from, to: end)
+        }
+        guard !found.isEmpty else { return nil }
+        let rows = found.map { m in
+            stamp(m.measured_at) + [m.kind.replacingOccurrences(of: "_", with: " "), number(m.value, 1), m.kind == "body_fat" ? "%" : "cm"]
+        }
+        return try write(CSV.document(header: stampHeader + ["measurement", "value", "unit"], rows: rows),
+                         patient: patient, marker: measurementsMarker)
+    }
+
+    /// Nil when there are none, or the server doesn't have fasts yet (migration 0015).
+    static func fastsFile(for patient: ProfileRow, days: Int) async throws -> URL? {
+        let (from, end) = period(days)
+        let found: [ExportedFast] = try await ifAvailable {
+            try await Backend.shared.allRows("fasts", by: "started_at", userId: patient.id, from: from, to: end)
+        }
+        guard !found.isEmpty else { return nil }
+        let rows = found.map { f in stamp(f.started_at) + ["\(f.fast_hours)"] + (f.ended_at.map(stamp) ?? ["", ""]) }
+        let header = ["start_date", "start_\(stampHeader[1])", "planned_hours", "end_date", "end_time"]
+        return try write(CSV.document(header: header, rows: rows), patient: patient, marker: fastsMarker)
+    }
+
+    private static func ifAvailable<Row>(_ fetch: () async throws -> [Row]) async throws -> [Row] {
+        do { return try await fetch() } catch BackendError.notAvailable { return [] }
+    }
+
+    private static var stampHeader: [String] { ["date", "time (\(TimeZone.current.identifier))"] }
+
+    private static func stamp(_ date: Date) -> [String] { [DayKey.key(for: date), timeFormat.string(from: date)] }
+
     /// The visit summary as a one-page PDF.
     static func summaryFile(_ report: VisitReport, patient: ProfileRow) throws -> URL {
         try write(report.pdf(), patient: patient, marker: summaryMarker, type: "pdf")
     }
 
     /// The last `days` days, today included.
-    private static var period: (from: Date, end: Date) {
+    private static func period(_ days: Int) -> (from: Date, end: Date) {
         let end = Backend.dayInterval(Date()).end
         return (Calendar.current.date(byAdding: .day, value: -days, to: end) ?? end, end)
     }
@@ -75,12 +135,16 @@ enum DiaryExport {
     private static let foodMarker = "-food-log-"
     private static let readingsMarker = "-readings-"
     private static let summaryMarker = "-visit-summary-"
+    private static let weightsMarker = "-weights-"
+    private static let workoutsMarker = "-workouts-"
+    private static let measurementsMarker = "-measurements-"
+    private static let fastsMarker = "-fasts-"
 
     /// Deletes exported files, so copies of health data don't stay on the phone.
     static func removeFiles() {
         let folder = FileManager.default.temporaryDirectory
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        let markers = [foodMarker, readingsMarker, summaryMarker]
+        let markers = [foodMarker, readingsMarker, summaryMarker, weightsMarker, workoutsMarker, measurementsMarker, fastsMarker]
         for file in files where ["csv", "pdf"].contains(file.pathExtension)
             && markers.contains(where: { file.lastPathComponent.contains($0) }) {
             try? FileManager.default.removeItem(at: file)
@@ -113,6 +177,19 @@ enum DiaryExport {
     private static func number(_ value: Double, _ digits: Int) -> String {
         String(format: "%.\(digits)f", locale: Locale(identifier: "en_US_POSIX"), value)
     }
+}
+
+/// The columns of `body_measurements` and `fasts` that are exported.
+private struct ExportedMeasurement: Decodable, Sendable {
+    let measured_at: Date
+    let kind: String
+    let value: Double
+}
+
+private struct ExportedFast: Decodable, Sendable {
+    let started_at: Date
+    let fast_hours: Int
+    let ended_at: Date?
 }
 
 struct ExportFile: Identifiable {

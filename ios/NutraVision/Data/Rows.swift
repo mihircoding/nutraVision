@@ -45,6 +45,9 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     var phosphorusLimitMg: Double?
     /// False on a backend without migration 0010: then the limits, and foods' potassium and phosphorus, are never sent.
     var backendHasMinerals = true
+    /// Set when this comes from the copy on this iPhone: the server's profile as it was then. `AppModel.saveProfile` works
+    /// out from it what was changed, so an old copy never overwrites a doctor's newer targets.
+    var savedCopy: Data?
 
     var mineralLimits: MineralLimits { MineralLimits(potassiumMg: potassiumLimitMg, phosphorusMg: phosphorusLimitMg) }
 
