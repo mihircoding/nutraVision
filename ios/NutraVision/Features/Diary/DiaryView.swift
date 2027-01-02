@@ -66,7 +66,13 @@ struct DiaryView: View {
     private var mineralLimits: MineralLimits { (subject ?? app.profile)?.mineralLimits ?? .none }
     /// With diabetes, carbs are planned meal by meal.
     private var countsCarbs: Bool { conditionIds.contains("t1_diabetes") || conditionIds.contains("t2_diabetes") }
-    private var goal: Double { AppModel.goalKcal(targets: targets, addExerciseKcal: addExercise, day: day) }
+    private var goal: Double { AppModel.goalKcal(profile: subject ?? app.profile, day: day) }
+    /// The day's own calorie goal in place of the target, which is the week's average.
+    private var dayTargets: Targets {
+        var out = targets
+        out.kcal = goal
+        return out
+    }
     private var remaining: Double { goal - day.consumed.kcal }
 
     var body: some View {
@@ -94,8 +100,8 @@ struct DiaryView: View {
                 dateStepper
                 equation
                 NavigationLink("Nutrition") { 
-                    DayNutritionView(consumed: day.consumed, targets: targets, foods: day.logs.map(\.total),
-                                     limits: mineralLimits, conditionIds: conditionIds)
+                    DayNutritionView(consumed: day.consumed, targets: dayTargets, foods: day.logs.map(\.total),
+                                     limits: mineralLimits, conditionIds: conditionIds, userId: userId, subject: subject, date: date)
                 }.disabled(!day.loaded)
             } footer: {
                 if readOnly { Text("Days follow this phone's time zone, which may differ from the patient's.") }
@@ -165,7 +171,7 @@ struct DiaryView: View {
 
     private var equation: some View {
         HStack {
-            term(targets.kcal, "Goal")
+            term(goal - AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day), "Goal")
             Text("−")
             term(day.loaded ? day.consumed.kcal : nil, "Food")
             Text("+")
@@ -191,7 +197,12 @@ struct DiaryView: View {
         let rows = day.logs.filter { $0.meal == meal }
         let kcal = rows.reduce(0) { $0 + $1.total.kcal }
         let carbs = rows.reduce(0) { $0 + $1.total.carbsG }
+        let split = (subject ?? app.profile)?.goalSettings.mealSplit
         return Section {
+            if let split {
+                MealGoalLine(eaten: rows.map(\.total).sum(), goal: split.goal(for: meal, dayKcal: goal, dayCarbsG: targets.carbsG),
+                             loaded: day.loaded, carbsIncomplete: rows.contains { $0.total.carbsLookMissing })
+            }
             ForEach(rows) { entry($0) }
             if !readOnly, selection == nil {
                 Button("Add Food") { addTarget = AddTarget(meal: meal) }
