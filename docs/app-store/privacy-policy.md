@@ -107,6 +107,8 @@ Some things are outside your account, so deleting it doesn't remove them:
 - **Apple Health** keeps what the app wrote there. You can delete it in the Health app.
 - **Progress photos** never leave your iPhone. We don't receive them, and they aren't in the phone's backups. Deleting your account on that iPhone deletes them. If you delete your account from another phone, they stay on the first one until you delete the app there.
 - **Widgets** keep today's calories and a few nutrient totals on your iPhone. Lock Screen widgets show calories only. The app removes them when you sign out.
+- **Offline copy:** so the app works without a connection, a patient's iPhone keeps their profile, recent diary, recent food searches and barcodes, and entries that haven't synced. The files are protected while the phone is locked with a passcode, aren't in backups, and are removed when you sign out. Nothing about patients is kept on doctors' phones.
+- **Import and export:** an import reads only the file you choose, on your iPhone, and saves its entries to your diary. Exported files contain health data; once you share them, we can't protect them.
 - **Your iPhone** keeps a few app settings, including Apple Health sync markers labeled with your account ID, until you delete the app.
 - **Files a doctor saved** while they had access stay with that doctor.
 - **Technical records** are kept until Supabase's logs expire. Sign-in records, which can include your name and email address, may stay in our database after that. Email us to have yours removed.
