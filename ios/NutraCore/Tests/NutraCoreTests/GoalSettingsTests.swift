@@ -100,4 +100,19 @@ final class GoalSettingsTests: XCTestCase {
     t.set(\.kcal, to: 0)
     XCTAssertEqual(t.percent(.protein), 0)
   }
+
+  /// The widget knows the goal of a day the app hasn't seen yet.
+  func testTheWidgetUsesEachWeekdaysGoal() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let sunday = Date(timeIntervalSince1970: 1_793_491_200 + 12 * 3600)  // 1 November 2026
+    let goals = DayGoals(target: 2000, higher: HigherDays(days: [2], extraKcal: 300), minimumKcal: 1200)
+    let snapshot = WidgetSnapshot(owner: UUID(), day: sunday, foods: [Nutrients(kcal: 500)], exerciseKcal: 100,
+                                  plan: IntakePlan(targets: .defaults, sex: .female), goals: goals, calendar: calendar)
+    XCTAssertEqual(snapshot.calories?.goal, goals.kcal(on: sunday, calendar: calendar) + 100)
+    let saved = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(snapshot))
+    let monday = sunday.addingTimeInterval(86_400)
+    XCTAssertEqual(WidgetContent(saved, at: monday, calendar: calendar), .newDay(goalKcal: goals.kcal(on: monday, calendar: calendar)))
+    XCTAssertGreaterThan(goals.kcal(on: monday, calendar: calendar), goals.kcal(on: sunday, calendar: calendar))
+  }
 }

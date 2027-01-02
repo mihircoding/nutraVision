@@ -40,10 +40,12 @@ public enum DashboardCard: String, CaseIterable, Sendable, Identifiable {
     if uses.symptoms || has("ibs", "ibd", "celiac", "eoe") { out.append(.symptoms) }
     out.append(.nutrients)
     if uses.mealGoals { out.append(.meals) }
-    if uses.fluidLimit || has("ckd", "heart_disease", "liver") { out.append(.fluids) }
+    let fluidsFirst = uses.fluidLimit || has("ckd", "heart_disease", "liver")
+    if fluidsFirst { out.append(.fluids) }
     if has("bodybuilding", "endurance") { out.append(.activity) }
     // Weight is a doctor's matter in pregnancy; the card can still be added.
     if !has("pregnancy") { out.append(.weight) }
+    if !fluidsFirst { out.append(.fluids) }
     return out
   }
 

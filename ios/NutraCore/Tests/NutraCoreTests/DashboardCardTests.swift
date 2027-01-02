@@ -3,10 +3,10 @@ import XCTest
 
 final class DashboardCardTests: XCTestCase {
   func testTheDefaultIsShortAndFollowsTheConditions() {
-    XCTAssertEqual(DashboardCard.recommended(conditions: ["general"]), [.checkIn, .nutrients, .weight])
-    XCTAssertEqual(DashboardCard.recommended(conditions: ["t2_diabetes"]), [.checkIn, .vitals, .nutrients, .weight])
+    XCTAssertEqual(DashboardCard.recommended(conditions: ["general"]), [.checkIn, .nutrients, .weight, .fluids])
+    XCTAssertEqual(DashboardCard.recommended(conditions: ["t2_diabetes"]), [.checkIn, .vitals, .nutrients, .weight, .fluids])
     XCTAssertEqual(DashboardCard.recommended(conditions: ["ckd"]), [.checkIn, .vitals, .nutrients, .fluids, .weight])
-    XCTAssertEqual(DashboardCard.recommended(conditions: ["ibs"]), [.checkIn, .symptoms, .nutrients, .weight])
+    XCTAssertEqual(DashboardCard.recommended(conditions: ["ibs"]), [.checkIn, .symptoms, .nutrients, .weight, .fluids])
     XCTAssertFalse(DashboardCard.recommended(conditions: ["pregnancy"]).contains(.weight))
     for condition in ConditionCatalog.all {
       let cards = DashboardCard.recommended(conditions: [condition.id])
@@ -19,7 +19,7 @@ final class DashboardCardTests: XCTestCase {
     var uses = DashboardCard.Uses()
     uses.vitals = true
     uses.mealGoals = true
-    XCTAssertEqual(DashboardCard.recommended(conditions: [], uses: uses), [.checkIn, .vitals, .nutrients, .meals, .weight])
+    XCTAssertEqual(DashboardCard.recommended(conditions: [], uses: uses), [.checkIn, .vitals, .nutrients, .meals, .weight, .fluids])
   }
 
   func testOwnChoice() {

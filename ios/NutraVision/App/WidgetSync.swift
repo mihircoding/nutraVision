@@ -35,7 +35,7 @@ struct WidgetSync: ViewModifier {
             let plan = IntakePlan(targets: app.targets, mineralLimits: profile.mineralLimits, conditions: profile.conditions,
                                   sex: profile.sex)
             return .ready(WidgetSnapshot(owner: profile.id, day: today.date, foods: today.logs.map(\.total),
-                                         exerciseKcal: app.goalKcal(for: today) - app.targets.kcal, plan: plan))
+                                         exerciseKcal: app.countedExerciseKcal(for: today), plan: plan, goals: profile.dayGoals))
         }
     }
 }
