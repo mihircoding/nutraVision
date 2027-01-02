@@ -11,7 +11,7 @@ struct PrivacyView: View {
                 item("person.crop.circle", "Your account",
                      "Name, email and whether you're a patient or a doctor. Doctors also give a specialty and license number, and can turn on two-step sign-in.")
                 item("fork.knife", "Your profile and diary",
-                     "Birth date, sex, height, activity level, goal weight, foods, servings, drinks, workouts, weigh-ins, body measurements, fasts, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
+                     "Birth date, sex, height, activity level, goal weight, foods, favorites, saved meals and recipes, servings, drinks, workouts, weigh-ins, body measurements, fasts, blood pressure and blood sugar readings, symptom diary, health conditions, targets and diet plans.")
                 item("externaldrive", "Where it's kept",
                      "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
             }

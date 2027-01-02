@@ -9,6 +9,7 @@ struct PlusSheet: View {
     @State private var showMenu = false
     @State private var showBarcode = false
     @State private var showSearch = false
+    @State private var showMeals = false
     @State private var showExercise = false
     @State private var showWeight = false
     @State private var showQuickAdd = false
@@ -53,6 +54,7 @@ struct PlusSheet: View {
                 Button { showMenu = true } label: { Label("Menu scan", systemImage: "menucard") }
                 Button { showBarcode = true } label: { Label("Barcode", systemImage: "barcode.viewfinder") }
                 Button { showSearch = true } label: { Label("Search food", systemImage: "magnifyingglass") }
+                Button { showMeals = true } label: { Label("My meals & recipes", systemImage: "takeoutbag.and.cup.and.straw") }
                 Button { showQuickAdd = true } label: { Label("Quick add calories", systemImage: "bolt") }
                 Button { showExercise = true } label: { Label("Log exercise", systemImage: "figure.run") }
                 Button { showWeight = true } label: { Label("Log weight", systemImage: "scalemass") }
@@ -74,6 +76,12 @@ struct PlusSheet: View {
             }
             .sheet(isPresented: $showSearch) {
                 AddFoodView(meal: meal, date: Date())
+            }
+            .sheet(isPresented: $showMeals) {
+                NavigationStack {
+                    SavedMealsView()
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showMeals = false } } }
+                }
             }
             .sheet(isPresented: $showExercise) {
                 LogExerciseView(date: Date()) { dismiss() }
