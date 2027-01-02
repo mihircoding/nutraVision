@@ -109,7 +109,7 @@ jobs:
           xcrun simctl io "$SIM_UDID" screenshot ../screenshots/03-dark-mode.png
           set +x
           echo "===== app console ====="; cat ../screenshots/app-console.log
-          if xcrun simctl spawn "$SIM_UDID" launchctl list | grep -q "com.nutravision.app"; then
+          if xcrun simctl spawn "$SIM_UDID" launchctl list | grep -qF "UIKitApplication:com.nutravision.app["; then  # not its widgets
             echo "App is still running."
           else
             echo "::error::NutraVision is not running (it crashed or exited)."; exit 1

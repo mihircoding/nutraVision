@@ -26,6 +26,29 @@
 10. **Run** on a physical iPhone (the camera and microphone need real hardware) with iOS 17.2 or later.
     The app is iPhone-only and portrait-only.
 
+## Widgets and Siri
+
+The widgets are a small second app inside the app. Both ids follow your bundle id, so there is nothing to choose:
+
+| What | Id |
+|---|---|
+| Widgets | `<bundle id>.widget` |
+| App Group, the folder they share with the app | `group.<bundle id>` |
+
+Xcode's automatic signing normally registers both the first time you run `scripts/install-on-iphone.sh` or
+`scripts/release-to-app-store.sh`. In App Store Connect you still create one app, for the bundle id only. If signing fails with an
+error about an App Group or a profile, do this once at developer.apple.com/account > **Identifiers**:
+
+1. Choose **App Groups** in the menu at the top right, then **+**, and add `group.<bundle id>`.
+2. Choose **App IDs**. Open `<bundle id>`, tick **App Groups** > **Configure**, choose the group and save. HealthKit stays ticked.
+3. Do the same for `<bundle id>.widget`. If it isn't there, add it with **+** > App IDs > App > Explicit.
+4. Run the script again.
+
+Without the group the app still works, but the widgets only say "Open NutraVision". The release script refuses such a build.
+
+Siri needs no setup or extra permission in Apple's portal. The app saves today's totals for the widgets (`ios/NutraCore`,
+`WidgetSnapshot`) and replaces them on sign-out; the widgets never use the network.
+
 ## Verify
 
 ```
