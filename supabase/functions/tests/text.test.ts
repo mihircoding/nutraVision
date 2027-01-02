@@ -83,6 +83,18 @@ test("a fooled model's claims, links and absurd numbers don't reach the app", ()
   assert.throws(() => fooled({ estimate: { kcal: 5 } }), /estimate/);
 });
 
+test("impossible estimates are limited for photos and typed meals, and a negative mineral is unknown, not 0", async () => {
+  const wrong = { kcal: -5, protein_g: 9999, carbs_g: 9999, fat_g: 9999, sat_fat_g: 9999, sodium_mg: 99_999, fiber_g: 9999, sugar_g: 9999, potassium_mg: -1, phosphorus_mg: 300 };
+  const limited = { kcal: 5000, protein_g: 400, carbs_g: 600, fat_g: 400, sat_fat_g: 200, sodium_mg: 20_000, fiber_g: 100, sugar_g: 400, phosphorus_mg: 300 };
+  const reply = answer([{ ...eggs, estimate: wrong }]);
+  for (const res of [await photo({}, [], reply), await describe("eggs", { reply })]) {
+    assert.deepEqual((await res.json()).items[0].nutrients, limited);  // kcal: what the rest adds up to, limited
+  }
+  const none = Object.fromEntries(Object.keys(estimate).map((k) => [k, -5]));
+  const zero = parseClaudeFood(answer([{ ...eggs, estimate: none }])).items[0].estimate;
+  assert.ok(Object.values(zero).every((v) => v === 0));
+});
+
 test("an answer can't cause hundreds of USDA lookups, and says when it was cut", async () => {
   let lookups = 0;
   const counting = (async () => { lookups++; return new Response('{"foods":[]}'); }) as unknown as typeof fetch;
@@ -158,8 +170,10 @@ test("a menu scan takes no note", async () => {
 test("the prompts ask for hidden fat once, and promise nothing about accuracy", () => {
   for (const prompt of [SYSTEM_PROMPT, TEXT_PROMPT]) {
     assert.match(prompt, /cooking oil, butter, dressing/);
+    assert.match(prompt, /probably made or served with/);
     assert.match(prompt, /Count that fat once/);
     assert.match(prompt, /Never say that a food is safe/);
     assert.doesNotMatch(prompt, /accura|percent|%/i);
   }
+  assert.match(SYSTEM_PROMPT, /don't estimate low/);
 });

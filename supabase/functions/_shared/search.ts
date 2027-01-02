@@ -36,10 +36,13 @@ export async function handleFoodSearch(
     } else {
       // Either database can be down or over its limit; the other may still know the product.
       let failure: unknown;
+      // USDA pads some codes with zeros, up to 14 digits.
+      const bare = (code: string) => code.replace(/^0+/, "");
+      const wanted = new Set(variants.map(bare).filter(Boolean));
       try {
         for (const v of variants) {
           const foods = await searchFdc(v, ["Branded"], fdcKey, fetchFn, 10) as (FdcFood & { gtinUpc?: string })[];
-          const hit = foods.find((f) => f.gtinUpc && variants.includes(f.gtinUpc));
+          const hit = foods.find((f) => f.gtinUpc && wanted.has(bare(f.gtinUpc.trim())));
           if (hit) { items = [fdcFoodToItem(hit)]; break; }
         }
       } catch (e) { failure = e; }
