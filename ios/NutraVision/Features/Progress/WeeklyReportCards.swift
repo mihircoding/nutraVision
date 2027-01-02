@@ -53,7 +53,8 @@ struct WeeklyReportCards: View {
                 ReportLine(name: count.nutrient == .calories ? "Calories near the goal" : "\(count.nutrient.title) within the limit",
                            value: "\(count.met) of \(count.of)")
             }
-            Text("Out of the days with food logged. Near the goal means within 10% of it, above or below.")
+            Text("Out of the days with food logged. Near the goal means within 10% of it, above or below."
+                 + (plan.dayGoals?.varies == true ? " Each weekday is held to its own goal." : ""))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

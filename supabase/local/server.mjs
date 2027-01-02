@@ -3,8 +3,8 @@
 //   node supabase/local/server.mjs [--port 54321] [--cert cert.pem --key key.pem]
 //
 // The parts that hold NutraVision's own logic are real: every migration, the row-level security rules, the seed and
-// demo data (on PGlite, a real Postgres), and the food-search, analyze-food and
-// analyze-menu handlers. Imitated: Supabase Auth and PostgREST (only what the app uses), the USDA food database and
+// demo data (on PGlite, a real Postgres), and the food-search, analyze-food,
+// analyze-text and analyze-menu handlers. Imitated: Supabase Auth and PostgREST (only what the app uses), the USDA food database and
 // Claude. Data lives in memory and is gone at exit.
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -13,7 +13,8 @@ import https from 'node:https';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { handleAnalyzeFood } from '../functions/_shared/analyze.ts';
+import { handleAnalyzeFood, handleAnalyzeText } from '../functions/_shared/analyze.ts';
+import { parseClaudeFood } from '../functions/_shared/claude.ts';
 import { handleAnalyzeMenu, parseMenu } from '../functions/_shared/menu.ts';
 import { claimScanVia } from '../functions/_shared/quota.ts';
 import { handleFoodSearch } from '../functions/_shared/search.ts';
@@ -303,13 +304,31 @@ const FOODS = [
   foodNutrients: per100.map((value, n) => ({ nutrientId: NUTRIENT_IDS[n], value })),
 }));
 
-const PHOTO = {
+const aiFood = (name, fdc_query, grams, values = [150, 4, 27, 2, 0.5, 5, 4, 1, 160, 180], confidence = 'high') => ({
+  name, fdc_query, grams, cooking_method: 'none', confidence,
+  estimate: Object.fromEntries(['kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sodium_mg', 'fiber_g', 'sugar_g',
+    'potassium_mg', 'phosphorus_mg'].map((key, i) => [key, values[i]])),
+});
+const BUTTER = aiFood('Butter', 'Butter', 14, [100, 0.1, 0, 11.4, 7.2, 90, 0, 0, 3, 3], 'low');
+
+/** The test photo; a note that mentions butter adds some. */
+const photoOf = (note) => ({
   is_food: true, notes: 'Oatmeal with banana.', package: null,
-  items: [['Oatmeal', 'Oatmeal, cooked', 234], ['Banana', 'Bananas, raw', 118]].map(([name, fdc_query, grams]) => ({
-    name, fdc_query, grams, cooking_method: 'none', confidence: 'high',
-    estimate: { kcal: 150, protein_g: 4, carbs_g: 27, fat_g: 2, sat_fat_g: 0.5, sodium_mg: 5, fiber_g: 4, sugar_g: 1, potassium_mg: 160, phosphorus_mg: 180 },
-  })),
+  items: [aiFood('Oatmeal', 'Oatmeal, cooked', 234), aiFood('Banana', 'Bananas, raw', 118), ...(/butter/i.test(note ?? '') ? [BUTTER] : [])],
+});
+
+/** The foods a typed meal can hold; any other text is not food. None but the banana is in FOODS. */
+const DESCRIBED = {
+  egg: aiFood('Eggs', 'Egg', 100, [143, 12.6, 0.7, 9.5, 3.1, 142, 0, 0.4, 138, 198]),
+  toast: aiFood('Toast', 'Toast', 30, [82, 2.7, 15, 1, 0.2, 150, 0.8, 1.6, 40, 35]),
+  butter: BUTTER,
+  coffee: aiFood('Coffee with milk', 'Coffee, latte', 240, [20, 1.2, 1.6, 1, 0.6, 18, 0, 1.6, 160, 30], 'medium'),
+  banana: aiFood('Banana', 'Bananas, raw', 118),
 };
+function mealOf(text) {
+  const items = Object.keys(DESCRIBED).filter((word) => text.toLowerCase().includes(word)).map((word) => DESCRIBED[word]);
+  return parseClaudeFood(JSON.stringify({ is_food: items.length > 0, notes: '', package: null, items }));
+}
 
 const MENU = {
   is_menu: true, restaurant: 'Test Kitchen', more_dishes: true,
@@ -352,7 +371,10 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     if (url.pathname === '/functions/v1/food-search') return handleFoodSearch(req, { fdcKey: 'local', fetchFn: foodDatabase });
     const claimScan = claimScanVia(url.origin, ANON_KEY, (target, options) => handle(new Request(target, options)));
     if (url.pathname === '/functions/v1/analyze-food') {
-      return handleAnalyzeFood(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async () => PHOTO, claimScan });
+      return handleAnalyzeFood(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async (_image, _type, _signal, note) => photoOf(note), claimScan });
+    }
+    if (url.pathname === '/functions/v1/analyze-text') {
+      return handleAnalyzeText(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async (text) => mealOf(text), claimScan });
     }
     if (url.pathname === '/functions/v1/analyze-menu') {
       return handleAnalyzeMenu(req, { callClaude: async () => parseMenu(JSON.stringify(MENU)), claimScan });

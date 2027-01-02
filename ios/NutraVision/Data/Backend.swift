@@ -111,6 +111,7 @@ final class Backend {
         try await run { try await client.rpc("delete_my_account").execute() }
         isSigningOut = true
         if let deletedId { ProgressPhotoStore.forget(userId: deletedId) }
+        if let deletedId { DashboardLayout.forget(deletedId) }
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
@@ -178,7 +179,7 @@ final class Backend {
 
     /// A person's rows with `from <= column < to`, oldest first (ties by id so pages never overlap or skip).
     func allRows<Row: Decodable & Sendable>(_ table: String, by column: String, userId: UUID,
-                                            from: Date, to: Date) async throws -> [Row] {
+                                            from: any PostgrestFilterValue, to: any PostgrestFilterValue) async throws -> [Row] {
         try await run { () async throws -> [Row] in
             var all: [Row] = []
             while true {

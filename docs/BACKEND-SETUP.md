@@ -7,9 +7,9 @@ As of this date it is up to date:
 
 | Piece | State |
 |---|---|
-| Database | Migrations 0001 to 0008 applied. 0009 to 0012 are waiting for you ([TEST-ON-MAC.md](TEST-ON-MAC.md), step 3). The security self-check (`supabase/tests/rls_check.sql`) passes on it. |
+| Database | Migrations 0001 to 0008 applied. 0009 to 0016 are waiting for you ([TEST-ON-MAC.md](TEST-ON-MAC.md), step 3). The security self-check (`supabase/tests/rls_check.sql`) passes on it. |
 | Demo data | 4 demo accounts, vitals and the symptom diary loaded, history moved up to today |
-| Server functions | `food-search` and `analyze-food` deployed from this branch (with the daily AI-scan quota). `analyze-menu` (menu scan) is waiting for you: run the deploy command below |
+| Server functions | `food-search` and `analyze-food` deployed from this branch (with the daily AI-scan quota). `analyze-menu` (menu scan) and `analyze-text` (describe a meal) are waiting for you: run the deploy command below |
 | App | `ios/Config.local.xcconfig` points at it (git-ignored) |
 | Anthropic key | Set. Photo scans need credit on that account |
 | USDA key | **Missing: you add it (below)** |
@@ -68,7 +68,7 @@ logged in.
 **Redeploy the functions** after editing anything in `supabase/functions/`:
 
 ```bash
-~/.local/supabase-cli/supabase functions deploy food-search analyze-food analyze-menu --remote="$REF" --use-api
+~/.local/supabase-cli/supabase functions deploy food-search analyze-food analyze-menu analyze-text --remote="$REF" --use-api
 ```
 
 **A new migration file** (`supabase/migrations/0010_...sql`): apply it, then rerun the self-check. The
@@ -91,7 +91,7 @@ Only if you ever need a fresh project:
 
 1. Create the project in the dashboard. Turn off **Authentication > Sign In / Providers > Email > Confirm
    email**.
-2. In order, run every file in `supabase/migrations/` (0001 to 0012), then `seed.sql`, `demo_vitals.sql`,
+2. In order, run every file in `supabase/migrations/` (0001 to 0016), then `seed.sql`, `demo_vitals.sql`,
    `demo_symptoms.sql`, then `tests/rls_check.sql`. Use the `db query ... -f` command above with the new ref.
 3. Deploy the functions and set the keys (above).
 4. Point the app at it:

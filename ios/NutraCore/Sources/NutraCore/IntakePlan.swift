@@ -7,6 +7,8 @@ public struct IntakePlan: Equatable, Sendable {
     public var conditions: [String]
     /// Averages under this are never presented as a success.
     public var minimumKcal: Double
+    /// Calorie goals that differ by weekday; nil when each day's is `targets.kcal`, the average.
+    public var dayGoals: DayGoals?
 
     /// `doctorKcal` is a calorie target set by the person's doctor, who may have a reason to go below the usual minimum.
     public init(targets: Targets, mineralLimits: MineralLimits = .none, conditions: [String] = [], sex: Sex,
@@ -55,11 +57,16 @@ public struct IntakePlan: Equatable, Sendable {
     }
 
     /// Whether one day met the target; nil without a target or when no food that day lists the nutrient.
-    public func isMet(_ nutrient: TrendNutrient, by total: Nutrients, exerciseKcal: Double = 0) -> Bool? {
+    /// `day` is which one, for a calorie goal that differs by weekday.
+    public func isMet(_ nutrient: TrendNutrient, by total: Nutrients, exerciseKcal: Double = 0, on day: Date? = nil,
+                      calendar: Calendar = .current) -> Bool? {
         guard let target = target(nutrient), let value = nutrient.value(in: total) else { return nil }
         switch aim(nutrient) {
         case .goal:
-            if nutrient == .calories { return DayStatus.classify(kcal: value, goal: target + exerciseKcal) == .near }
+            if nutrient == .calories {
+                let goal = day.flatMap { dayGoals?.kcal(on: $0, calendar: calendar) } ?? target
+                return DayStatus.classify(kcal: value, goal: goal + exerciseKcal) == .near
+            }
             return abs(value - target) <= target * 0.2
         case .atLeast: return value >= target * 0.9
         case .limit: return value <= target

@@ -33,7 +33,7 @@ struct ExportDataView: View {
                 .disabled(working || app.profile == nil)
                 if let error { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
             } footer: {
-                Text("You get one CSV file each for food, weight, exercise, readings with symptoms and drinks, body measurements and fasts. They open in any spreadsheet. Files without entries are left out, and photos aren't included.")
+                Text("You get one CSV file each for food, weight, exercise, readings with symptoms and drinks, body measurements, fasts, meal plans, and your favorites, saved meals and recipes. They open in any spreadsheet. Files without entries are left out, and photos aren't included.")
             }
             if !DiarySync.shared.changes.isEmpty {
                 Section {
@@ -69,6 +69,8 @@ struct ExportDataView: View {
                     try await DiaryExport.readingsFileIfAny(for: profile, days: days),
                     try await DiaryExport.measurementsFile(for: profile, days: days),
                     try await DiaryExport.fastsFile(for: profile, days: days),
+                    try await DiaryExport.planFile(for: profile, days: days),
+                    try await DiaryExport.savedFoodsFile(for: profile),
                 ]
                 let urls = found.compactMap { $0 }
                 guard DiarySync.shared.isConnected else { throw URLError(.networkConnectionLost) }  // parts would be from the copy

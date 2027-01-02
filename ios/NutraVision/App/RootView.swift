@@ -71,14 +71,6 @@ private struct LoadingView: View {
     /// Signing out clears the session on the device first, so it works offline; only telling the
     /// server waits on the network, and a failure there doesn't matter once the user is signed out.
     private var signOutButton: some View {
-        Button("Sign out", role: .destructive) {
-            Task {
-                do {
-                    try await Backend.shared.signOut()
-                } catch {
-                    if app.phase == .loading { app.banner = error.localizedDescription }
-                }
-            }
-        }
+        SignOutButton { if app.phase == .loading { app.banner = $0 } }
     }
 }

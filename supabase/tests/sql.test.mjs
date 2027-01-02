@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
@@ -11,7 +11,9 @@ test('schema, RLS and functions', async () => {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(sql('./auth_stub.sql'));
   await db.exec(sql('../migrations/0001_init.sql'));
-  for (const m of MIGRATIONS) await db.exec(sql('../migrations/' + m + '.sql'));
+  // Every migration there is, so the check also covers the newest tables.
+  const all = readdirSync(new URL('../migrations/', import.meta.url)).filter((f) => f.endsWith('.sql') && !f.startsWith('0001')).sort();
+  for (const f of all) await db.exec(sql('../migrations/' + f));
   await db.exec(sql('./rls_check.sql'));
 });
 

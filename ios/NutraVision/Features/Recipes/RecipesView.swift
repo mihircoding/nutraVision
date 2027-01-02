@@ -79,6 +79,11 @@ struct RecipesView: View {
         .navigationTitle("Recipes")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: "Recipe or ingredient")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { MealPlannerView() } label: { Label("Meal planner", systemImage: "calendar") }
+            }
+        }
     }
 
     private var dietMenu: some View {

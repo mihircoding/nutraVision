@@ -15,7 +15,7 @@
 6. **Secrets and functions:**
    ```
    supabase secrets set ANTHROPIC_API_KEY=... FDC_API_KEY=...
-   supabase functions deploy food-search analyze-food analyze-menu
+   supabase functions deploy food-search analyze-food analyze-menu analyze-text
    ```
 7. **App config.** Put the project URL, anon key (Project Settings > API) and your signing team in the
    git-ignored `ios/Config.local.xcconfig`:

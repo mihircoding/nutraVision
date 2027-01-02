@@ -33,18 +33,22 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
   public var calories: CaloriesToday?
   /// The goal before exercise: what tomorrow starts with.
   public var baseGoalKcal: Double?
+  /// That goal for each weekday, Sunday first, when they differ.
+  public var weekdayGoals: [Double]?
   public var lines: [Line] = []
 
   /// Any state without totals.
   public init(_ account: Account) { self.account = account }
 
-  public init(owner: UUID, day: Date, foods: [Nutrients], exerciseKcal: Double, plan: IntakePlan, calendar: Calendar = .current) {
+  public init(owner: UUID, day: Date, foods: [Nutrients], exerciseKcal: Double, plan: IntakePlan, goals: DayGoals? = nil,
+              calendar: Calendar = .current) {
     let total = foods.sum()
     account = .patient
     self.owner = owner
     self.day = DayKey.key(for: day, calendar: calendar)
-    calories = CaloriesToday(eaten: total.kcal, goal: plan.targets.kcal + exerciseKcal)
+    calories = CaloriesToday(eaten: total.kcal, goal: (goals?.kcal(on: day, calendar: calendar) ?? plan.targets.kcal) + exerciseKcal)
     baseGoalKcal = plan.targets.kcal
+    weekdayGoals = goals?.byWeekday
     lines = Self.nutrients(for: plan).compactMap { nutrient in
       plan.target(nutrient).map { target in
         Line(nutrient: nutrient, eaten: nutrient.value(in: total) ?? 0, target: target, isLimit: plan.aim(nutrient) == .limit,
@@ -91,7 +95,10 @@ public enum WidgetContent: Equatable, Sendable {
     case .doctor: self = .doctor
     case .patient:
       guard let calories = snapshot.calories, let goal = snapshot.baseGoalKcal else { self = .unknown; return }
-      self = snapshot.day == DayKey.key(for: date, calendar: calendar) ? .today(calories, snapshot.lines) : .newDay(goalKcal: goal)
+      guard snapshot.day != DayKey.key(for: date, calendar: calendar) else { self = .today(calories, snapshot.lines); return }
+      let weekday = calendar.component(.weekday, from: date) - 1
+      let goals = snapshot.weekdayGoals ?? []
+      self = .newDay(goalKcal: goals.indices.contains(weekday) ? goals[weekday] : goal)
     }
   }
 

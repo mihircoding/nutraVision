@@ -11,6 +11,7 @@ struct RecipeDetailView: View {
     @State private var saving = false
     @State private var error: String?
     @State private var addedTo: Meal?
+    @State private var planning = false
 
     init(recipe: HomeRecipe) {
         self.recipe = recipe
@@ -54,6 +55,12 @@ struct RecipeDetailView: View {
         }
         .navigationTitle("Recipe")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Add to plan", systemImage: "calendar.badge.plus") { planning = true }
+            }
+        }
+        .sheet(isPresented: $planning) { AddToPlanSheet(dish: PlannableDish(recipe)) }
     }
 
     private var ingredients: some View {

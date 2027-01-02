@@ -90,11 +90,11 @@ struct FoodResults: Codable {
     }
 }
 
-/// A profile as stored on the iPhone: `ProfileRow` itself leaves out the columns that the server won't accept.
+/// A profile as stored on the iPhone: `ProfileRow` itself leaves out the columns that a save must not send.
 struct StoredProfile: Codable {
     let profile: ProfileRow
 
-    private enum Extra: String, CodingKey { case role, email }
+    private enum Extra: String, CodingKey { case role, email, goalSettings = "goal_settings" }
 
     init(_ profile: ProfileRow) { self.profile = profile }
 
@@ -105,6 +105,7 @@ struct StoredProfile: Codable {
         var c = encoder.container(keyedBy: Extra.self)
         try c.encode(profile.role, forKey: .role)
         try c.encode(profile.email, forKey: .email)
+        if profile.backendHasGoalSettings { try c.encode(profile.goalSettings, forKey: .goalSettings) }
     }
 }
 

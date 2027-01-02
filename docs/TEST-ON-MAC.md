@@ -155,7 +155,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    calories, missing sodium isn't pointed out, and short barcodes such as those on soda cans aren't found:
 
    ```bash
-   npx supabase functions deploy food-search analyze-food analyze-menu --remote=fhuqvjediuhpjzflskgo --use-api --yes
+   npx supabase functions deploy food-search analyze-food analyze-menu analyze-text --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
    Then add the new database rule: a verified doctor who changes their name, specialty or license number has to be checked again.
@@ -179,11 +179,15 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
    ```
 
-   And the community. Without it the app says the community isn't available yet. Reports in it need a daily look:
-   [COMMUNITY.md](COMMUNITY.md).
+   And the newest features: the community, favorites and saved meals, the meal planner, fasting, water goals and body measurements, and goals by weekday or meal.
+   Until each has run, the app says that feature isn't available yet. Reports in the community need a daily look: [COMMUNITY.md](COMMUNITY.md).
 
    ```bash
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0012_community.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0013_saved_meals.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0014_meal_planner.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0015_fasting_water_measurements.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0016_goal_settings.sql
    ```
 
 ## Meta glasses (optional)

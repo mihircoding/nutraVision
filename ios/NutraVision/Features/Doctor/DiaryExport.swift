@@ -109,6 +109,39 @@ enum DiaryExport {
         return try write(CSV.document(header: header, rows: rows), patient: patient, marker: fastsMarker)
     }
 
+    /// What was planned in those days and for the year ahead. Nil when nothing was, or before migration 0014.
+    static func planFile(for patient: ProfileRow, days: Int) async throws -> URL? {
+        let (from, end) = period(days)
+        let last = Calendar.current.date(byAdding: .year, value: 1, to: end) ?? end
+        let found: [MealPlanEntry] = try await ifAvailable {
+            try await Backend.shared.allRows("meal_plan_entries", by: "day", userId: patient.id, from: DayKey.key(for: from), to: DayKey.key(for: last))
+        }
+        guard !found.isEmpty else { return nil }
+        let rows = found.map { p in
+            [p.day, p.meal.title, CSV.text(p.name), number(p.servings, 2), p.nutrition.map { number($0.kcal, 0) } ?? "", p.eaten ? "yes" : "no"]
+        }
+        return try write(CSV.document(header: ["date", "meal", "food", "servings", "kcal", "eaten"], rows: rows), patient: patient, marker: planMarker)
+    }
+
+    /// Favorites, saved meals and own recipes, one row per food in them. Nil when there are none, or before migration 0013.
+    static func savedFoodsFile(for patient: ProfileRow) async throws -> URL? {
+        let favorites = try await ifAvailable { try await Backend.shared.favoriteFoods() }
+        let meals = try await ifAvailable { try await Backend.shared.savedMeals() }
+        func cells(_ food: SavedFood) -> [String] {
+            let n = food.total
+            return [CSV.text(food.name), CSV.text(food.brand ?? ""), CSV.text(food.servingDesc), number(food.servings, 2), number(n.kcal, 0),
+                    number(n.proteinG, 1), number(n.carbsG, 1), number(n.fatG, 1), number(n.sodiumMg, 0), number(n.fiberG, 1)]
+        }
+        var rows = favorites.map { ["favorite", "", ""] + cells($0.food) }
+        for meal in meals {
+            rows += meal.items.map { [meal.kind.rawValue, CSV.text(meal.name), number(meal.servings, 2)] + cells($0) }
+        }
+        guard !rows.isEmpty else { return nil }
+        let header = ["kind", "meal_or_recipe", "makes_servings", "food", "brand", "serving", "servings", "kcal", "protein_g", "carbs_g",
+                      "fat_g", "sodium_mg", "fiber_g"]
+        return try write(CSV.document(header: header, rows: rows), patient: patient, marker: savedFoodsMarker)
+    }
+
     private static func ifAvailable<Row>(_ fetch: () async throws -> [Row]) async throws -> [Row] {
         do { return try await fetch() } catch BackendError.notAvailable { return [] }
     }
@@ -149,12 +182,15 @@ enum DiaryExport {
     private static let workoutsMarker = "-workouts-"
     private static let measurementsMarker = "-measurements-"
     private static let fastsMarker = "-fasts-"
+    private static let planMarker = "-meal-plan-"
+    private static let savedFoodsMarker = "-saved-foods-"
 
     /// Deletes exported files, so copies of health data don't stay on the phone.
     static func removeFiles() {
         let folder = FileManager.default.temporaryDirectory
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        let markers = [foodMarker, readingsMarker, summaryMarker, weightsMarker, workoutsMarker, measurementsMarker, fastsMarker]
+        let markers = [foodMarker, readingsMarker, summaryMarker, weightsMarker, workoutsMarker, measurementsMarker, fastsMarker, planMarker,
+                       savedFoodsMarker]
         for file in files where ["csv", "pdf"].contains(file.pathExtension)
             && markers.contains(where: { file.lastPathComponent.contains($0) }) {
             try? FileManager.default.removeItem(at: file)

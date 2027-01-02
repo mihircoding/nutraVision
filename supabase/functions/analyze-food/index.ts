@@ -1,12 +1,12 @@
 import Anthropic from "npm:@anthropic-ai/sdk@0.137.0";
-import { OUTPUT_SCHEMA, SYSTEM_PROMPT, parseClaudeFood } from "../_shared/claude.ts";
+import { OUTPUT_SCHEMA, PHOTO_QUESTION, SYSTEM_PROMPT, parseClaudeFood } from "../_shared/claude.ts";
 import { handleAnalyzeFood } from "../_shared/analyze.ts";
 import { claimScanVia } from "../_shared/quota.ts";
 import { claudeCaller, noApiKey, withTimeLimit, type PhotoQuestion } from "../_shared/vision.ts";
 import type { ClaudeFood } from "../_shared/claude.ts";
 
 const FOOD: PhotoQuestion<ClaudeFood> = {
-  system: SYSTEM_PROMPT, question: "Identify the food in this photo.",
+  system: SYSTEM_PROMPT, question: PHOTO_QUESTION,
   schema: OUTPUT_SCHEMA, maxTokens: 16000, parse: parseClaudeFood,
 };
 

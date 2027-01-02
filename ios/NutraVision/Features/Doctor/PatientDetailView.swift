@@ -353,6 +353,9 @@ private struct PatientPlanHistory: View {
             }
             Section {
                 Text(numbers((current ?? patient).targets))
+                if let higher = (current ?? patient).higherDaysText {
+                    Text("\(higher), with the same average over the week").font(.footnote).foregroundStyle(.secondary)
+                }
             } header: {
                 Text("Current targets")
             } footer: {

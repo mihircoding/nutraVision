@@ -55,7 +55,7 @@
 	<string>Understand voice commands like 'scan this'. If your iPhone can't do this itself, the audio is sent to Apple.</string>
 
 	<key>NSCameraUsageDescription</key>
-	<string>Scan barcodes, photograph food, and take progress photos that stay on this iPhone. If you agree to AI photo scans, food photos are sent to an AI service to identify the food.</string>
+	<string>Scan barcodes, read nutrition labels, photograph food, and take progress photos that stay on this iPhone. If you agree to AI photo scans, food photos are sent to an AI service to identify the food.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock your progress photos, if you choose to lock them.</string>
 	<key>NSHealthShareUsageDescription</key>

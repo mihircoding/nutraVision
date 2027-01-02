@@ -3,8 +3,10 @@ import SwiftUI
 
 extension ProfileRow {
     var intakePlan: IntakePlan {
-        IntakePlan(targets: targets, mineralLimits: mineralLimits, conditions: conditions, sex: sex,
-                   doctorKcal: targetsSource == .doctor ? targets.kcal : nil)
+        var plan = IntakePlan(targets: targets, mineralLimits: mineralLimits, conditions: conditions, sex: sex,
+                              doctorKcal: targetsSource == .doctor ? targets.kcal : nil)
+        plan.dayGoals = dayGoals
+        return plan
     }
 
     /// The pace the calorie target works toward; an automatic one can be held back for safety.

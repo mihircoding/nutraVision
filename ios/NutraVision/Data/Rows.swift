@@ -48,6 +48,10 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     /// Set when this comes from the copy on this iPhone: the server's profile as it was then. `AppModel.saveProfile` works
     /// out from it what was changed, so an old copy never overwrites a doctor's newer targets.
     var savedCopy: Data?
+    /// Goals by weekday and per meal. Saved on their own (`changeGoalSettings`), never with the profile.
+    var goalSettings = GoalSettings()
+    /// False on a backend without migration 0016.
+    var backendHasGoalSettings = false
 
     var mineralLimits: MineralLimits { MineralLimits(potassiumMg: potassiumLimitMg, phosphorusMg: phosphorusLimitMg) }
 
@@ -87,6 +91,7 @@ struct ProfileRow: Codable, Identifiable, Equatable {
         case fluidLimitMl = "fluid_limit_ml"
         case potassiumLimitMg = "potassium_limit_mg"
         case phosphorusLimitMg = "phosphorus_limit_mg"
+        case goalSettings = "goal_settings"
     }
 }
 
@@ -118,6 +123,9 @@ extension ProfileRow {
         potassiumLimitMg = try c.decodeIfPresent(Double.self, forKey: .potassiumLimitMg)
         phosphorusLimitMg = try c.decodeIfPresent(Double.self, forKey: .phosphorusLimitMg)
         backendHasMinerals = c.contains(.potassiumLimitMg)
+        // Lenient: settings this version can't read must not keep the profile from loading.
+        goalSettings = ((try? c.decodeIfPresent(GoalSettings.self, forKey: .goalSettings)) ?? nil) ?? GoalSettings()
+        backendHasGoalSettings = c.contains(.goalSettings)
     }
 
     /// Every editable column, nil as null. `role`, `email` and `verified_at` are never sent: a trigger rejects changing them.
