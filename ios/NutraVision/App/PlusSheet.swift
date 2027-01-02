@@ -7,6 +7,8 @@ struct PlusSheet: View {
     @State private var glassesMode: GlassesSource?
     @State private var showPhoto = false
     @State private var showMenu = false
+    @State private var showDescribe = false
+    @State private var showLabel = false
     @State private var showBarcode = false
     @State private var showSearch = false
     @State private var showMeals = false
@@ -51,6 +53,8 @@ struct PlusSheet: View {
                 Button { glassesMode = .phone } label: { Label("Hands-free scan", systemImage: "mic.fill") }
                 #endif
                 Button { showPhoto = true } label: { Label("Photo scan", systemImage: "camera") }
+                Button { showDescribe = true } label: { Label("Describe a meal", systemImage: "text.bubble") }
+                Button { showLabel = true } label: { Label("Scan a nutrition label", systemImage: "doc.text.viewfinder") }
                 Button { showMenu = true } label: { Label("Menu scan", systemImage: "menucard") }
                 Button { showBarcode = true } label: { Label("Barcode", systemImage: "barcode.viewfinder") }
                 Button { showSearch = true } label: { Label("Search food", systemImage: "magnifyingglass") }
@@ -67,6 +71,12 @@ struct PlusSheet: View {
             }
             .sheet(isPresented: $showPhoto) {
                 PhotoScanSheet(meal: meal, date: Date(), onLogged: { dismiss() })
+            }
+            .sheet(isPresented: $showDescribe) {
+                DescribeMealSheet(meal: meal, date: Date(), onLogged: { dismiss() })
+            }
+            .sheet(isPresented: $showLabel) {
+                LabelScanSheet(meal: meal, date: Date(), onLogged: { dismiss() })
             }
             .sheet(isPresented: $showMenu) {
                 MenuScanSheet(meal: meal, date: Date(), onLogged: { dismiss() })

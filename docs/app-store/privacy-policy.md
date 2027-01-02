@@ -27,7 +27,7 @@ Only to run the app:
 - to show your diary and your progress against your targets
 - to calculate recommended targets from your birth date, sex, height, weight, activity level, goal and conditions
 - to check foods against your conditions
-- to identify the food in your photos
+- to identify the food in your photos and descriptions
 - to look for foods that were often followed by symptoms
 - to point out readings and patterns to you and the doctors you've accepted
 - to send account emails, such as password resets
@@ -45,8 +45,8 @@ We don't sell your data or use it for advertising.
 - **Us.** We run the database, so we can access what's in it, for example to check a doctor's license number.
 - **Service providers** that process data for us:
   - **Supabase** hosts the database, our server functions and sign-in.
-  - **Anthropic** analyzes photos of food and menus.
-  - **USDA FoodData Central** and **Open Food Facts** answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo. They never receive your account, your diary or your IP address.
+  - **Anthropic** analyzes photos of food and menus, and meal descriptions you type.
+  - **USDA FoodData Central** and **Open Food Facts** answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo or description. They never receive your account, your diary or your IP address.
 
 If you're a doctor, patients you send a request to can see your name, email address, specialty and license number.
 
@@ -58,7 +58,11 @@ When you scan food with the camera or choose a photo, a reduced copy of the phot
 
 Menu scan works the same way: a reduced copy of your photo of a restaurant menu goes to Claude to read the dishes and estimate their nutrition. How each dish fits your conditions and daily targets is worked out on your iPhone, and isn't sent to Anthropic.
 
-Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.
+If you describe a meal in words, or add a note to a photo, that text takes the same route, without your name, diary or health details. Please leave those out of what you type. We don't store the text. Food names recognized in it are looked up in USDA FoodData Central.
+
+Nutrition labels you scan are read on your iPhone. That photo isn't sent anywhere.
+
+Under Anthropic's commercial terms, it doesn't use these photos and texts to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.
 
 The app asks for your consent before your first scan after you sign in. You can say no, or stop scanning at any time, and log food by search or barcode instead.
 
@@ -85,7 +89,7 @@ Reminders for meals and readings are optional. They're scheduled on your iPhone,
 
 ## Withdrawing consent
 
-- **AI photo scans:** turn off **Allow AI photo scans** in More › Privacy & data. Signing out also clears your consent, so the app asks again.
+- **AI food recognition:** turn off **Allow AI food recognition** in More › Privacy & data. Signing out also clears your consent, so the app asks again.
 - **Apple Health:** turn access off in the Health app under Sharing.
 - **A doctor's access:** revoke it in Care Team.
 - **Everything:** delete your account in the app. If you can't sign in, email us and we'll delete it.

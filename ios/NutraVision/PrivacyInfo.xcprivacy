@@ -60,7 +60,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Photos of food and menus sent for AI recognition (analyze-food, analyze-menu); not kept. -->
+		<!-- Photos of food and menus sent for AI recognition (analyze-food, analyze-menu); not kept. Typed descriptions (analyze-text) are user content, below. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>

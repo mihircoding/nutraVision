@@ -21,7 +21,7 @@ SwiftUI (iOS 17.2+), Swift Charts, HealthKit, XcodeGen; Supabase (Auth, Postgres
 ## Repo layout
 
 - `ios/` - SwiftUI app (`NutraVision`), `NutraCore` Swift package, XcodeGen `project.yml`
-- `supabase/` - migrations, seed, SQL tests, Edge Functions (`food-search`, `analyze-food`, `analyze-menu`)
+- `supabase/` - migrations, seed, SQL tests, Edge Functions (`food-search`, `analyze-food`, `analyze-menu`, `analyze-text`)
 - `docs/` - setup guide and design spec / plan
 - `app/` - earlier Android prototype, not part of NutraVision
 - tests: `npm test` at the root (Node + PGlite)

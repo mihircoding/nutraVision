@@ -155,7 +155,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    calories, missing sodium isn't pointed out, and short barcodes such as those on soda cans aren't found:
 
    ```bash
-   npx supabase functions deploy food-search analyze-food analyze-menu --remote=fhuqvjediuhpjzflskgo --use-api --yes
+   npx supabase functions deploy food-search analyze-food analyze-menu analyze-text --remote=fhuqvjediuhpjzflskgo --use-api --yes
    ```
 
    Then add the new database rule: a verified doctor who changes their name, specialty or license number has to be checked again.

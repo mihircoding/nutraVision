@@ -42,6 +42,8 @@ struct AddFoodView: View {
     @State private var retryTick = 0
     @State private var showBarcode = false
     @State private var showPhoto = false
+    @State private var showDescribe = false
+    @State private var showLabel = false
     @State private var scanned: Entry?
     @State private var lookingUp = false
     /// Set while the visible error came from a barcode lookup, so Retry repeats that lookup.
@@ -91,6 +93,15 @@ struct AddFoodView: View {
                     }
                     Button { showBarcode = true } label: { Image(systemName: "barcode.viewfinder") }
                         .accessibilityLabel("Scan barcode")
+                    if !picksOnly {
+                        Menu {
+                            Button("Describe a meal", systemImage: "text.bubble") { showDescribe = true }
+                            Button("Scan a nutrition label", systemImage: "doc.text.viewfinder") { showLabel = true }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel("More ways to add")
+                    }
                 }
             }
             .task(id: "\(segment.rawValue)|\(filtersHere ? "" : query)|\(retryTick)") { await load() }
@@ -99,6 +110,12 @@ struct AddFoodView: View {
             }
             .sheet(isPresented: $showPhoto) {
                 PhotoScanSheet(meal: meal, date: date, onLogged: { dismiss() })
+            }
+            .sheet(isPresented: $showDescribe) {
+                DescribeMealSheet(meal: meal, date: date, onLogged: { dismiss() })
+            }
+            .sheet(isPresented: $showLabel) {
+                LabelScanSheet(meal: meal, date: date, onLogged: { dismiss() })
             }
             .sheet(item: $scanned) { entry in
                 NavigationStack {

@@ -26,8 +26,8 @@ struct PrivacyView: View {
                      "NutraVision has no ads, no tracking and no third-party analytics.")
             }
             Section("When data leaves the app") {
-                item("sparkles", "Food photos",
-                     "Photo scans are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save the photo, and Anthropic normally deletes it within 30 days.")
+                item("sparkles", "Food photos and descriptions",
+                     "Photo scans, and what you type to describe a meal or a photo, are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save them, and Anthropic normally deletes them within 30 days. Nutrition labels are read on your iPhone.")
                 item("magnifyingglass", "Food search and barcodes",
                      "The words or barcode go through our server to USDA FoodData Central and Open Food Facts, without your name or account.")
                 item("mic", "Voice commands",
@@ -38,9 +38,9 @@ struct PrivacyView: View {
                      "If you add a NutraVision widget, today's calories and a few nutrient totals are kept on your iPhone for it. Lock Screen widgets show calories only. They are removed when you sign out.")
             }
             Section("Your choices") {
-                // Turning it on happens on the consent screen, which explains where the photo goes.
+                // Turning it on happens on the consent screen, which explains where photos and descriptions go.
                 if aiConsent {
-                    Toggle("Allow AI photo scans", isOn: $aiConsent).tint(Theme.accent)
+                    Toggle("Allow AI food recognition", isOn: $aiConsent).tint(Theme.accent)
                 }
                 item("trash", "Delete your account",
                      "More › Delete account permanently removes your account and its data. Server logs expire later; see the privacy policy.")

@@ -38,7 +38,7 @@
       <li>to show your diary and your progress against your targets</li>
       <li>to calculate recommended targets from your birth date, sex, height, weight, activity level, goal and conditions</li>
       <li>to check foods against your conditions</li>
-      <li>to identify the food in your photos</li>
+      <li>to identify the food in your photos and descriptions</li>
       <li>to look for foods that were often followed by symptoms</li>
       <li>to point out readings and patterns to you and the doctors you've accepted</li>
       <li>to send account emails, such as password resets</li>
@@ -57,8 +57,8 @@
       <li><strong>Service providers</strong> that process data for us:
         <ul>
           <li><strong>Supabase</strong> hosts the database, our server functions and sign-in.</li>
-          <li><strong>Anthropic</strong> analyzes photos of food and menus.</li>
-          <li><strong>USDA FoodData Central</strong> and <strong>Open Food Facts</strong> answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo. They never receive your account, your diary or your IP address.</li>
+          <li><strong>Anthropic</strong> analyzes photos of food and menus, and meal descriptions you type.</li>
+          <li><strong>USDA FoodData Central</strong> and <strong>Open Food Facts</strong> answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo or description. They never receive your account, your diary or your IP address.</li>
         </ul>
       </li>
     </ul>
@@ -68,7 +68,9 @@
     <h2>AI food recognition</h2>
     <p>When you scan food with the camera or choose a photo, a reduced copy of the photo goes through our server to Claude, an AI model made by Anthropic, to identify the food and estimate portions. The copy carries no location or other camera details, and your name, diary and health details aren't sent with it. We don't store the photo.</p>
     <p>Menu scan works the same way: a reduced copy of your photo of a restaurant menu goes to Claude to read the dishes and estimate their nutrition. How each dish fits your conditions and daily targets is worked out on your iPhone, and isn't sent to Anthropic.</p>
-    <p>Under Anthropic's commercial terms, it doesn't use these photos to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.</p>
+    <p>If you describe a meal in words, or add a note to a photo, that text takes the same route, without your name, diary or health details. Please leave those out of what you type. We don't store the text. Food names recognized in it are looked up in USDA FoodData Central.</p>
+    <p>Nutrition labels you scan are read on your iPhone. That photo isn't sent anywhere.</p>
+    <p>Under Anthropic's commercial terms, it doesn't use these photos and texts to train its models by default. Its published policy is to delete them within 30 days, unless they're flagged for breaking its usage policy, in which case it can keep them for up to 2 years, or the law requires longer.</p>
     <p>The app asks for your consent before your first scan after you sign in. You can say no, or stop scanning at any time, and log food by search or barcode instead.</p>
 
     <h2>Camera, microphone and speech</h2>
@@ -92,7 +94,7 @@
 
     <h2>Withdrawing consent</h2>
     <ul>
-      <li><strong>AI photo scans:</strong> turn off <strong>Allow AI photo scans</strong> in More › Privacy &amp; data. Signing out also clears your consent, so the app asks again.</li>
+      <li><strong>AI food recognition:</strong> turn off <strong>Allow AI food recognition</strong> in More › Privacy &amp; data. Signing out also clears your consent, so the app asks again.</li>
       <li><strong>Apple Health:</strong> turn access off in the Health app under Sharing.</li>
       <li><strong>A doctor's access:</strong> revoke it in Care Team.</li>
       <li><strong>Everything:</strong> delete your account in the app. If you can't sign in, email us and we'll delete it.</li>
