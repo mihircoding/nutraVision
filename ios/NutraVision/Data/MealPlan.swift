@@ -4,8 +4,7 @@ import Supabase
 
 // The weekly meal planner (migration 0014). Only the person who made a plan can read it.
 
-/// Anything that can go in the plan: today the app's recipes, later a person's own recipes or saved meals.
-/// To add those, build one of these and show `AddToPlanSheet`, or list them in `PlanPickerView`.
+/// Anything that can go in the plan: the app's recipes, a person's own recipes and saved meals, or something typed in.
 struct PlannableDish: Equatable {
     var name: String
     /// What it is, such as "recipe:<id>" or "saved_meal:<uuid>"; goes to the diary's `source_ref` too. Nil = typed in.

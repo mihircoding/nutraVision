@@ -94,8 +94,9 @@ struct MealEntry: Identifiable, Equatable {
             // The database has no source of its own for a typed meal: like a menu dish, it's saved as an AI scan.
             return FoodLogRow(analyzed: item, userId: userId, date: date, meal: meal, source: .photoAI, scanId: scanId)
         }
-        // The user's own foods come with their row id.
-        let source: FoodSource = UUID(uuidString: food.sourceRef) == nil ? .search : .manual
+        // The user's own foods come with their row id, and their recipes with a reference to it.
+        let own = UUID(uuidString: food.sourceRef) != nil || SavedMealRow.id(ofRef: food.sourceRef) != nil
+        let source: FoodSource = own ? .manual : .search
         return FoodLogRow(item: food, userId: userId, date: date, meal: meal, servings: servings * item.grams / base.grams, source: source)
     }
 }
