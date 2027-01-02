@@ -61,6 +61,14 @@ final class WeekPlannerTests: XCTestCase {
         }
     }
 
+    func testADayWithAHigherGoalGetsMore() {
+        var days = week
+        days[2].goalKcal = 2400
+        let result = WeekPlanner(plan: intake(["general"])).fill(days, seed: 1)
+        XCTAssertEqual(total(result.picks, 2).kcal, 2400, accuracy: 2400 * 0.12)
+        XCTAssertLessThan(total(result.picks, 3).kcal, 2250)
+    }
+
     func testVarietyAndLeftovers() {
         for seed in UInt64(1)...4 {
             let result = WeekPlanner(plan: intake(["general"])).fill(week, seed: seed)

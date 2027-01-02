@@ -9,10 +9,11 @@ struct DayNutritionView: View {
     let foods: [Nutrients]
     let limits: MineralLimits
     let conditionIds: [String]
-    let userId: UUID
+    /// Whose diary the foods come from; nil for a plan, which isn't in the diary yet.
+    var userId: UUID?
     /// A patient's profile when a doctor reads their diary.
-    let subject: ProfileRow?
-    let date: Date
+    var subject: ProfileRow?
+    var date = Date()
     @AppStorage(MacroDisplay.netCarbsKey) private var netCarbs = false
 
     private var rows: [(name: String, value: Double, target: Double, unit: String, isLimit: Bool)] {
@@ -43,11 +44,13 @@ struct DayNutritionView: View {
                 .padding(.vertical, 2)
             }
             Section { LabeledContent("Sugar", value: "\(Int(consumed.sugarG.rounded())) g") }
-            Section("Which foods it came from") {
-                let counted = limits.counted(conditionIds: conditionIds).compactMap { TrendNutrient(rawValue: $0.rawValue) }
-                ForEach([.protein, .carbs, .fat, .satFat, .sodium, .fiber, .sugar] + counted) { nutrient in
-                    NavigationLink(nutrient.title) {
-                        NutrientDetailView(nutrient: nutrient, userId: userId, subject: subject, date: date)
+            if let userId {
+                Section("Which foods it came from") {
+                    let counted = limits.counted(conditionIds: conditionIds).compactMap { TrendNutrient(rawValue: $0.rawValue) }
+                    ForEach([.protein, .carbs, .fat, .satFat, .sodium, .fiber, .sugar] + counted) { nutrient in
+                        NavigationLink(nutrient.title) {
+                            NutrientDetailView(nutrient: nutrient, userId: userId, subject: subject, date: date)
+                        }
                     }
                 }
             }

@@ -100,7 +100,8 @@ struct PlanMyWeekView: View {
         working = true
         defer { working = false }
         error = nil
-        let days = model.daysToFill(meals, today: app.today)
+        var days = model.daysToFill(meals, today: app.today)
+        for i in days.indices { days[i].goalKcal = app.profile?.goalKcal(on: model.week.days[days[i].index]) }
         guard days.contains(where: { !$0.open.isEmpty }) else {
             error = "There are no empty meals left to fill this week."
             return

@@ -7,7 +7,7 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 ## What we collect
 
 - **Account:** your name, email address, password (stored hashed by our sign-in provider, Supabase) and whether you're a patient or a doctor. Doctors also give a specialty and license number.
-- **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight and daily targets.
+- **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight, daily targets, and goals by weekday or meal.
 - **Your diary:** foods and servings, nutrition, custom foods, favorite foods, saved meals and recipes, planned meals, drinks, fluid, potassium and phosphorus limits, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins, body measurements, fasts, water goal and drink sizes, and diet plans.
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
 - **Who viewed your records:** when a doctor you've accepted sees you in their patient list, opens your records or saves a copy in the app, we record their name, what they did and when. You can see this in Care Team.

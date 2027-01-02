@@ -103,6 +103,7 @@ final class Backend {
         let deletedId = userId
         try await run { try await client.rpc("delete_my_account").execute() }
         if let deletedId { ProgressPhotoStore.forget(userId: deletedId) }
+        if let deletedId { DashboardLayout.forget(deletedId) }
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }

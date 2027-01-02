@@ -86,6 +86,7 @@ struct VisitReport {
         async let weightRows = Backend.shared.weights(userId: patient.id, from: from, to: today.end)
         async let symptomRows = Backend.shared.symptoms(userId: patient.id, from: from, to: today.end)
         async let fluidRows = Backend.shared.fluids(userId: patient.id, from: from, to: today.start)
+        async let workoutRows = profile.addExerciseKcal ? Backend.shared.workouts(userId: patient.id, from: from, to: today.start) : []
         async let foodRows = Backend.shared.foodLogs(userId: patient.id, from: from, to: today.start)
 
         var input = VisitSummary.Input(days: days, targets: profile.targets)
@@ -101,6 +102,14 @@ struct VisitReport {
         input.fluidDays = drinks.values.map { day in day.reduce(0) { $0 + $1.ml } }
         let foods = Dictionary(grouping: try await foodRows, by: { DayKey.key(for: $0.loggedAt) })
         input.foodDays = foods.values.map { day in day.map(\.total).sum() }
+        let burned = Dictionary(grouping: try await workoutRows, by: { DayKey.key(for: $0.startedAt) })
+            .mapValues { $0.reduce(0) { $0 + $1.kcal } }
+        let goals = profile.dayGoals
+        if goals.varies || !burned.isEmpty, !foods.isEmpty {
+            input.foodGoals = foods.map { key, rows in
+                profile.goalKcal(on: rows[0].loggedAt, exerciseKcal: burned[key] ?? 0, goals: goals)
+            }
+        }
         input.fluidLimitMl = profile.fluidLimitMl
         input.mineralLimits = profile.mineralLimits
 

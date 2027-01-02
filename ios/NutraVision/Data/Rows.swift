@@ -45,6 +45,10 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     var phosphorusLimitMg: Double?
     /// False on a backend without migration 0010: then the limits, and foods' potassium and phosphorus, are never sent.
     var backendHasMinerals = true
+    /// Goals by weekday and per meal. Saved on their own (`changeGoalSettings`), never with the profile.
+    var goalSettings = GoalSettings()
+    /// False on a backend without migration 0016.
+    var backendHasGoalSettings = false
 
     var mineralLimits: MineralLimits { MineralLimits(potassiumMg: potassiumLimitMg, phosphorusMg: phosphorusLimitMg) }
 
@@ -84,6 +88,7 @@ struct ProfileRow: Codable, Identifiable, Equatable {
         case fluidLimitMl = "fluid_limit_ml"
         case potassiumLimitMg = "potassium_limit_mg"
         case phosphorusLimitMg = "phosphorus_limit_mg"
+        case goalSettings = "goal_settings"
     }
 }
 
@@ -115,6 +120,9 @@ extension ProfileRow {
         potassiumLimitMg = try c.decodeIfPresent(Double.self, forKey: .potassiumLimitMg)
         phosphorusLimitMg = try c.decodeIfPresent(Double.self, forKey: .phosphorusLimitMg)
         backendHasMinerals = c.contains(.potassiumLimitMg)
+        // Lenient: settings this version can't read must not keep the profile from loading.
+        goalSettings = ((try? c.decodeIfPresent(GoalSettings.self, forKey: .goalSettings)) ?? nil) ?? GoalSettings()
+        backendHasGoalSettings = c.contains(.goalSettings)
     }
 
     /// Every editable column, nil as null. `role`, `email` and `verified_at` are never sent: a trigger rejects changing them.

@@ -38,6 +38,8 @@ private struct PatientWeek: Sendable {
     let fluids: [FluidLogRow]
     let symptoms: [SymptomLogRow]
     let weights: [WeightLogRow]
+    /// Only fetched when exercise raises the patient's goal.
+    let workouts: [WorkoutRow]
 }
 
 @Observable
@@ -65,7 +67,7 @@ final class PatientsModel {
                 ?? .localDefault
             // All patients' weeks at once rather than one request after another.
             let weekByPatient = try await withThrowingTaskGroup(of: (UUID, PatientWeek).self) { group in
-                for id in profiles.map(\.id) {
+                for (id, addsExercise) in profiles.map({ ($0.id, $0.addExerciseKcal) }) {
                     group.addTask {
                         let week = PatientWeek(
                             logs: try await Backend.shared.foodLogs(userId: id, from: from, to: end),
@@ -73,7 +75,8 @@ final class PatientsModel {
                             vitals: try await Backend.shared.vitals(userId: id, from: from, to: end),
                             fluids: try await Backend.shared.fluids(userId: id, from: from, to: end),
                             symptoms: try await Backend.shared.symptoms(userId: id, from: from, to: end),
-                            weights: try await Backend.shared.weights(userId: id, from: weightsFrom, to: end))
+                            weights: try await Backend.shared.weights(userId: id, from: weightsFrom, to: end),
+                            workouts: addsExercise ? try await Backend.shared.workouts(userId: id, from: from, to: end) : [])
                         return (id, week)
                     }
                 }
@@ -83,13 +86,19 @@ final class PatientsModel {
             }
             var result: [PatientSummary] = []
             for profile in profiles.sorted(by: { $0.fullName < $1.fullName }) {
-                let week = weekByPatient[profile.id] ?? PatientWeek(logs: [], vitals: [], fluids: [], symptoms: [], weights: [])
+                let week = weekByPatient[profile.id] ?? PatientWeek(logs: [], vitals: [], fluids: [], symptoms: [], weights: [], workouts: [])
                 let logs = week.logs
                 let byDay = Dictionary(grouping: logs, by: { DayKey.key(for: $0.loggedAt) })
-                let totals: [Nutrients] = byDay.sorted { $0.key < $1.key }.map { $0.value.map(\.total).sum() }
+                let loggedDays = byDay.sorted { $0.key < $1.key }
+                let totals: [Nutrients] = loggedDays.map { $0.value.map(\.total).sum() }
+                let burned = Dictionary(grouping: week.workouts, by: { DayKey.key(for: $0.startedAt) })
+                    .mapValues { $0.reduce(0) { $0 + $1.kcal } }
+                let dayGoals = profile.dayGoals
+                let goals: [Double] = loggedDays.map { key, rows in
+                    profile.goalKcal(on: rows[0].loggedAt, exerciseKcal: burned[key] ?? 0, goals: dayGoals)
+                }
                 let fluidDays = Dictionary(grouping: week.fluids, by: { DayKey.key(for: $0.loggedAt) })
                     .sorted { $0.key < $1.key }.map { $0.value.reduce(0) { $0 + $1.ml } }
-                // ponytail: goal ignores exercise here (list view); the diary shows the exact figure.
                 let symptomFlags: [DoctorFlag] = SymptomFlags.flags(entries: week.symptoms.map(\.entry), days: 7)
                 let gain = RapidWeightGain.find(in: week.weights.map(\.weighIn), conditions: profile.conditions, now: Date())
                 let loss = RapidWeightLoss.find(in: week.weights.map(\.weighIn), now: Date())
@@ -101,7 +110,7 @@ final class PatientsModel {
                     fluidDays: fluidDays, fluidLimitMl: profile.fluidLimitMl, pregnant: profile.isPregnant)
                     + symptomFlags
                     + PatientFlags.flags(days: totals, targets: profile.targets, dailyGoalKcal: profile.targets.kcal,
-                                         mineralLimits: profile.mineralLimits)
+                                         goals: goals, mineralLimits: profile.mineralLimits)
                 let todayKcal: Double? = byDay[todayKey].map { $0.map(\.total).sum().kcal }
                 let earlier: [Double] = byDay.filter { $0.key != todayKey }.map { $0.value.map(\.total).sum().kcal }
                 let average: Double? = earlier.isEmpty ? nil : earlier.reduce(0, +) / Double(earlier.count)

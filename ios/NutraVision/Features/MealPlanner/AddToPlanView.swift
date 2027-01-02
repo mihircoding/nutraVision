@@ -71,7 +71,7 @@ struct AddToPlanForm: View {
     /// Against the targets but not today's diary: it is for another day.
     private func alone(_ recipe: HomeRecipe) -> Verdict {
         HealthVerdict.evaluate(name: recipe.title, item: recipe.perServing.scaled(by: servings), targets: app.targets,
-                               dailyGoalKcal: app.targets.kcal, consumed: .zero, conditionIds: app.profile?.conditions ?? [],
+                               dailyGoalKcal: app.profile?.goalKcal(on: day) ?? app.targets.kcal, consumed: .zero, conditionIds: app.profile?.conditions ?? [],
                                mineralLimits: app.profile?.mineralLimits ?? .none)
     }
 

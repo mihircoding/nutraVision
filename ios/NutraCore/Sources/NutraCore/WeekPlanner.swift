@@ -13,6 +13,8 @@ public struct WeekPlanner: Sendable {
         public var covered: Set<Meal>
         /// Meals to fill, in order.
         public var open: [Meal]
+        /// This day's calorie goal, when it differs from the daily target.
+        public var goalKcal: Double?
 
         public init(index: Int, known: Nutrients = .zero, covered: Set<Meal> = [], open: [Meal] = Meal.allCases) {
             self.index = index
@@ -105,14 +107,14 @@ public struct WeekPlanner: Sendable {
                 all.append(PlannedFood(recipe: option.recipe, day: day.index, meal: meal, servings: option.portion))
             }
             let total = found.compactMap { $0?.kcal }.reduce(day.known.kcal, +)
-            if total < goalKcal * (1 - day.reserved) * 0.85 { light.append(day.index) }
+            if total < goalKcal(day) * (1 - day.reserved) * 0.85 { light.append(day.index) }
         }
         return Result(picks: picks, gaps: gaps, lightDays: light,
                       notes: notes(days, picks: picks, gaps: gaps, light: light, week: all))
     }
 
     /// Never aims lower than the least the app suggests, whatever was typed as a target.
-    public var goalKcal: Double { max(plan.targets.kcal, plan.minimumKcal) }
+    private func goalKcal(_ day: Day) -> Double { max(day.goalKcal ?? plan.targets.kcal, plan.minimumKcal) }
 
     // MARK: One day
 
@@ -166,15 +168,16 @@ public struct WeekPlanner: Sendable {
                 .sorted { ($0.cost, $0.option.recipe.id, $0.option.portion) < ($1.cost, $1.option.recipe.id, $1.option.portion) }
         }
         let room = room(on: day)
-        let aim = goalKcal * (1 - day.reserved) - day.known.kcal
+        let goal = goalKcal(day)
+        let aim = goal * (1 - day.reserved) - day.known.kcal
         // The best few recipes per meal are enough on most days. When they leave a gap, look at every recipe: if
         // a full day within the limits exists at all, it also exists with single servings.
         let shares = day.open.map { Self.mainShares[$0] ?? 0.1 }
-        let short = zip(scored, shares).map { shortlist($0, kcal: aim * $1 / shares.reduce(0, +)) }
-        var search = DaySearch(options: short, aim: aim, goal: goalKcal, room: room)
+        let short = zip(scored, shares).map { shortlist($0, kcal: aim * $1 / shares.reduce(0, +), goal: goal) }
+        var search = DaySearch(options: short, aim: aim, goal: goal, room: room)
         search.run()
         if search.best.contains(where: { $0 == nil }) {
-            var wide = DaySearch(options: scored.map { $0.filter { $0.option.portion == 1 } }, aim: aim, goal: goalKcal, room: room)
+            var wide = DaySearch(options: scored.map { $0.filter { $0.option.portion == 1 } }, aim: aim, goal: goal, room: room)
             wide.run()
             if wide.bestCost < search.bestCost { search = wide }
         }
@@ -182,8 +185,8 @@ public struct WeekPlanner: Sendable {
     }
 
     /// Recipes worth trying for a meal of about `kcal`.
-    private func shortlist(_ scored: [Scored], kcal: Double) -> [Scored] {
-        func misfit(_ item: Scored) -> Double { item.cost + abs(item.option.kcal - kcal) / goalKcal * 6 }
+    private func shortlist(_ scored: [Scored], kcal: Double, goal: Double) -> [Scored] {
+        func misfit(_ item: Scored) -> Double { item.cost + abs(item.option.kcal - kcal) / goal * 6 }
         var ids: [String] = []
         for item in scored.map({ ($0, misfit($0)) }).sorted(by: { $0.1 < $1.1 }).map(\.0) where !ids.contains(item.option.recipe.id) {
             ids.append(item.option.recipe.id)

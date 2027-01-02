@@ -79,7 +79,7 @@ struct CaloriesLeftIntent: AppIntent {
         let day = DayModel(userId: profile.id, date: Date())
         try await SiriProblem.explaining { try await day.load() }
         guard day.loaded else { throw SiriProblem(text: "Today's diary didn't load. Please try again.") }
-        let goal = AppModel.goalKcal(targets: profile.targets, addExerciseKcal: profile.addExerciseKcal, day: day)
+        let goal = AppModel.goalKcal(profile: profile, day: day)
         let text = CaloriesToday(eaten: day.consumed.kcal, goal: goal).spoken
         return .result(dialog: "\(text)")
     }

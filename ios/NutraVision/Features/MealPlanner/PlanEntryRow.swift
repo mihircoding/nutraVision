@@ -79,19 +79,25 @@ enum PlanText {
 /// What a day's plan adds up to, and which of the person's limits it goes over.
 struct PlanDayTotals: View {
     let entries: [MealPlanEntry]
+    let date: Date
 
     @Environment(AppModel.self) private var app
 
     private var foods: [Nutrients] { entries.compactMap(\.nutrition) }
+    private var targets: Targets {
+        var targets = app.targets
+        targets.kcal = app.profile?.goalKcal(on: date) ?? targets.kcal
+        return targets
+    }
 
     var body: some View {
         let total = foods.sum()
         NavigationLink {
-            DayNutritionView(consumed: total, targets: app.targets, foods: foods,
+            DayNutritionView(consumed: total, targets: targets, foods: foods,
                              limits: app.profile?.mineralLimits ?? .none, conditionIds: app.profile?.conditions ?? [])
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Planned: \(Int(total.kcal.rounded())) of \(Int(app.targets.kcal.rounded())) kcal").font(.subheadline.weight(.semibold))
+                Text("Planned: \(Int(total.kcal.rounded())) of \(Int(targets.kcal.rounded())) kcal").font(.subheadline.weight(.semibold))
                 ForEach(over(total), id: \.self) { Text($0).font(.footnote).foregroundStyle(Theme.bad) }
                 let unknown = entries.count - foods.count
                 if unknown > 0 {

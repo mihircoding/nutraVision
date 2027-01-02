@@ -120,7 +120,7 @@ struct MealPlannerView: View {
                     }
                 }
             }
-            if !entries.isEmpty { PlanDayTotals(entries: entries) }
+            if !entries.isEmpty { PlanDayTotals(entries: entries, date: date) }
         } header: {
             HStack {
                 Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) + (day == model.todayIndex ? " · Today" : ""))

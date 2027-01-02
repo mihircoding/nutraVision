@@ -47,18 +47,16 @@ final class AppModel {
         Self.countedExerciseKcal(addExerciseKcal: profile?.addExerciseKcal == true, day: day)
     }
 
-    /// The one goal definition: kcal target plus that day's counted exercise.
-    func goalKcal(for day: DayModel?) -> Double {
-        Self.goalKcal(targets: targets, addExerciseKcal: profile?.addExerciseKcal == true, day: day)
-    }
+    /// The goal of `day` (today when nil): see `ProfileRow.goalKcal(on:exerciseKcal:)`, the one definition.
+    func goalKcal(for day: DayModel?) -> Double { Self.goalKcal(profile: profile, day: day) }
 
     static func countedExerciseKcal(addExerciseKcal: Bool, day: DayModel?) -> Double {
         addExerciseKcal ? (day?.exerciseKcal ?? 0) : 0
     }
 
     /// Also used for a patient's profile in the doctor's read-only diary.
-    static func goalKcal(targets: Targets, addExerciseKcal: Bool, day: DayModel?) -> Double {
-        targets.kcal + countedExerciseKcal(addExerciseKcal: addExerciseKcal, day: day)
+    static func goalKcal(profile: ProfileRow?, day: DayModel?) -> Double {
+        profile?.goalKcal(on: day?.date ?? Date(), exerciseKcal: day?.exerciseKcal ?? 0) ?? Targets.defaults.kcal
     }
 
     /// Follows the auth state for the app's lifetime; call once from the root view's `.task`.

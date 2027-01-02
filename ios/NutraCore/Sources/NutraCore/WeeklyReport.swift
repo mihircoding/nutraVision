@@ -84,7 +84,7 @@ public struct WeeklyReport: Equatable, Sendable {
         var burned: [Date: Double] = [:]
         if addsExercise { for w in workouts { burned[calendar.startOfDay(for: w.at), default: 0] += w.kcal } }
         func count(_ nutrient: TrendNutrient, in days: [LoggedDay]) -> DayCount? {
-            let met = days.compactMap { plan.isMet(nutrient, by: $0.total, exerciseKcal: burned[$0.day] ?? 0) }
+            let met = days.compactMap { plan.isMet(nutrient, by: $0.total, exerciseKcal: burned[$0.day] ?? 0, on: $0.day, calendar: calendar) }
             return met.isEmpty ? nil : DayCount(nutrient: nutrient, met: met.filter { $0 }.count, of: met.count)
         }
         counts = !enough ? [] : plan.nutrients
