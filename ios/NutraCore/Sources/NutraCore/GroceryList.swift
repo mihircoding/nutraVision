@@ -29,47 +29,37 @@ enum ShopSize: Sendable {
 }
 
 public struct GroceryItem: Identifiable, Equatable, Sendable {
-    /// `RecipeFood.fdcId`
+    /// The USDA id, or a number made from the name for a food without one.
     public let id: Int
     public let name: String
     public let aisle: Aisle
-    /// What the recipes use.
+    /// What the recipes use. Milliliters or servings for an own food that is measured in those.
     public let grams: Double
     /// "2 medium", "1 1/4 lb"
     public let buy: String
+    var isWeighed = true
 
     /// "Uses 320 g"; nil when that is what `buy` says already.
     public var uses: String? {
+        guard isWeighed else { return nil }
         let text = grams < 10 ? "under 10 g" : "\(Int(grams.rounded())) g"
         return buy == text ? nil : "Recipes use \(text)"
     }
 }
 
 public enum GroceryList {
-    /// Everything the batches need, added up across recipes. `pounds` is for shops that weigh in pounds.
-    public static func items(for batches: [CookedBatch], pounds: Bool) -> [GroceryItem] {
-        var grams: [Int: Double] = [:]
-        var foods: [RecipeFood] = []
-        for batch in batches {
-            guard let recipe = RecipeLibrary.recipe(id: batch.recipeId) else { continue }
-            for item in recipe.ingredients {
-                if grams[item.food.fdcId] == nil { foods.append(item.food) }
-                grams[item.food.fdcId, default: 0] += item.grams * Double(batch.toCook) / Double(recipe.servings)
-            }
-        }
-        return foods.map { food in
-            let total = grams[food.fdcId] ?? 0
-            let (aisle, size) = GroceryShelf.place(food)
-            return GroceryItem(id: food.fdcId, name: food.name, aisle: aisle, grams: total,
-                               buy: text(total, size, pounds: pounds))
-        }
-        .sorted { $0.name < $1.name }
+    /// Everything the batches need, added up across recipes. `own` has the person's own recipes and saved meals by the id
+    /// that the batches use. `pounds` is for shops that weigh in pounds.
+    public static func items(for batches: [CookedBatch], own: [String: OwnDish] = [:], pounds: Bool) -> [GroceryItem] {
+        var needs = GroceryNeeds(own: own)
+        for batch in batches { needs.add(batch.recipeId, servings: Double(batch.toCook), depth: 0) }
+        return needs.items(pounds: pounds)
     }
 
     /// The batches still to shop for: not cooked yet, with a meal left on `firstDay` or later.
-    public static func batches(in foods: [PlannedFood], from firstDay: Int) -> [CookedBatch] {
+    public static func batches(in foods: [PlannedFood], own: [String: OwnDish] = [:], from firstDay: Int) -> [CookedBatch] {
         let byId = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return CookedBatch.all(in: foods).filter { batch in
+        return CookedBatch.all(in: foods, own: own.mapValues(\.servings)).filter { batch in
             let meals = batch.foodIds.compactMap { byId[$0] }
             return meals.first?.eaten == false && meals.contains { !$0.eaten && $0.day >= firstDay }
         }

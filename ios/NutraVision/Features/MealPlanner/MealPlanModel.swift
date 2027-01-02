@@ -74,6 +74,16 @@ final class MealPlanModel {
         }
     }
 
+    /// For the grocery list, where the person's own dishes have ingredients too.
+    func groceryFoods(own meals: [SavedMealRow]) -> [PlannedFood] {
+        let own = Dictionary(entries.compactMap { entry in entry.ownDish(in: meals).map { (entry.id, $0.ref) } }, uniquingKeysWith: { a, _ in a })
+        return foods.map { food in
+            var food = food
+            food.recipeId = food.recipeId ?? own[food.id]
+            return food
+        }
+    }
+
     /// The days "Plan my week" may fill: from today on, and of today only the meals still to come.
     func daysToFill(_ meals: Set<Meal>, today: DayModel?) -> [WeekPlanner.Day] {
         let foods = self.foods

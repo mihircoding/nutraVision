@@ -11,31 +11,64 @@ struct GroceryListView: View {
 
     private var week: String { model.week.keys[0] }
 
-    private var items: [GroceryItem] {
-        GroceryList.items(for: GroceryList.batches(in: model.foods, from: model.firstOpenDay), pounds: unit == .lb)
+    /// Nil until loaded. The app's own recipes don't wait for it.
+    private var meals: [SavedMealRow]? { FoodLibrary.shared.meals }
+    @State private var loadError: String?
+    @State private var retryTick = 0
+
+    private var batches: [CookedBatch] {
+        let meals = self.meals ?? []
+        return GroceryList.batches(in: model.groceryFoods(own: meals), own: own(meals), from: model.firstOpenDay)
+    }
+
+    private func own(_ meals: [SavedMealRow]) -> [String: OwnDish] {
+        Dictionary(meals.map { ($0.ref, $0.ownDish) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func items(_ batches: [CookedBatch]) -> [GroceryItem] {
+        GroceryList.items(for: batches, own: own(meals ?? []), pounds: unit == .lb)
     }
 
     /// Planned, but without a list of ingredients.
     private var notIncluded: [String] {
         let open = Set(model.week.keys[min(model.firstOpenDay, PlanWeek.length)...])
         var seen = Set<String>()
-        return model.entries.filter { $0.recipe == nil && !$0.eaten && open.contains($0.day) }.map(\.name)
+        return model.entries.filter { $0.recipe == nil && $0.ownDish(in: meals ?? []) == nil && !$0.eaten && open.contains($0.day) }.map(\.name)
             .filter { seen.insert($0).inserted }
     }
 
+    /// Ingredients of own recipes that have no food or weight: "Salt, to taste".
+    private func uncounted(_ batches: [CookedBatch]) -> [String] {
+        let cooked = Set(batches.map(\.recipeId))
+        var seen = Set<String>()
+        return (meals ?? []).filter { cooked.contains($0.ref) }.flatMap { $0.notCounted ?? [] }.filter { seen.insert($0).inserted }
+    }
+
     var body: some View {
-        let all = items
+        let batches = self.batches
+        let all = items(batches)
+        let uncounted = self.uncounted(batches)
         let needed = all.filter { !choices.isStaple($0) }
         let atHome = all.filter { choices.isStaple($0) }
         List {
-            if all.isEmpty {
-                Section { Text("Plan some recipes for the coming days and their ingredients show up here.").foregroundStyle(.secondary) }
+            if let loadError {
+                Section {
+                    InlineError(message: "Your own recipes and saved meals aren't in this list. " + loadError) { retryTick += 1 }
+                }
+            } else if meals == nil {
+                Section { ProgressView("Loading your own recipes").frame(maxWidth: .infinity) }
             }
-            ForEach(Aisle.allCases.filter { $0 != .other }) { aisle in
+            if all.isEmpty {
+                Section { Text("Plan some recipes or saved meals for the coming days and their ingredients show up here.").foregroundStyle(.secondary) }
+            }
+            ForEach(Aisle.allCases) { aisle in
                 let here = needed.filter { $0.aisle == aisle }
                 if !here.isEmpty {
                     Section(aisle.title) { ForEach(here) { row($0) } }
                 }
+            }
+            if !uncounted.isEmpty {
+                Section("Also in your recipes") { ForEach(uncounted, id: \.self) { Text($0) } }
             }
             ownSection
             if !atHome.isEmpty {
@@ -52,7 +85,7 @@ struct GroceryListView: View {
                     }
                 }
             }
-            if !notIncluded.isEmpty {
+            if meals != nil, !notIncluded.isEmpty {
                 Section("Not in this list") {
                     ForEach(notIncluded, id: \.self) { Text($0).foregroundStyle(.secondary) }
                 }
@@ -65,15 +98,26 @@ struct GroceryListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: shareText(needed)).disabled(needed.isEmpty && choices.ownItems.isEmpty)
+                ShareLink(item: shareText(needed, uncounted: uncounted)).disabled(needed.isEmpty && choices.ownItems.isEmpty)
             }
         }
         .onAppear { choices.open() }
+        .task(id: retryTick) { await loadOwn() }
     }
 
-    private func shareText(_ needed: [GroceryItem]) -> String {
+    private func loadOwn() async {
+        loadError = nil
+        do {
+            try await FoodLibrary.shared.loadMeals()
+        } catch {
+            // Those loaded earlier are good enough.
+            if !Task.isCancelled, meals == nil { loadError = error.localizedDescription }
+        }
+    }
+
+    private func shareText(_ needed: [GroceryItem], uncounted: [String]) -> String {
         GroceryList.text(title: "Grocery list", items: needed.filter { !choices.isTicked($0, week: week) },
-                         own: choices.ownItems.filter { !$0.bought }.map(\.name))
+                         own: uncounted + choices.ownItems.filter { !$0.bought }.map(\.name))
     }
 
     private func row(_ item: GroceryItem) -> some View {
