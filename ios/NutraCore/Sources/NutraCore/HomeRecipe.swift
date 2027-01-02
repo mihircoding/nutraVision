@@ -1,7 +1,7 @@
 import Foundation
 
 /// What a label must name in the US, and what each recipe says it contains.
-public enum Allergen: String, CaseIterable, Sendable {
+public enum Allergen: String, CaseIterable, Codable, Sendable {
   case milk, egg, wheat, soy, peanut, treeNut, fish, shellfish, sesame
 
   public var title: String { self == .treeNut ? "tree nuts" : self == .peanut ? "peanuts" : rawValue }
