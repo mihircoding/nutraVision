@@ -286,6 +286,9 @@ public struct WeekPlanner: Sendable {
         if !light.isEmpty {
             out.append("\(light.count == 1 ? "1 day comes" : "\(light.count) days come") to less than your calorie target. This plan isn't all you should eat on \(light.count == 1 ? "that day" : "those days"): add more food that suits you.")
         }
+        if !picks.isEmpty, ConditionCatalog.normalized(plan.conditions).contains("ckd") {
+            out.append("Portions of protein are small, for kidney disease without dialysis. On dialysis most people need more: ask your dietitian before you follow this plan.")
+        }
         if days.contains(where: { $0.reserved > 0 && !$0.open.isEmpty }) {
             out.append("Some meals aren't counted, so room was left for them.")
         }

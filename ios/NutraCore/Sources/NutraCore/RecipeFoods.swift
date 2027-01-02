@@ -2,9 +2,9 @@ import Foundation
 
 // Nutrients per 100 g from USDA FoodData Central, SR Legacy (April 2018 data, public domain). The comment over each
 // food is the USDA entry; `fdc` is its id: https://fdc.nal.usda.gov/food-details/<id>/nutrients
-// Every row was checked in January 2027 against USDA's own SR Legacy CSV download.
+// Every row was checked in January 2027 against a public copy of USDA's SR Legacy CSV.
 // USDA lists no sugar for these, so they count as 0 g:
-// quinoa, millet, mint, dill, cannedSalmon, shrimp, redLentils, whiteBeans, chia, tahini, popcorn, mayonnaise.
+// quinoa, millet, mint, dill, cannedSalmon, shrimp, redLentils, whiteBeans, chia, tahini, popcorn.
 // The low-FODMAP amounts are from general knowledge of the Monash University lists, not copied from them.
 
 /// kcal, protein, carbs, fat, saturated fat, sodium, fiber, sugar, potassium, phosphorus.
@@ -475,10 +475,6 @@ extension RecipeFood {
   static let sesameOil = RecipeFood(
     "Sesame oil", fdc: 171016,
     n(884, 0, 0, 100, 14.2, 0, 0, 0, 0, 0), contains: [.sesame])
-  /// Salad dressing, mayonnaise, soybean oil, without salt. US labels don't count refined soybean oil as soy.
-  static let mayonnaise = RecipeFood(
-    "Mayonnaise, no salt added", fdc: 171418,
-    n(717, 1.1, 2.7, 79.4, 11.8, 30, 0, 0, 34, 28), kind: .animalProduct, contains: [.egg])
   /// Syrups, maple
   static let mapleSyrup = RecipeFood(
     "Maple syrup", fdc: 169661,

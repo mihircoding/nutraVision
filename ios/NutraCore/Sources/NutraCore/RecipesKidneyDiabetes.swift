@@ -1,5 +1,5 @@
 /// For kidney disease together with diabetes: few carbs, modest protein, and low in sodium, potassium and phosphorus.
-/// That leaves fat for the energy, so it comes from oils, nuts and egg-based mayonnaise, all low in saturated fat.
+/// That leaves fat for the energy, so it comes from oils and nuts, all low in saturated fat.
 extension RecipeLibrary {
   static let kidneyDiabetes: [HomeRecipe] = [
     cornmealEggWhites, chickenBreakfastSkillet, pecanFrenchToast, cabbageEggWhiteRice, chickenSlawPita,
@@ -120,18 +120,17 @@ extension RecipeLibrary {
       .init(.whitePita, 60, 1, "large"),
       .init(.cabbage, 89, 1, "cup"),
       .init(.cucumber, 52, 0.5, "cup"),
-      .init(.mayonnaise, 27.6, 2, "tbsp"),
-      .init(.oliveOil, 20, 1.5, "tbsp"),
+      .init(.oliveOil, 40.5, 3, "tbsp"),
       .init(.lemonJuice, 15, 1, "tbsp"),
       .init(.dill, 4, 0.5, "cup"),
     ],
     steps: [
-      "Cut the chicken into thin strips. Cook in the oil for 6 to 8 minutes, until it reaches 165°F (74°C), and keep the oil from the pan.",
-      "Mix the mayonnaise with the lemon juice, chopped dill and the pan oil. Toss with the shredded cabbage and sliced cucumber.",
+      "Cut the chicken into thin strips. Cook in half of the oil for 6 to 8 minutes, until it reaches 165°F (74°C), and keep the oil from the pan.",
+      "Whisk the rest of the oil with the lemon juice, chopped dill and the pan oil. Toss with the shredded cabbage and sliced cucumber.",
       "Halve the pita, open the pockets and fill them with the slaw and chicken.",
     ],
     tips: [
-      "ckd": "Use mayonnaise with no added salt: regular has about 20 times the sodium.",
+      "ckd": "Don't swap the dressing for a bottled one: most have a lot of sodium.",
       "hypertension": "Nearly all the sodium is in the pita. Compare labels.",
       "t2_diabetes": "Half a pita is the portion that keeps the carbs low.",
     ])

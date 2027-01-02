@@ -81,7 +81,6 @@ enum GroceryShelf {
     ]
     private static let oilsAndSpices: [(RecipeFood, ShopSize)] = [
         (.oliveOil, each(460, "bottle")), (.canolaOil, each(460, "bottle")), (.sesameOil, each(150, "small bottle")),
-        (.mayonnaise, each(420, "jar")),
         (.mapleSyrup, each(330, "bottle")), (.honey, each(340, "jar")), (.ciderVinegar, each(470, "bottle")),
         (.tamari, each(296, "bottle")), (.mustard, each(226, "bottle")), (.salt, each(737, "pack")),
         (.cornstarch, each(454, "box", "boxes")), (.riceFlour, each(680, "24-oz bag")), (.bakingPowder, each(230, "can")),

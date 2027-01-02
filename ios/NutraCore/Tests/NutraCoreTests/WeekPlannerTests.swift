@@ -61,6 +61,11 @@ final class WeekPlannerTests: XCTestCase {
         }
     }
 
+    func testKidneyPlansMentionDialysis() {
+        XCTAssertTrue(WeekPlanner(plan: intake(["ckd"])).fill(week, seed: 1).notes.contains { $0.contains("dialysis") })
+        XCTAssertFalse(WeekPlanner(plan: intake(["general"])).fill(week, seed: 1).notes.contains { $0.contains("dialysis") })
+    }
+
     func testADayWithAHigherGoalGetsMore() {
         var days = week
         days[2].goalKcal = 2400
