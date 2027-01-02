@@ -25,6 +25,11 @@ struct PlannableDish: Equatable {
         self.init(name: recipe.title, sourceRef: Self.recipePrefix + recipe.id, perServing: recipe.perServing, meal: recipe.meal)
     }
 
+    /// A saved meal counts as one serving.
+    init(_ saved: SavedMealRow) {
+        self.init(name: saved.name, sourceRef: saved.item.sourceRef, perServing: saved.perServing)
+    }
+
     static let recipePrefix = "recipe:"
 
     /// Set for the app's own recipes: their ingredients go on the grocery list.

@@ -21,6 +21,10 @@ struct PlanPickerView: View {
         return found.filter { $0.meal == meal } + found.filter { $0.meal != meal }
     }
 
+    private var mine: [SavedMealRow] {
+        (FoodLibrary.shared.meals ?? []).filter { search.isEmpty || $0.verdictName.localizedCaseInsensitiveContains(search) }
+    }
+
     private var typed: PlannableDish? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, NumberInput.isValidOptional(kcal, in: NumberInput.kcal) else { return nil }
@@ -36,7 +40,18 @@ struct PlanPickerView: View {
                         NavigationLink("Next") { if let typed { form(typed) } }.disabled(typed == nil)
                     }
                 }
-                // A person's own recipes and saved meals can go here: a section of links to `form(PlannableDish(...))`.
+                if !mine.isEmpty {
+                    Section("My meals & recipes") {
+                        ForEach(mine) { saved in
+                            NavigationLink { form(PlannableDish(saved)) } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(saved.name)
+                                    Text("\(Int(saved.perServing.kcal.rounded())) kcal").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 Section("Recipes") {
                     if conditionIds != ["general"] { Toggle("Only for my conditions", isOn: $onlyMine) }
                     if recipes.isEmpty { Text("No recipes match.").foregroundStyle(.secondary) }
@@ -48,6 +63,7 @@ struct PlanPickerView: View {
             .searchable(text: $search, prompt: "Recipe or ingredient")
             .navigationTitle("\(meal == .snack ? "Snack" : meal.title), \(day.formatted(.dateTime.weekday(.wide)))")
             .navigationBarTitleDisplayMode(.inline)
+            .task { try? await FoodLibrary.shared.loadMeals() }  // without them the recipes still work
             .keyboardDoneButton()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }

@@ -13,6 +13,7 @@ struct SavedMealDetailView: View {
     @State private var portion = 1.0
     @State private var meal: Meal
     @State private var editing = false
+    @State private var planning = false
     @State private var confirmingDelete = false
     @State private var saving = false
     @State private var error: String?
@@ -51,6 +52,7 @@ struct SavedMealDetailView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button("Add to plan", systemImage: "calendar.badge.plus") { planning = true }
                     Button("Edit", systemImage: "pencil") { editing = true }
                     Button("Delete", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 } label: {
@@ -59,6 +61,7 @@ struct SavedMealDetailView: View {
                 .accessibilityLabel("Options")
             }
         }
+        .sheet(isPresented: $planning) { AddToPlanSheet(dish: PlannableDish(row)) }
         .sheet(isPresented: $editing) { SavedMealEditor(meal: row, isNew: false) }
         .confirmationDialog("Delete \(row.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { delete(row) }

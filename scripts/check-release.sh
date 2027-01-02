@@ -135,6 +135,12 @@ if [ -n "$HOST_OK" ] && [ "$KEY_KIND" = anon ]; then
       if [ "$(ask /rest/v1/rpc/community_status -X POST -H 'Content-Type: application/json' -d '{}')" = 404 ]; then
         fail "Migration 0012 hasn't been run" "docs/TEST-ON-MAC.md, step 3: the community doesn't work until then"
       else pass "Database has the community"; fi
+      for check in "0013 saved_meals favorites and saved meals" "0014 meal_plan_entries the meal planner" "0015 body_measurements fasting, water goals and measurements"; do
+        read -r number table what <<< "$check"
+        if [ "$(ask "/rest/v1/$table?select=id&limit=1")" = 404 ]; then
+          fail "Migration $number hasn't been run" "docs/TEST-ON-MAC.md, step 3: no $what until then"
+        else pass "Database has $what"; fi
+      done
       if [ "$(ask '/rest/v1/food_logs?select=potassium_mg&limit=1')" = 400 ]; then
         fail "Migration 0010 hasn't been run" "docs/TEST-ON-MAC.md, step 3: potassium and phosphorus aren't saved until then"
       fi

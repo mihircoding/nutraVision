@@ -96,6 +96,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: AIConsent.key)  // ask whoever signs in next
         DailyReminder.removeAll()
         DiaryExport.removeFiles()
+        PlannerChoices.forget()
     }
 
     /// Saves the profile, recomputing targets first while they are automatic.

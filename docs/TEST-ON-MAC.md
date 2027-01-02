@@ -179,11 +179,14 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
    ```
 
-   And the community. Without it the app says the community isn't available yet. Reports in it need a daily look:
-   [COMMUNITY.md](COMMUNITY.md).
+   And the newest features: the community, favorites and saved meals, the meal planner, and fasting, water goals and body measurements.
+   Until each has run, the app says that feature isn't available yet. Reports in the community need a daily look: [COMMUNITY.md](COMMUNITY.md).
 
    ```bash
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0012_community.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0013_saved_meals.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0014_meal_planner.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0015_fasting_water_measurements.sql
    ```
 
 ## Meta glasses (optional)
