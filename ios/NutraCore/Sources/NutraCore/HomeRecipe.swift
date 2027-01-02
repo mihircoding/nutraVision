@@ -189,6 +189,7 @@ public enum KidneyServing {
 
 public enum RecipeLibrary {
   public static let all: [HomeRecipe] = breakfasts + lunches + dinners + snacks
+    + kidneyDiabetes + kidneyHearty + severalConditions
 
   public static let note = "Nutrition is an estimate, added up from USDA values for the ingredients as weighed before cooking. Brands and portions vary."
 

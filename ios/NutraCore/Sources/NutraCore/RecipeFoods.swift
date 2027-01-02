@@ -2,8 +2,9 @@ import Foundation
 
 // Nutrients per 100 g from USDA FoodData Central, SR Legacy (April 2018 data, public domain). The comment over each
 // food is the USDA entry; `fdc` is its id: https://fdc.nal.usda.gov/food-details/<id>/nutrients
+// Every row was checked in January 2027 against USDA's own SR Legacy CSV download.
 // USDA lists no sugar for these, so they count as 0 g:
-// quinoa, millet, mint, dill, cannedSalmon, shrimp, redLentils, whiteBeans, chia, tahini, popcorn.
+// quinoa, millet, mint, dill, cannedSalmon, shrimp, redLentils, whiteBeans, chia, tahini, popcorn, mayonnaise.
 // The low-FODMAP amounts are from general knowledge of the Monash University lists, not copied from them.
 
 /// kcal, protein, carbs, fat, saturated fat, sodium, fiber, sugar, potassium, phosphorus.
@@ -52,6 +53,10 @@ extension RecipeFood {
   static let wholeWheatPasta = RecipeFood(
     "Whole-wheat pasta, dry", fdc: 169738,
     n(352, 13.87, 73.37, 2.93, 0.428, 6, 9.2, 2.74, 434, 343), contains: [.wheat], gluten: true, fodmapMaxG: 0, gentle: false)
+  /// Pasta, dry, enriched
+  static let whitePasta = RecipeFood(
+    "White pasta, dry", fdc: 169736,
+    n(371, 13.04, 74.67, 1.51, 0.277, 6, 3.2, 2.67, 223, 189), contains: [.wheat], gluten: true, fodmapMaxG: 0)
   /// Rice noodles, dry
   static let riceNoodles = RecipeFood(
     "Rice noodles (gluten-free), dry", fdc: 169742,
@@ -60,10 +65,18 @@ extension RecipeFood {
   static let wholeWheatBread = RecipeFood(
     "Whole-wheat bread", fdc: 172688,
     n(252, 12.45, 42.71, 3.5, 0.722, 455, 6, 4.34, 254, 212), contains: [.wheat], gluten: true, fodmapMaxG: 0, gentle: false)
+  /// Bread, white, commercially prepared
+  static let whiteBread = RecipeFood(
+    "White bread", fdc: 174924,
+    n(266, 8.85, 49.42, 3.33, 0.698, 490, 2.7, 5.67, 126, 98), contains: [.wheat], gluten: true, fodmapMaxG: 0)
   /// Bread, pita, whole-wheat
   static let wholeWheatPita = RecipeFood(
     "Whole-wheat pita", fdc: 174916,
     n(262, 9.8, 55.89, 1.71, 0.208, 421, 6.1, 2.87, 170, 180), contains: [.wheat], gluten: true, fodmapMaxG: 0, gentle: false)
+  /// Bread, pita, white, enriched
+  static let whitePita = RecipeFood(
+    "White pita", fdc: 174915,
+    n(275, 9.1, 55.7, 1.2, 0.166, 536, 2.2, 1.3, 120, 97), contains: [.wheat], gluten: true, fodmapMaxG: 0)
   /// Tortillas, ready-to-bake or -fry, corn
   static let cornTortillas = RecipeFood(
     "Corn tortillas (gluten-free)", fdc: 175036,
@@ -76,6 +89,10 @@ extension RecipeFood {
   static let cornstarch = RecipeFood(
     "Cornstarch", fdc: 169698,
     n(381, 0.26, 91.27, 0.05, 0.009, 9, 0.9, 0, 3, 13))
+  /// Tapioca, pearl, dry
+  static let tapioca = RecipeFood(
+    "Small tapioca pearls, dry", fdc: 169717,
+    n(358, 0.19, 88.69, 0.02, 0.005, 1, 0.9, 3.35, 11, 7))
 }
 
 // MARK: Vegetables
@@ -93,6 +110,10 @@ extension RecipeFood {
   static let butternut = RecipeFood(
     "Butternut squash, peeled", fdc: 169295,
     n(45, 1, 11.69, 0.1, 0.021, 4, 2, 2.2, 352, 33), fodmapMaxG: 45)
+  /// Squash, winter, spaghetti, raw
+  static let spaghettiSquash = RecipeFood(
+    "Spaghetti squash, peeled and seeded", fdc: 169298,
+    n(31, 0.64, 6.91, 0.57, 0.117, 17, 1.5, 2.76, 108, 12), fodmapMaxG: 75)
   /// Squash, summer, zucchini, includes skin, raw
   static let zucchini = RecipeFood(
     "Zucchini", fdc: 169291,
@@ -133,6 +154,10 @@ extension RecipeFood {
   static let cabbage = RecipeFood(
     "Green cabbage", fdc: 169975,
     n(25, 1.28, 5.8, 0.1, 0.034, 18, 2.5, 3.2, 170, 26), fodmapMaxG: 75, gentle: false)
+  /// Cabbage, red, raw
+  static let redCabbage = RecipeFood(
+    "Red cabbage", fdc: 169977,
+    n(31, 1.43, 7.37, 0.16, 0.021, 27, 2.1, 3.83, 243, 30), fodmapMaxG: 75, gentle: false)
   /// Cauliflower, raw
   static let cauliflower = RecipeFood(
     "Cauliflower florets", fdc: 169986,
@@ -230,6 +255,10 @@ extension RecipeFood {
   static let raspberries = RecipeFood(
     "Raspberries", fdc: 167755,
     n(52, 1.2, 11.94, 0.65, 0.019, 1, 6.5, 4.42, 151, 29), fodmapMaxG: 58, gentle: false)
+  /// Cranberries, raw
+  static let cranberries = RecipeFood(
+    "Cranberries, fresh or frozen", fdc: 171722,
+    n(46, 0.46, 11.97, 0.13, 0.008, 2, 3.6, 4.27, 80, 11), fodmapMaxG: 100, gentle: false)
   /// Apples, raw, with skin
   static let apple = RecipeFood(
     "Apple, with skin", fdc: 171688,
@@ -250,6 +279,10 @@ extension RecipeFood {
   static let peaches = RecipeFood(
     "Peach slices canned in juice", fdc: 169930,
     n(44, 0.63, 11.57, 0.03, 0.004, 4, 1.3, 10.27, 128, 17), fodmapMaxG: 0)
+  /// Pears, canned, juice pack, solids and liquids
+  static let pears = RecipeFood(
+    "Pear halves canned in juice", fdc: 169936,
+    n(50, 0.34, 12.94, 0.07, 0.004, 4, 1.6, 9.7, 96, 12), fodmapMaxG: 0)
   /// Oranges, raw, all commercial varieties
   static let orange = RecipeFood(
     "Orange segments", fdc: 169097,
@@ -409,6 +442,14 @@ extension RecipeFood {
   static let walnuts = RecipeFood(
     "Unsalted walnuts", fdc: 170187,
     n(654, 15.23, 13.71, 65.21, 6.126, 2, 6.7, 2.61, 441, 346), contains: [.treeNut], fodmapMaxG: 30, gentle: false)
+  /// Nuts, pecans
+  static let pecans = RecipeFood(
+    "Unsalted pecans", fdc: 170182,
+    n(691, 9.17, 13.86, 71.97, 6.18, 0, 9.6, 3.97, 410, 277), contains: [.treeNut], fodmapMaxG: 20, gentle: false)
+  /// Nuts, macadamia nuts, dry roasted, without salt added
+  static let macadamias = RecipeFood(
+    "Unsalted macadamia nuts", fdc: 170179,
+    n(718, 7.79, 13.38, 76.08, 11.947, 4, 8, 4.14, 363, 198), contains: [.treeNut], fodmapMaxG: 40, gentle: false)
   /// Peanut butter, smooth style, without salt
   static let peanutButter = RecipeFood(
     "Unsalted smooth peanut butter", fdc: 172470,
@@ -434,6 +475,10 @@ extension RecipeFood {
   static let sesameOil = RecipeFood(
     "Sesame oil", fdc: 171016,
     n(884, 0, 0, 100, 14.2, 0, 0, 0, 0, 0), contains: [.sesame])
+  /// Salad dressing, mayonnaise, soybean oil, without salt. US labels don't count refined soybean oil as soy.
+  static let mayonnaise = RecipeFood(
+    "Mayonnaise, no salt added", fdc: 171418,
+    n(717, 1.1, 2.7, 79.4, 11.8, 30, 0, 0, 34, 28), kind: .animalProduct, contains: [.egg])
   /// Syrups, maple
   static let mapleSyrup = RecipeFood(
     "Maple syrup", fdc: 169661,
