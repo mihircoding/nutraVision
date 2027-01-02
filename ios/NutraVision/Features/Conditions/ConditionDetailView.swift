@@ -102,12 +102,15 @@ struct ConditionDetailView: View {
     }
 
     private func addCondition() {
-        guard var profile = app.profile else { return }
-        if !profile.conditions.contains(condition.id) {
-            profile.conditions = ConditionCatalog.toggling(condition.id, in: profile.conditions)
+        guard let id = app.profile?.id else { return }
+        run(retrying: addCondition) {
+            // The server's copy: a save sends every column, and a stale one could undo limits or targets a doctor just set.
+            var profile = try await Backend.shared.profile(id: id)
+            if !profile.conditions.contains(condition.id) {
+                profile.conditions = ConditionCatalog.toggling(condition.id, in: profile.conditions)
+            }
+            try await app.saveProfile(profile)  // targets recompute while automatic
         }
-        let updated = profile
-        run(retrying: addCondition) { try await app.saveProfile(updated) }  // targets recompute while automatic
     }
 
     private func run(retrying: @escaping () -> Void, _ work: @escaping () async throws -> Void) {

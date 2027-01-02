@@ -26,6 +26,11 @@ public struct PendingChange: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var troubles = 0
     /// Why the server will never take it as it is; nil while it's waiting.
     public internal(set) var failure: String?
+    /// Sent more than once: an earlier try may have been stored although a later one was refused. Nil = no.
+    var mayBeStored: Bool?
+    /// An insert that has to replace the row if the server has it after all. Nil = no.
+    var replaces: Bool?
+    public var replacesStored: Bool { replaces == true }
 }
 
 /// Changes to one account's diary, oldest first, until the server has confirmed them. Every row carries its own id and
@@ -36,7 +41,7 @@ public struct SyncQueue: Codable, Equatable, Sendable {
     /// profile from here could put back targets that a doctor has changed since.
     public var profileWeight: ProfileWeight?
     /// Changes in the file that this version couldn't read.
-    public private(set) var unreadable = 0
+    public internal(set) var unreadable = 0
     /// Confirmed a moment ago. An answer that was already on its way may not have them yet. Not stored.
     private var finished: [Finished] = []
 
@@ -115,7 +120,7 @@ public struct SyncQueue: Codable, Equatable, Sendable {
         let dropped = own.filter { !$0.sent || $0.failure != nil }
         changes.removeAll { change in dropped.contains { $0.id == change.id } }
         // The server never got it.
-        if dropped.contains(where: { $0.action == .insert }) { return nil }
+        if dropped.contains(where: { $0.action == .insert && $0.mayBeStored != true }) { return nil }
         return append(table, rowId, .delete, nil, title, UUID(), now)
     }
 
@@ -148,7 +153,10 @@ public struct SyncQueue: Codable, Equatable, Sendable {
 
     /// Call, and store the queue, before sending.
     public mutating func willSend(_ ids: [UUID]) {
-        for i in changes.indices where ids.contains(changes[i].id) { changes[i].sent = true }
+        for i in changes.indices where ids.contains(changes[i].id) {
+            if changes[i].sent { changes[i].mayBeStored = true }
+            changes[i].sent = true
+        }
     }
 
     public mutating func confirmed(_ ids: [UUID], at now: Date = Date()) {
@@ -174,7 +182,7 @@ public struct SyncQueue: Codable, Equatable, Sendable {
                 continue
             }
             if last.action == .delete {
-                changes.remove(at: i)
+                if change.mayBeStored == true { changes[i] = last } else { changes.remove(at: i) }
             } else {
                 changes[i].payload = last.payload
                 changes[i].title = last.title
@@ -204,7 +212,8 @@ public struct SyncQueue: Codable, Equatable, Sendable {
     private mutating func reopen(_ i: Int) {
         changes[i].failure = nil
         changes[i].troubles = 0
-        changes[i].sent = false  // a refused row isn't on the server
+        changes[i].sent = false  // a refused row isn't on the server, or is replaced there
+        changes[i].replaces = changes[i].mayBeStored
         changes[i].group = UUID()  // alone, so that it can't hold back the others it was saved with
     }
 
@@ -227,7 +236,7 @@ public struct SyncQueue: Codable, Equatable, Sendable {
         askedAt.map { asked in finished.filter { $0.at >= asked }.map(\.change) } ?? []
     }
 
-    private static func apply<Row: RetryableEntry & Decodable>(_ changes: [PendingChange], to rows: [Row], _ table: SyncTable,
+    static func apply<Row: RetryableEntry & Decodable>(_ changes: [PendingChange], to rows: [Row], _ table: SyncTable,
                                                                from: Date, to: Date) -> [Row] {
         let own = changes.filter { $0.table == table }
         guard !own.isEmpty else { return rows }

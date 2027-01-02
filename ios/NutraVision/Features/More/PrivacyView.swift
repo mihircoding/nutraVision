@@ -15,7 +15,7 @@ struct PrivacyView: View {
                 item("externaldrive", "Where it's kept",
                      "In NutraVision's database (hosted by Supabase), protected so other patients can't read your data.")
                 item("iphone", "A copy on your iPhone",
-                     "So the app works without a connection, your iPhone keeps your profile, recent diary, recent food searches and anything still waiting to sync. It is encrypted while your phone is locked with a passcode, isn't in backups, and is removed when you sign out. Doctors' phones never keep patients' records.")
+                     "So the app works without a connection, your iPhone keeps your profile, recent diary, recent food searches and anything still waiting to sync. It is encrypted while your phone is locked with a passcode, isn't in backups, and is removed when you sign out. If you're signed out for another reason, only what hasn't synced stays, for up to 30 days or until someone else signs in, so it can still sync. Doctors' phones never keep patients' records.")
             }
             Section("Who can see it") {
                 item("photo.on.rectangle", "Progress photos: only you",

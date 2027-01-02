@@ -9,7 +9,7 @@ public struct AccountFolder: Sendable {
     public var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
 
     public func create() throws {
-        guard !exists else { return }
+        // The rest every time: the app may have been closed right after the folder was made.
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         #if os(iOS)
         try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
@@ -41,6 +41,20 @@ public struct AccountFolder: Sendable {
         for folder in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         where folder.lastPathComponent != keep { try? FileManager.default.removeItem(at: folder) }
     }
+
+    /// For when the server ended the session: leaves only what was never sent, to sync once that person signs in again.
+    /// After 30 days that goes too, as the account may have been deleted on another phone.
+    public static func keepUnsent(in root: URL, now: Date = Date()) {
+        let files = FileManager.default
+        for folder in (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] {
+            for file in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            where file.lastPathComponent != unsentFile { try? files.removeItem(at: file) }
+            let changed = try? files.attributesOfItem(atPath: folder.appendingPathComponent(unsentFile).path)[.modificationDate] as? Date
+            if now.timeIntervalSince(changed ?? .distantPast) > 30 * 86_400 { try? files.removeItem(at: folder) }
+        }
+    }
+
+    static let unsentFile = "waiting.json"
 }
 
 /// An account's `SyncQueue` on disk. Each step is stored before the next one starts, so the app can be closed at any
@@ -61,15 +75,18 @@ public final class SyncStore {
     public let folder: AccountFolder
     public private(set) var isClosed = false
     public var onChange: (() -> Void)?
+    /// Gets what the server confirmed, just before it leaves the queue.
+    public var onStored: (([PendingChange]) -> Void)?
     private var isSending = false
-    private static let file = "waiting.json"
+    private static let file = AccountFolder.unsentFile
 
     /// Throws when the stored changes can't be read right now: starting empty would overwrite them.
     public init(folder: AccountFolder) throws {
         try folder.create()
         self.folder = folder
-        let data = try folder.read(Self.file)
-        queue = data.flatMap { try? JSONDecoder().decode(SyncQueue.self, from: $0) } ?? SyncQueue()
+        queue = SyncQueue()
+        guard let data = try folder.read(Self.file) else { return }
+        do { queue = try JSONDecoder().decode(SyncQueue.self, from: data) } catch { queue.unreadable = 1 }
     }
 
     /// Changes the queue and stores it, or throws and leaves it as it was.
@@ -98,7 +115,9 @@ public final class SyncStore {
             let answer = await deliver(batch)
             guard !isClosed else { return .stopped }
             switch answer {
-            case .stored: settle { $0.confirmed(ids) }
+            case .stored:
+                onStored?(batch)
+                settle { $0.confirmed(ids) }
             case .refused(let message): settle { $0.refused(ids, message: message) }
             case .trouble(let message):
                 settle { $0.trouble(ids, message: message) }
@@ -122,6 +141,14 @@ public final class SyncStore {
         isClosed = true
         queue = SyncQueue()
         folder.erase()
+        onChange?()
+    }
+
+    /// The server ended the session. What was never sent stays on disk for when the same person signs in again.
+    public func suspend() {
+        guard !queue.isEmpty || queue.profileWeight != nil else { return close() }
+        isClosed = true
+        queue = SyncQueue()
         onChange?()
     }
 }

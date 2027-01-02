@@ -18,7 +18,9 @@ private final class FakeServer {
             if let row, row.ml > 5_000 { return .refused("too much") }
             switch change.action {
             case .insert:
-                if rows[change.rowId] == nil, let row {
+                if rows[change.rowId] != nil, change.replacesStored {
+                    rows[change.rowId] = row
+                } else if rows[change.rowId] == nil, let row {
                     rows[change.rowId] = row
                     inserts[change.rowId, default: 0] += 1
                 }
@@ -172,11 +174,93 @@ final class SyncStoreTests: XCTestCase {
         XCTAssertFalse(store.folder.exists)
     }
 
+    func testASessionTheServerEndedKeepsOnlyWhatWasNeverSent() throws {
+        let store = try open()
+        let drink = TestDrink(at: start, ml: 250)
+        try add(drink, to: store)
+        try store.folder.write(Data("{}".utf8), "profile.json")
+        store.suspend()
+        AccountFolder.keepUnsent(in: root)
+        XCTAssertThrowsError(try add(TestDrink(at: start, ml: 1), to: store))
+        XCTAssertNil(try store.folder.read("profile.json"))
+        XCTAssertEqual(try open().queue.changes.map(\.rowId), [drink.id])
+
+        AccountFolder.keepUnsent(in: root, now: Date().addingTimeInterval(31 * 86_400))
+        XCTAssertFalse(store.folder.exists, "not for ever")
+        let empty = try open()
+        empty.suspend()
+        XCTAssertFalse(empty.folder.exists, "nothing to keep")
+    }
+
+    /// The entry reached the server, and the connection went before the diary could be fetched again.
+    func testAConfirmedEntryStaysInTheCopy() async throws {
+        let store = try open()
+        var saved = SavedRows<TestDrink>()
+        saved.replaceAll([], from: start)
+        store.onStored = { saved.add($0, .fluids) }
+        var drink = TestDrink(at: start, ml: 250)
+        try add(drink, to: store)
+        let server = FakeServer()
+        _ = await store.send(server.take)
+        XCTAssertTrue(store.queue.isEmpty)
+        func shown() -> [TestDrink] {
+            store.queue.overlay(saved.rows(from: start, to: start.addingTimeInterval(1)) ?? [], .fluids, from: start, to: start.addingTimeInterval(1))
+        }
+        XCTAssertEqual(shown(), [drink])
+        drink.ml = 300
+        let payload = try SyncQueue.encode(drink)
+        try store.edit { $0.update(.fluids, rowId: drink.id, payload: payload, title: "") }
+        _ = await store.send(server.take)
+        XCTAssertEqual(shown(), [drink])
+        try store.edit { _ = $0.delete(.fluids, rowId: drink.id, title: "") }
+        _ = await store.send(server.take)
+        XCTAssertEqual(shown(), [])
+    }
+
     func testAChangeThatCantBeStoredIsReported() throws {
         let store = try open()
         try FileManager.default.removeItem(at: store.folder.url)
         XCTAssertThrowsError(try add(TestDrink(at: start, ml: 250), to: store))
         XCTAssertTrue(store.queue.isEmpty)
+    }
+
+    /// Stored with the answer lost, then refused for another reason: the entry is on the server although it says "couldn't be saved".
+    func testDeletingARefusedEntryThatHadArrivedDeletesItThereToo() async throws {
+        let store = try open()
+        let server = FakeServer()
+        let drink = TestDrink(at: start, ml: 250)
+        try await arriveThenFail(drink, store, server)
+        try store.edit { _ = $0.delete(.fluids, rowId: drink.id, title: "") }
+        _ = await store.send(server.take)
+        XCTAssertTrue(server.rows.isEmpty, "it would come back in the diary")
+    }
+
+    func testFixingARefusedEntryThatHadArrivedChangesItThereToo() async throws {
+        let store = try open()
+        let server = FakeServer()
+        var drink = TestDrink(at: start, ml: 250)
+        try await arriveThenFail(drink, store, server)
+        drink.ml = 300
+        let payload = try SyncQueue.encode(drink)
+        try store.edit { $0.update(.fluids, rowId: drink.id, payload: payload, title: "") }
+        _ = await store.send(server.take)
+        XCTAssertEqual(server.rows, [drink.id: drink])
+        XCTAssertTrue(store.queue.isEmpty)
+    }
+
+    private func arriveThenFail(_ drink: TestDrink, _ store: SyncStore, _ server: FakeServer) async throws {
+        try add(drink, to: store)
+        server.weather = [.lostAnswer]
+        _ = await store.send(server.take)
+        for _ in 0..<5 { _ = await store.send { _ in .trouble("odd") } }
+        XCTAssertEqual(store.queue.failed.count, 1)
+    }
+
+    func testAFileThatMakesNoSenseIsReported() throws {
+        let store = try open()
+        try add(TestDrink(at: start, ml: 250), to: store)
+        try store.folder.write(Data("not json".utf8), "waiting.json")
+        XCTAssertEqual(try open().queue.unreadable, 1, "the person must hear that something is missing")
     }
 
     func testOnlyOneRunAtATime() async throws {

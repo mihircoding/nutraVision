@@ -23,6 +23,12 @@ public struct SavedRows<Row: RetryableEntry & Codable>: Codable {
         rows.sort { ($0.entryDate ?? .distantPast, $0.id.uuidString) < ($1.entryDate ?? .distantPast, $1.id.uuidString) }
     }
 
+    /// The server has just confirmed these. Without them an entry would be gone from the screen until the next fetch.
+    public mutating func add(_ stored: [PendingChange], _ table: SyncTable) {
+        guard let from else { return }
+        rows = SyncQueue.apply(stored, to: rows, table, from: from, to: .distantFuture)
+    }
+
     /// Nil when some of those days aren't here.
     public func rows(from start: Date, to end: Date) -> [Row]? {
         guard let from, from <= start else { return nil }

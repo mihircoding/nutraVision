@@ -86,6 +86,7 @@ extension AppModel {
         change(&current.goalSettings)
         try await Backend.shared.saveGoalSettings(current.goalSettings, userId: id)
         guard profile?.id == id else { return }  // signed out meanwhile
+        DiarySync.shared.keep(current)
         profile = current
     }
 }

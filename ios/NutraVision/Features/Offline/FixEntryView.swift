@@ -146,6 +146,7 @@ struct FixEntryView: View {
                     await HealthSync.shared.save(food)
                 case .fluid(let fluid): try await DiarySync.shared.update([fluid])
                 case .weight(let weight):
+                    try DiarySync.shared.correctProfileWeight(change, to: weight.weightKg)
                     try await DiarySync.shared.update([weight])
                     app.weightsVersion += 1
                 case .workout(let workout): try await DiarySync.shared.update([workout])
