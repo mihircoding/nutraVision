@@ -23,8 +23,12 @@ struct FoodDetailView: View {
     @State private var selectedMeal: Meal
     @State private var error: String?
     @State private var saving = false
+    @State private var starring = false
 
-    init(item: FoodItem, meal: Meal, date: Date, source: FoodSource = .search, onLogged: (() -> Void)? = nil,
+    private var library: FoodLibrary { .shared }
+
+    /// `servings` is the portion to start with.
+    init(item: FoodItem, meal: Meal, date: Date, source: FoodSource = .search, servings: Double = 1, onLogged: (() -> Void)? = nil,
          onPick: ((FoodItem, Double) -> Void)? = nil) {
         self.item = item
         self.meal = meal
@@ -33,7 +37,8 @@ struct FoodDetailView: View {
         self.onLogged = onLogged
         self.onPick = onPick
         _selectedMeal = State(initialValue: meal)
-        _gramsText = State(initialValue: item.servingGrams.map { String(Int($0.rounded())) } ?? "")
+        _servings = State(initialValue: servings)
+        _gramsText = State(initialValue: item.servingGrams.map { String(Int(($0 * servings).rounded())) } ?? "")
     }
 
     /// Multiples of the labeled serving; what the log row stores as `servings`.
@@ -75,7 +80,7 @@ struct FoodDetailView: View {
                             .frame(width: 80)
                     }
                 } else {
-                    Stepper(value: $servings, in: 0.25...100, step: 0.25) {
+                    Stepper(value: $servings, in: min(0.25, servings)...max(100, servings), step: 0.25) {
                         Text("Servings: \(servings, format: .number.precision(.fractionLength(0...2)))")
                     }
                 }
@@ -90,7 +95,7 @@ struct FoodDetailView: View {
                 if item.source == .off { OpenFoodFactsCredit() }
             }
             Section("Fit for you") {
-                VerdictBadge(verdict: app.verdict(name: item.name, item: total, day: logDay),
+                VerdictBadge(verdict: app.verdict(name: library.verdictName(item.name, ref: item.sourceRef), item: total, day: logDay),
                              missing: app.missing(item.missing ?? [], in: [item.perServing]))
             }
             Section {
@@ -108,6 +113,31 @@ struct FoodDetailView: View {
         }
         .navigationTitle("Food")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // No star until it's known which foods have one, or while the server has no favorites yet.
+            if library.favorites != nil {
+                ToolbarItem(placement: .primaryAction) { star }
+            }
+        }
+        .task { if library.favorites == nil { try? await library.loadFavorites() } }
+        .task { if SavedMealRow.id(ofRef: item.sourceRef) != nil, library.meals == nil { try? await library.loadMeals() } }
+    }
+
+    private var star: some View {
+        let food = SavedFood(item: item, servings: 1, source: source)
+        let isFavorite = library.isFavorite(food.key)
+        return Button {
+            starring = true
+            error = nil
+            Task {
+                defer { starring = false }
+                do { try await library.setFavorite(food, !isFavorite) } catch { self.error = error.localizedDescription }
+            }
+        } label: {
+            Image(systemName: isFavorite ? "star.fill" : "star")
+        }
+        .disabled(starring)
+        .accessibilityLabel(isFavorite ? "Remove from favorites" : "Add to favorites")
     }
 
     private func add() {
