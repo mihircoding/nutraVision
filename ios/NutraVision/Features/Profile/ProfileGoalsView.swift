@@ -140,7 +140,7 @@ struct GoalSection: View {
     private var advice: String? {
         if draft.weeklyRateKg < 0,
            !TargetCalculator.allowsWeightLoss(stats: draft.bodyStats, conditionIds: draft.conditions) {
-            return "NutraVision doesn't set weight-loss targets during pregnancy or under 18. Talk to your doctor first."
+            return "NutraVision doesn't set weight-loss targets during pregnancy, under 18 or when you're underweight. Talk to your doctor first."
         }
         guard let weight = draft.weightKg, let goal = draft.goalWeightKg else { return nil }
         // A calorie target never goes below a safe minimum, which can make the real pace slower than the slider's.
@@ -225,7 +225,7 @@ struct TargetsSection: View {
             Text(title)
             Spacer()
             TextField(unit, value: value, format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
             Text(unit).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
         }
     }
@@ -287,7 +287,7 @@ struct TargetsSection: View {
                 get: { draft[keyPath: path] },
                 set: { value in draft[keyPath: path] = value.flatMap { $0 > 0 ? min($0, max) : nil } }),
                 format: .number.precision(.fractionLength(0)))
-                .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90)
+                .keyboardType(.numberPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
         }
@@ -311,14 +311,14 @@ struct HeightField: View {
             Spacer()
             switch unit {
             case .ftIn:
-                TextField("ft", value: $feet, format: .number.precision(.fractionLength(0))).frame(width: 40)
+                TextField("ft", value: $feet, format: .number.precision(.fractionLength(0))).numberFieldWidth(40)
                     .accessibilityLabel("Height, feet")
                 Text("ft")
-                TextField("in", value: $inches, format: .number.precision(.fractionLength(0...1))).frame(width: 50)
+                TextField("in", value: $inches, format: .number.precision(.fractionLength(0...1))).numberFieldWidth(50)
                     .accessibilityLabel("Height, inches")
                 Text("in")
             case .cm:
-                TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1))).frame(width: 70)
+                TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1))).numberFieldWidth(70)
                     .accessibilityLabel("Height in centimeters")
                 Text("cm")
             }
@@ -368,7 +368,7 @@ struct WeightField: View {
             Text(title)
             Spacer()
             TextField(unit.rawValue, value: shown, format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                 .accessibilityLabel("\(title) in \(unit.spokenName)")
             WeightUnitPicker(unit: $unit).pickerStyle(.menu)
         }

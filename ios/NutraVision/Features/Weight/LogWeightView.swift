@@ -42,7 +42,7 @@ struct LogWeightView: View {
                         Spacer()
                         TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                             .accessibilityLabel("Weight")
-                            .frame(width: 90)
+                            .numberFieldWidth(90)
                         WeightUnitPicker(unit: $unit).pickerStyle(.segmented).frame(width: 90)
                     }
                 }

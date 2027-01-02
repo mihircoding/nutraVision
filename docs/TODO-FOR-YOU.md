@@ -48,6 +48,7 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
     confirmed; if they don't match, you can pick the columns by hand.
 16. **Ask a clinician to check the fasting timer's rules** too: who isn't offered it, and who is told to ask their doctor first. And the limits of **Check my calorie
     target**: it suggests at most 100 kcal at a time, never under the safe minimum, and not with heart, kidney or liver disease.
+    Also ask which carb limit per meal to use for diabetes: the food rating turns red above 45 g, while the diabetes page says 45 to 60 g.
 
 ## Good to know
 

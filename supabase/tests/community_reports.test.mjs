@@ -42,7 +42,7 @@ async function account() {
 }
 async function post(user) {
   const id = randomUUID();
-  await ok(user, 'add_post', { new_id: id, in_topic: 'general', new_title: 'A title', new_body: `Text ${id}` });
+  await ok(user, 'add_post', { new_id: id, in_topic: 'general', new_title: 'A title', new_body: `Text ${id.replace(/\d/g, 'x')}` });  // ten digits in a row read as a phone number
   return id;
 }
 async function reply(user, postId) {

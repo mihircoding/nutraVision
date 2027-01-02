@@ -53,4 +53,14 @@ final class BugHuntTests: XCTestCase {
     XCTAssertEqual(ConditionCatalog.warnings(for: "hypertension", profileConditions: ["ckd"]).count, 1)
     for c in ConditionCatalog.all { XCTAssertEqual(ConditionCatalog.warnings(for: c.id, profileConditions: [c.id]), [], c.id) }
   }
+
+  func testUnderweightGetsNoDeficit() {
+    let now = Date(timeIntervalSince1970: 1_798_848_000)
+    let birth = Date(timeIntervalSince1970: 800_000_000)
+    func allowed(_ kg: Double) -> Bool {
+      TargetCalculator.allowsWeightLoss(stats: BodyStats(sex: .female, birthDate: birth, heightCm: 170, weightKg: kg, activity: .light), conditionIds: [], now: now)
+    }
+    XCTAssertFalse(allowed(50))  // BMI 17.3
+    XCTAssertTrue(allowed(54))   // BMI 18.7
+  }
 }

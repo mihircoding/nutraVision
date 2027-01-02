@@ -92,7 +92,7 @@ struct LogVitalView: View {
                             Text("Blood sugar")
                             Spacer()
                             TextField(unit == .mgDl ? "110" : "6.1", text: $glucose)
-                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                                 .accessibilityLabel("Blood sugar in \(unit.rawValue)")
                             Picker("Unit", selection: $unit) {
                                 ForEach(GlucoseUnit.allCases) { Text($0.rawValue).tag($0) }
@@ -161,7 +161,7 @@ struct LogVitalView: View {
             Text(title)
             Spacer()
             TextField(placeholder, text: text)
-                .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80)
+                .keyboardType(.numberPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .leading)
         }

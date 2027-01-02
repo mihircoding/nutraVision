@@ -127,9 +127,11 @@ public enum TargetCalculator {
     return cal.dateComponents([.year], from: birth, to: now).year
   }
 
-  /// Nobody pregnant or under 18 gets a calorie deficit from the app; that is for their doctor to decide.
+  /// Nobody pregnant, under 18 or underweight gets a calorie deficit from the app; that is for their doctor to decide.
   public static func allowsWeightLoss(stats: BodyStats, conditionIds: [String], now: Date = Date()) -> Bool {
-    !conditionIds.contains("pregnancy") && (age(stats, now: now) ?? 18) >= 18
+    if let cm = stats.heightCm, let kg = stats.weightKg, cm > 0,
+       kg / (cm / 100 * cm / 100) < WeightPlanAnalysis.underweightBMI { return false }
+    return !conditionIds.contains("pregnancy") && (age(stats, now: now) ?? 18) >= 18
   }
 
   /// The least calories a day the app ever sets as a target.
