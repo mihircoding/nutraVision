@@ -3,6 +3,7 @@ import Foundation
 /// The diary tables that can be changed without a connection. Raw values are the server's table names.
 public enum SyncTable: String, Codable, CaseIterable, Sendable {
     case food = "food_logs", fluids = "fluid_logs", weights = "weight_logs", workouts
+    case vitals = "vital_logs", symptoms = "symptom_logs"
 }
 
 /// One change to a diary row that the server hasn't confirmed yet.

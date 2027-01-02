@@ -15,9 +15,10 @@ struct FixEntryView: View {
     @State private var error: String?
     @State private var saving = false
     private let unit = WeightUnit.current
+    private let glucoseUnit = GlucoseUnit.current
 
     private enum Entry {
-        case food(FoodLogRow), fluid(FluidLogRow), weight(WeightLogRow), workout(WorkoutRow)
+        case food(FoodLogRow), fluid(FluidLogRow), weight(WeightLogRow), workout(WorkoutRow), vital(VitalLogRow), symptom(SymptomLogRow)
     }
 
     var body: some View {
@@ -61,6 +62,9 @@ struct FixEntryView: View {
         case .fluid: return ["Amount (ml)"]
         case .weight: return ["Weight (\(unit.rawValue))"]
         case .workout: return ["Minutes", "Calories"]
+        case .vital(let vital):
+            return vital.kind == .bloodPressure ? ["Systolic (top)", "Diastolic (bottom)"] : ["Blood sugar (\(glucoseUnit.rawValue))"]
+        case .symptom: return ["How bad, 1 to 10"]
         }
     }
 
@@ -95,6 +99,21 @@ struct FixEntryView: View {
             first = text(workout.durationMin)
             second = text(workout.kcal)
             entry = .workout(workout)
+        case .vitals:
+            guard let vital = try? decoder.decode(VitalLogRow.self, from: data) else { return }
+            date = vital.measuredAt
+            if let systolic = vital.systolic, let diastolic = vital.diastolic {
+                first = "\(systolic)"
+                second = "\(diastolic)"
+            } else if let mgDl = vital.glucoseMgDl {
+                first = text(glucoseUnit.value(mgDl))
+            }
+            entry = .vital(vital)
+        case .symptoms:
+            guard let symptom = try? decoder.decode(SymptomLogRow.self, from: data) else { return }
+            date = symptom.loggedAt
+            first = "\(symptom.severity)"
+            entry = .symptom(symptom)
         }
     }
 
@@ -128,6 +147,25 @@ struct FixEntryView: View {
             workout.durationMin = minutes
             workout.kcal = kcal
             return .workout(workout)
+        case .vital(var vital)?:
+            vital.measuredAt = date
+            if vital.kind == .bloodPressure {
+                guard let systolic = NumberInput.parse(first, in: 50...300), let diastolic = NumberInput.parse(second, in: 30...200),
+                      systolic > diastolic else { return nil }
+                vital.systolic = Int(systolic.rounded())
+                vital.diastolic = Int(diastolic.rounded())
+            } else {
+                guard let typed = NumberInput.parse(first, in: 0.1...1_000) else { return nil }
+                let mgDl = (glucoseUnit.mgDl(fromEntered: typed) * 10).rounded() / 10
+                guard (10...1_000).contains(mgDl) else { return nil }
+                vital.glucoseMgDl = mgDl
+            }
+            return .vital(vital)
+        case .symptom(var symptom)?:
+            guard let severity = NumberInput.parse(first, in: 1...10) else { return nil }
+            symptom.loggedAt = date
+            symptom.severity = Int(severity.rounded())
+            return .symptom(symptom)
         case nil: return nil
         }
     }
@@ -150,6 +188,14 @@ struct FixEntryView: View {
                     try await DiarySync.shared.update([weight])
                     app.weightsVersion += 1
                 case .workout(let workout): try await DiarySync.shared.update([workout])
+                case .vital(let vital):
+                    try await DiarySync.shared.update([vital])
+                    await HealthReadings.shared.remove(vital.id)
+                    await HealthReadings.shared.save(vital)
+                    app.vitalsVersion += 1
+                case .symptom(let symptom):
+                    try await DiarySync.shared.update([symptom])
+                    app.symptomsVersion += 1
                 }
                 try? await app.reloadToday()
                 dismiss()

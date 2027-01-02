@@ -43,6 +43,28 @@ extension WorkoutRow: DiaryRow {
     var syncTitle: String { "\(kind.title), \(Int(durationMin.rounded())) min" }
 }
 
+extension VitalLogRow: DiaryRow {
+    static var syncTable: SyncTable { .vitals }
+    static var dateColumn: String { "measured_at" }
+    var syncTitle: String {
+        if let systolic, let diastolic { return "Blood pressure, \(systolic)/\(diastolic)" }
+        return glucoseMgDl.map { "Blood sugar, \(GlucoseUnit.current.format($0))" } ?? "Blood sugar"
+    }
+}
+
+extension SymptomLogRow: DiaryRow {
+    static var syncTable: SyncTable { .symptoms }
+    static var dateColumn: String { "logged_at" }
+    var syncTitle: String { "Symptoms, \(severity) of 10" }
+}
+
+extension GlucoseUnit {
+    /// The unit this person chose.
+    static var current: GlucoseUnit {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(GlucoseUnit.init(rawValue:)) ?? .localDefault
+    }
+}
+
 extension WeightUnit {
     /// The unit this person chose.
     static var current: WeightUnit {
@@ -57,6 +79,8 @@ struct SavedDiary {
     var fluids = SavedRows<FluidLogRow>()
     var weights = SavedRows<WeightLogRow>()
     var workouts = SavedRows<WorkoutRow>()
+    var vitals = SavedRows<VitalLogRow>()
+    var symptoms = SavedRows<SymptomLogRow>()
     var results = FoodResults()
 
     func title(_ table: SyncTable, _ id: UUID) -> String {
@@ -65,6 +89,8 @@ struct SavedDiary {
         case .fluids: return fluids.rows.first { $0.id == id }?.syncTitle ?? "Drink"
         case .weights: return weights.rows.first { $0.id == id }?.syncTitle ?? "Weight"
         case .workouts: return workouts.rows.first { $0.id == id }?.syncTitle ?? "Exercise"
+        case .vitals: return vitals.rows.first { $0.id == id }?.syncTitle ?? "Reading"
+        case .symptoms: return symptoms.rows.first { $0.id == id }?.syncTitle ?? "Symptoms"
         }
     }
 }

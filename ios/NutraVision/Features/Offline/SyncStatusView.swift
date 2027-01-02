@@ -87,6 +87,8 @@ struct SyncStatusView: View {
         case .fluids: return "drop"
         case .weights: return "scalemass"
         case .workouts: return "figure.run"
+        case .vitals: return "heart.text.square"
+        case .symptoms: return "list.bullet.clipboard"
         }
     }
 
@@ -109,7 +111,10 @@ struct SyncStatusView: View {
         }
         Task {
             if change.table == .food, change.action == .insert { await HealthSync.shared.remove(change.rowId) }
+            if change.table == .vitals, change.action == .insert { await HealthReadings.shared.remove(change.rowId) }
             app.weightsVersion += 1
+            app.vitalsVersion += 1
+            app.symptomsVersion += 1
             try? await app.reloadToday()
         }
     }

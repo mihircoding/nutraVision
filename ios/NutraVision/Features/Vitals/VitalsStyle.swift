@@ -67,7 +67,11 @@ struct CategoryChip: View {
     }
 }
 
-/// One reading: value, when, context and note, with its category.
+extension VitalLogRow {
+    var bloodPressureText: String? { systolic.flatMap { s in diastolic.map { "\(s)/\($0) mmHg" } } }
+}
+
+/// One reading: value, when, context, where it came from and note, with its category.
 struct VitalRowView: View {
     let vital: VitalLogRow
     let unit: GlucoseUnit
@@ -79,6 +83,13 @@ struct VitalRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value).font(.body.monospacedDigit())
                 Text(detail).font(.caption).foregroundStyle(.secondary)
+                if vital.source == .healthkit {
+                    HStack(spacing: 4) {
+                        HealthHeart()
+                        Text(vital.sourceName ?? "Apple Health")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
                 if let note = vital.note, !note.isEmpty {
                     Text(note).italic().font(.caption).foregroundStyle(.secondary)
                 }
@@ -94,9 +105,7 @@ struct VitalRowView: View {
     }
 
     private var value: String {
-        if let s = vital.systolic, let d = vital.diastolic {
-            return "\(s)/\(d) mmHg" + (vital.pulse.map { " · pulse \($0)" } ?? "")
-        }
+        if let pressure = vital.bloodPressureText { return pressure + (vital.pulse.map { " · pulse \($0)" } ?? "") }
         return vital.glucoseMgDl.map(unit.format) ?? ""
     }
 

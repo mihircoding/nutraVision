@@ -117,6 +117,7 @@ struct LogVitalView: View {
                         Button("Change to \(likelyUnit.rawValue)") { unit = likelyUnit }
                         if mgDl != nil { Text(ifUnitIsRight).font(.footnote) }
                         recheckReminder
+                        NotSentYetNote()
                     }
                 } else if let advice {
                     Section {
@@ -126,6 +127,7 @@ struct LogVitalView: View {
                         }
                         .accessibilityElement(children: .combine)
                         recheckReminder
+                        if advice.text != nil { NotSentYetNote() }
                     }
                 }
 
@@ -207,35 +209,11 @@ struct LogVitalView: View {
         case .bloodPressure:
             guard let sys, let dia else { return nil }
             let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia, pregnant: pregnant)
-            let text: String?
-            switch c {
-            case .crisis where pregnant:
-                text = "In pregnancy this is an emergency, even if you feel well. Call your doctor or midwife now, or go to the hospital. Measure again in 5 minutes, but don't wait for it to call. If you have a severe headache, vision changes, pain in your upper belly, trouble breathing, chest pain or a seizure, call 911."
-            case .stage2 where pregnant:
-                text = "In pregnancy, call your doctor or midwife today about 140/90 or higher. If you have a severe headache, vision changes, pain in your upper belly, trouble breathing or chest pain, call 911 or go to the hospital now."
-            case .crisis:
-                text = "Wait 5 minutes and measure again. If it's still over 180/120, contact your doctor now. If you also have chest pain, shortness of breath, back pain, numbness, weakness, trouble speaking or vision changes, call 911."
-            case .low:
-                text = "Under 90/60 is normal for some people. If you feel dizzy or lightheaded, sit or lie down, and tell your doctor. For fainting, confusion, chest pain, trouble breathing or cold, clammy skin, call 911."
-            case .normal, .elevated, .stage1, .stage2:
-                text = nil
-            }
-            return (c.title, c.color, text)
+            return (c.title, c.color, VitalAdvice.bloodPressure(c, pregnant: pregnant))
         case .glucose:
             guard let mgDl else { return nil }
             let c = GlucoseCategory.classify(mgDl: mgDl, context: context, pregnant: pregnant)
-            let text: String?
-            switch c {
-            case .low:
-                text = "Follow your care plan. For most people that's 15 g of fast-acting carbs, such as half a cup of juice, then check again in 15 minutes."
-            case .veryLow:
-                text = "Treat it now: 15 g of fast-acting carbs, then check again in 15 minutes. If you can't safely eat or drink, someone should give glucagon or call 911."
-            case .veryHigh:
-                text = "Follow your care plan. Check for ketones if you've been told to, and contact your doctor if it stays this high. If you're vomiting, confused, very drowsy, breathing fast, or your breath smells fruity, call 911 or go to the emergency room."
-            case .inRange, .high:
-                text = pregnant ? "Usual goals in pregnancy: under \(unit.format(95)) before meals, \(unit.format(140)) one hour after and \(unit.format(120)) two hours after. Follow the ones your care team gave you." : nil
-            }
-            return (c.title, c.color, text)
+            return (c.title, c.color, VitalAdvice.glucose(c, pregnant: pregnant, unit: unit))
         }
     }
 
@@ -259,7 +237,7 @@ struct LogVitalView: View {
         Task {
             defer { saving = false }
             do {
-                try await Backend.shared.insertVital(row)
+                try await Backend.shared.logVital(row)
                 if !needsRecheck { await DailyReminder.cancelRecheck(row.kind, measuredAt: row.measuredAt) }
                 app.vitalsVersion += 1
                 dismiss()

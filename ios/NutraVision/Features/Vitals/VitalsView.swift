@@ -23,6 +23,11 @@ struct VitalsView: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            if let pregnant = app.profile?.isPregnant,
+               [bloodPressure.last, glucose.last].contains(where: { $0?.needsAdvice(pregnant: pregnant) ?? false }) {
+                Section { FreshReadingAdvice(bloodPressure: bloodPressure.last, glucose: glucose.last, pregnant: pregnant) }
+            }
+            UnsentNote(table: .vitals)
             if loaded && vitals.isEmpty && error == nil {
                 ContentUnavailableView {
                     Label("No readings yet", systemImage: "heart.text.square")
@@ -53,6 +58,15 @@ struct VitalsView: View {
                     Text("Blood sugar")
                 } footer: {
                     Text("Dashed lines: \(unit.format(70)) and \(unit.format(180)). Targets for most adults with diabetes are \(unit.format(80))–\(unit.format(130)) before meals and under \(unit.format(180)) after.")
+                }
+            }
+            if HealthSync.isAvailable {
+                Section {
+                    NavigationLink { AppleHealthView() } label: {
+                        Label(HealthReadings.shared.importsReadings ? "Apple Health" : "Import readings from Apple Health", systemImage: "heart")
+                    }
+                } footer: {
+                    if glucose.contains(where: { $0.source == .healthkit }) { Text(HealthReadingsSection.sensorNote) }
                 }
             }
             if !vitals.isEmpty {
@@ -93,7 +107,10 @@ struct VitalsView: View {
         .sheet(item: $exported, onDismiss: { DiaryExport.removeFiles() }) { ShareSheet(url: $0.url) }
         .sheet(item: $logging) { kind in LogVitalView(kind: kind) }
         .task(id: app.vitalsVersion) { await load() }
-        .refreshable { await load() }
+        .refreshable {
+            try? await app.importReadings()
+            await load()
+        }
     }
 
     private func row(_ vital: VitalLogRow) -> some View {
@@ -109,8 +126,8 @@ struct VitalsView: View {
         guard let userId = Backend.shared.userId else { return }
         let now = Date()
         do {
-            vitals = try await Backend.shared.vitals(userId: userId, from: now.addingTimeInterval(-90 * 86_400),
-                                                     to: now.addingTimeInterval(86_400))
+            vitals = try await Backend.shared.savedVitals(userId: userId, from: now.addingTimeInterval(-90 * 86_400),
+                                                          to: now.addingTimeInterval(86_400))
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -135,7 +152,7 @@ struct VitalsView: View {
 
     private func delete(_ vital: VitalLogRow) async {
         do {
-            try await Backend.shared.deleteVital(id: vital.id)
+            try await Backend.shared.removeVital(vital)
             vitals.removeAll { $0.id == vital.id }
             app.vitalsVersion += 1
         } catch {
