@@ -21,7 +21,7 @@ extension DayWindow {
     /// A page of history: the day of the newest entry and the ones before it. Starting at an entry skips empty months.
     public static func page(endingOn newest: Date, days: Int, calendar: Calendar = .current) -> DayWindow {
         let day = calendar.startOfDay(for: newest)
-        let end = calendar.date(byAdding: .day, value: 1, to: day) ?? day.addingTimeInterval(86_400)
-        return DayWindow(start: calendar.date(byAdding: .day, value: -days, to: end) ?? day, end: end, calendar: calendar)
+        let end = calendar.dayStart(1, after: day)
+        return DayWindow(start: calendar.dayStart(-days, after: end), end: end)
     }
 }

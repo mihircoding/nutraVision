@@ -9,7 +9,10 @@ struct CommunityPostView: View {
     @State private var post: CommunityPost?
     @State private var replies: [CommunityReply] = []
     @State private var hasMore = false
+    /// Loading failed: shown at the top, with a Retry.
     @State private var error: String?
+    /// Something the user did failed: shown at the bottom, which is in view however long the thread is.
+    @State private var actionError: String?
     @State private var draft = ""
     @State private var retry = RetryID()
     @State private var offeringHelp = false
@@ -31,7 +34,15 @@ struct CommunityPostView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if post?.hidden == false { replyBar }
+                VStack(spacing: 0) {
+                    if let actionError {
+                        Text(actionError).font(.footnote).foregroundStyle(Theme.bad)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal).padding(.top, 8)
+                            .background(.bar)
+                    }
+                    if post?.hidden == false { replyBar }
+                }
             }
             .task { if post == nil { await load() } }
             .refreshable { await load() }
@@ -188,14 +199,18 @@ struct CommunityPostView: View {
         await working {
             try await Backend.shared.addCommunityReply(id: retry.id(for: text), postId: postId, body: text)
             retry.sent()
-            draft = ""
-            // Everything up to the new one, which is the last.
-            repeat {
-                let page = try await Backend.shared.communityReplies(postId: postId, after: replies.last)
-                replies += page
-                hasMore = page.count == Backend.communityRepliesPage
-            } while hasMore
-            show(try await Backend.shared.communityPost(id: postId))
+            if draft == text { draft = "" }  // not what was typed while it was sending
+            do {
+                // Everything up to the new one, which is the last.
+                repeat {
+                    let page = try await Backend.shared.communityReplies(postId: postId, after: replies.last)
+                    replies += page
+                    hasMore = page.count == Backend.communityRepliesPage
+                } while hasMore
+                show(try await Backend.shared.communityPost(id: postId))
+            } catch {
+                self.error = error.localizedDescription  // the reply was sent; only showing it failed
+            }
         }
     }
 
@@ -235,12 +250,13 @@ struct CommunityPostView: View {
     private func working(_ change: () async throws -> Void) async {
         guard !busy else { return }
         busy = true
+        actionError = nil
         defer { busy = false }
         do {
             try await change()
-            error = nil
         } catch {
-            self.error = error.localizedDescription
+            actionError = error.localizedDescription
+            AccessibilityNotification.Announcement(error.localizedDescription).post()
         }
     }
 }

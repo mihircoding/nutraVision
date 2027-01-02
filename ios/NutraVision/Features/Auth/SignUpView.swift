@@ -25,9 +25,10 @@ struct SignUpView: View {
         password.isEmpty || password.count >= 8 ? nil : "Use at least 8 characters."
     }
     private var valid: Bool {
-        !fullName.trimmingCharacters(in: .whitespaces).isEmpty && email.contains("@") && password.count >= 8
-            && (role == .patient || (!specialty.isEmpty && !license.isEmpty))
+        isFilled(fullName) && email.contains("@") && password.count >= 8
+            && (role == .patient || (isFilled(specialty) && isFilled(license)))
     }
+    private func isFilled(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         Form {

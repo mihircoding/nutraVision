@@ -23,38 +23,47 @@ public struct LoggedDay: Equatable, Sendable {
     }
 }
 
+extension Calendar {
+    /// The start of the day `days` after the one that starts at `day`. Where the clocks change at midnight a day can
+    /// start at 01:00, and adding days to that alone would give 01:00 on an ordinary day too.
+    func dayStart(_ days: Int, after day: Date) -> Date {
+        date(byAdding: .day, value: days, to: day).map(startOfDay) ?? day
+    }
+}
+
 /// Whole local days, from `start` up to but not including `end`.
 public struct DayWindow: Equatable, Sendable {
     public let start: Date
     public let end: Date
     public let days: Int
 
-    public init(start: Date, end: Date, calendar: Calendar = .current) {
+    public init(start: Date, end: Date) {
         self.start = start
         self.end = max(start, end)
-        days = max(calendar.dateComponents([.day], from: start, to: end).day ?? 0, 0)
+        // Rounded: a day on which the clocks change is an hour shorter or longer.
+        days = max(Int((end.timeIntervalSince(start) / 86_400).rounded()), 0)
     }
 
     /// The last `count` full days. Today isn't over, so it would pull every average down.
     public static func last(_ count: Int, before now: Date, calendar: Calendar = .current) -> DayWindow {
         let today = calendar.startOfDay(for: now)
-        return DayWindow(start: calendar.date(byAdding: .day, value: -count, to: today) ?? today, end: today, calendar: calendar)
+        return DayWindow(start: calendar.dayStart(-count, after: today), end: today)
     }
 
     /// The calendar week around `date`, starting on the calendar's first weekday.
     public static func week(of date: Date, calendar: Calendar = .current) -> DayWindow {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: date) else { return last(7, before: date, calendar: calendar) }
-        return DayWindow(start: week.start, end: week.end, calendar: calendar)
+        return DayWindow(start: week.start, end: week.end)
     }
 
     /// As many days again, just before these.
     public func previous(calendar: Calendar = .current) -> DayWindow {
-        DayWindow(start: calendar.date(byAdding: .day, value: -days, to: start) ?? start, end: start, calendar: calendar)
+        DayWindow(start: calendar.dayStart(-days, after: start), end: start)
     }
 
     /// Only the days that are over.
     public func finished(by now: Date, calendar: Calendar = .current) -> DayWindow {
-        DayWindow(start: start, end: min(end, max(start, calendar.startOfDay(for: now))), calendar: calendar)
+        DayWindow(start: start, end: min(end, max(start, calendar.startOfDay(for: now))))
     }
 
     public func contains(_ date: Date) -> Bool { date >= start && date < end }
@@ -105,7 +114,9 @@ public struct TrendPoint: Equatable, Sendable, Identifiable {
         let size = window.days > 31 ? 7 : 1
         var out: [TrendPoint] = []
         var end = window.end
-        while end > window.start, let step = calendar.date(byAdding: .day, value: -size, to: end), step < end {
+        while end > window.start {
+            let step = calendar.dayStart(-size, after: end)
+            guard step < end else { break }
             let start = max(step, window.start)
             let inside = days.filter { $0.day >= start && $0.day < end && nutrient.value(in: $0.total) != nil }
             if let value = nutrient.average(of: inside) {
