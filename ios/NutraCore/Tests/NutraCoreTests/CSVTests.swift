@@ -26,4 +26,7 @@ final class CSVTests: XCTestCase {
     let doc = CSV.document(header: ["date", "food"], rows: [["2026-11-24", "Oats, rolled"], ["2026-11-24", "Tea"]])
     XCTAssertEqual(doc, "date,food\r\n2026-11-24,\"Oats, rolled\"\r\n2026-11-24,Tea\r\n")
   }
+  func testAPastedNoteStaysInItsCell() {
+    XCTAssertEqual(CSV.field("felt ill\r\nafter lunch"), "\"felt ill\r\nafter lunch\"")
+  }
 }

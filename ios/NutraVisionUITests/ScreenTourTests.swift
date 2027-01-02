@@ -80,11 +80,17 @@ final class ScreenTourTests: XCTestCase {
             app.staticTexts["Care Team"].firstMatch.tap()
             sleep(3)
             snap("27-patient-care-team")
+            let viewed = app.buttons["Who viewed my records"].firstMatch
+            XCTAssertTrue(viewed.waitForExistence(timeout: 5), "patients can't see who viewed their records")
+            viewed.tap()
+            sleep(3)
+            snap("27b-patient-who-viewed")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars["Care Team"].waitForExistence(timeout: 5))
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
-        let vitals = app.buttons["Vitals"].firstMatch
-        if vitals.waitForExistence(timeout: 3) || app.staticTexts["Vitals"].exists {
-            (vitals.exists ? vitals : app.staticTexts["Vitals"].firstMatch).tap()
+        do {
+            openFromMore("Vitals")
             sleep(3)
             snap("28-patient-vitals")
             let log = app.navigationBars["Vitals"].buttons["Log a reading"]
@@ -102,14 +108,27 @@ final class ScreenTourTests: XCTestCase {
                     sleep(1)
                     snap("29-patient-log-blood-pressure")  // crisis advice; cancelled, never saved
                 }
+                // 6.1 is an ordinary reading in mmol/L and an impossible one in mg/dL: the form must ask.
+                app.buttons["Blood sugar"].firstMatch.tap()
+                let sugar = app.textFields["Blood sugar in mg/dL"]
+                if sugar.waitForExistence(timeout: 3) {
+                    sugar.enter("6.1")
+                    let question = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Does your meter show mmol/L")).firstMatch
+                    XCTAssertTrue(question.waitForExistence(timeout: 5), "a mmol/L number typed as mg/dL isn't questioned")
+                    snap("29b-patient-log-glucose-unit")
+                    sugar.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "62")
+                    let done = app.toolbars.buttons["Done"].firstMatch
+                    if done.exists { done.tap() }  // the advice sits under the keyboard
+                    XCTAssertTrue(app.buttons["Remind me in 15 minutes"].waitForExistence(timeout: 5), "no recheck reminder for a low")
+                    snap("29c-patient-log-low-glucose")
+                }
                 app.buttons["Cancel"].tap()
             }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
         // The symptom diary, and the advice for a red-flag symptom (cancelled, never saved).
-        let symptoms = app.buttons["Symptoms"].firstMatch
-        if symptoms.waitForExistence(timeout: 3) {
-            symptoms.tap()
+        do {
+            openFromMore("Symptoms")
             sleep(3)
             snap("28b-patient-symptoms")
             let log = app.navigationBars["Symptoms"].buttons["Log symptoms"]
@@ -129,10 +148,23 @@ final class ScreenTourTests: XCTestCase {
             }
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+        // The page to take to an appointment.
+        openFromMore("Visit summary")
+        // Maria's blood sugar line: near the top, since a list only loads the rows on screen.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "% from 70 ")).firstMatch
+            .waitForExistence(timeout: 90), "the visit summary is empty")  // as sign-up: CI's requests can stall
+        snap("28d-patient-visit-summary")
+        app.navigationBars["Visit summary"].buttons["Share as PDF"].tap()
+        sleep(3)
+        snap("28e-patient-visit-summary-share")
+        let closeShare = app.buttons["Close"].firstMatch
+        if closeShare.waitForExistence(timeout: 5) { closeShare.tap() } else { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(app.navigationBars["Visit summary"].buttons.element(boundBy: 0).waitForExistence(timeout: 5))
+        sleep(1)
+        app.navigationBars["Visit summary"].buttons.element(boundBy: 0).tap()
         // A digestive condition, with its recipe ideas.
-        let conditions = app.buttons["Conditions"].firstMatch
-        if conditions.waitForExistence(timeout: 3) {
-            conditions.tap()
+        do {
+            openFromMore("Conditions")
             let ibd = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "IBD")).firstMatch
             if !ibd.waitForExistence(timeout: 3) { app.swipeUp() }
             if ibd.exists {
@@ -182,6 +214,48 @@ final class ScreenTourTests: XCTestCase {
         XCTAssertTrue(banana.waitForNonExistence(timeout: 15), "the deleted banana is still in the diary")
     }
 
+    /// A barcode typed by hand finds the product (the simulator has no camera). Nothing is saved.
+    func testTypedBarcode() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        chooseFromAddMenu("Barcode")
+        let number = app.textFields["Barcode number"]
+        XCTAssertTrue(number.waitForExistence(timeout: 5), "there's nowhere to type the barcode")
+        let lookUp = app.buttons["Look up"]
+        number.enter("12345")
+        XCTAssertFalse(lookUp.isEnabled, "looks up an incomplete barcode")
+        number.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue
+                        + XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "012345678905")
+        snap("45-type-barcode")
+        lookUp.tap()
+        XCTAssertTrue(app.navigationBars["Food"].waitForExistence(timeout: 15), "the product didn't open")
+        XCTAssertTrue(app.staticTexts["Instant Oatmeal"].exists, "opened another product")
+        snap("46-barcode-product")
+    }
+
+    /// A photo chosen from the library is analyzed like one from the camera. Nothing is saved.
+    func testChoosePhoto() throws {
+        try requireBackend()
+        signIn("maria@nutravision.demo")
+        chooseFromAddMenu("Photo scan")
+        let agree = app.buttons["Continue"]
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "photos could go to the AI without asking")
+        XCTAssertFalse(app.buttons["Choose a photo"].exists, "a photo can be chosen before agreeing")
+        agree.tap()
+        let choose = app.buttons["Choose a photo"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        // The simulator comes with a few sample photos.
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 30), "the photo picker shows no photos")
+        sleep(2)
+        snap("47a-photo-picker")
+        // By position: iOS runs the picker in its own process, and its photos report as not hittable.
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["Oatmeal"].waitForExistence(timeout: 90), "the photo wasn't analyzed")
+        snap("47-photo-result")
+    }
+
     /// Logs a weight in pounds (the simulator's region is the US), sees it in pounds, then deletes it.
     func testWeightInPounds() throws {
         try requireBackend()
@@ -195,7 +269,7 @@ final class ScreenTourTests: XCTestCase {
         snap("40-profile-goals")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        app.buttons["Weight history"].firstMatch.tap()
+        openFromMore("Weight history")
         let logWeight = app.navigationBars["Weight"].buttons["Log weight"]
         XCTAssertTrue(logWeight.waitForExistence(timeout: 5))
         logWeight.tap()
@@ -321,6 +395,22 @@ final class ScreenTourTests: XCTestCase {
         XCTFail("sign-in did not reach the tab bar, even after a relaunch")
     }
 
+    /// Opens the Add menu and taps a row. The "Save Password?" sheet can come up over either long after the sign-in.
+    private func chooseFromAddMenu(_ label: String) {
+        let row = app.buttons[label].firstMatch
+        let deadline = Date().addingTimeInterval(20)
+        repeat {
+            dismissSavePasswordPrompt(within: 0)
+            if row.exists && row.isHittable { row.tap(); return }
+            let add = app.tabBars.firstMatch.buttons["Add"]
+            if !row.exists && add.exists && add.isHittable { add.tap() }
+            usleep(500_000)
+        } while Date() < deadline
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let shown = [app, springboard].flatMap { $0.buttons.allElementsBoundByIndex.map(\.label) }
+        XCTFail("can't tap \(label) in the Add menu; buttons on screen: \(shown.joined(separator: ", "))")
+    }
+
     /// Opens Search food from the Add menu, taps the sheet's Cancel and checks we're back on the
     /// Add menu. Logs the sheet's navigation bar so a failure shows what the button really is.
     private func checkAddFoodCancel() {
@@ -385,9 +475,20 @@ final class ScreenTourTests: XCTestCase {
         guard tabBar.exists else { return }
         tabBar.buttons["More"].tap()
         let signOut = app.buttons["Sign out"]
-        if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+        _ = signOut.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         signOut.tap()
         XCTAssertTrue(welcome.waitForExistence(timeout: 15), "sign-out did not return to the welcome screen")
+    }
+
+    /// Taps a row of the More list, which is longer than the screen: looks further down first, then back up.
+    private func openFromMore(_ name: String) {
+        let row = app.buttons[name].firstMatch
+        _ = row.waitForExistence(timeout: 3)
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+        for _ in 0..<6 where !(row.exists && row.isHittable) { app.swipeDown() }
+        XCTAssertTrue(row.exists, "\(name) isn't in More")
+        row.tap()
     }
 
     private func snap(_ name: String) {

@@ -16,6 +16,9 @@ struct LogVitalView: View {
     @State private var note = ""
     @State private var saving = false
     @State private var error: String?
+    /// When the reminder to measure again comes, once asked for.
+    @State private var recheckAt: Date?
+    @State private var remindersOff = false
 
     init(kind: VitalKind) {
         _kind = State(initialValue: kind)
@@ -30,18 +33,39 @@ struct LogVitalView: View {
     private var pulseValue: Int? { int(pulse, in: 20...250) }
     private var pulseOK: Bool { pulse.trimmingCharacters(in: .whitespaces).isEmpty || pulseValue != nil }
 
+    /// The bottom number is never the higher one: 130/80 typed as 80/130 would read as a crisis.
+    private var looksSwapped: Bool {
+        guard kind == .bloodPressure, let sys, let dia else { return false }
+        return sys <= dia
+    }
+
+    private var typedGlucose: Double? { Double(glucose.replacingOccurrences(of: ",", with: ".")) }
+
     private var mgDl: Double? {
-        guard let v = Double(glucose.replacingOccurrences(of: ",", with: ".")), v > 0 else { return nil }
+        guard let v = typedGlucose, v > 0 else { return nil }
         let mg = unit.mgDl(fromEntered: v)
         return (10...1000).contains(mg) ? mg : nil
     }
 
-    /// Under 35 mg/dL is rare; the same number in mmol/L is common, and there it's a high reading, not a low one.
-    private var mayBeMmol: Bool { kind == .glucose && unit == .mgDl && (mgDl.map { $0 < 35 } ?? false) }
+    /// The unit the meter more likely shows. In the wrong one a low reading gets the advice for a very high one.
+    private var likelyUnit: GlucoseUnit? {
+        guard kind == .glucose, let typedGlucose,
+              GlucoseUnitCheck.looksLikeOtherUnit(typedGlucose, isMmol: unit == .mmolL) else { return nil }
+        return unit == .mgDl ? .mmolL : .mgDl
+    }
+
+    /// For someone whose reading really is that extreme.
+    private var ifUnitIsRight: String {
+        unit == .mgDl
+            ? "If it really is \(unit.rawValue), this is dangerously low: treat it now with 15 g of fast-acting carbs, and get help if you can't safely eat or drink."
+            : "If it really is \(unit.rawValue), this is dangerously high: contact your doctor now, or call 911 if you're vomiting, confused, very drowsy or breathing fast."
+    }
+
+    private var pregnant: Bool { app.profile?.isPregnant ?? false }
 
     private var canSave: Bool {
         switch kind {
-        case .bloodPressure: return sys != nil && dia != nil && pulseOK
+        case .bloodPressure: return sys != nil && dia != nil && !looksSwapped && pulseOK
         case .glucose: return mgDl != nil
         }
     }
@@ -68,7 +92,7 @@ struct LogVitalView: View {
                             Text("Blood sugar")
                             Spacer()
                             TextField(unit == .mgDl ? "110" : "6.1", text: $glucose)
-                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                                 .accessibilityLabel("Blood sugar in \(unit.rawValue)")
                             Picker("Unit", selection: $unit) {
                                 ForEach(GlucoseUnit.allCases) { Text($0.rawValue).tag($0) }
@@ -81,20 +105,29 @@ struct LogVitalView: View {
                     }
                 }
 
-                if mayBeMmol {
+                if looksSwapped {
                     Section {
-                        Text("That's extremely low for mg/dL. Does your meter show mmol/L?").font(.subheadline)
-                        Button("Change to mmol/L") { unit = .mmolL }
+                        Text("The top number should be higher than the bottom one. Check that they aren't swapped.")
+                            .font(.subheadline).foregroundStyle(Theme.bad)
                     }
-                }
-
-                if let advice {
+                } else if let likelyUnit {
+                    Section {
+                        Text("That's extremely \(unit == .mgDl ? "low" : "high") for \(unit.rawValue). Does your meter show \(likelyUnit.rawValue)?")
+                            .font(.subheadline)
+                        Button("Change to \(likelyUnit.rawValue)") { unit = likelyUnit }
+                        if mgDl != nil { Text(ifUnitIsRight).font(.footnote) }
+                        recheckReminder
+                        NotSentYetNote()
+                    }
+                } else if let advice {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
                             CategoryChip(title: advice.title, color: advice.color)
                             if let text = advice.text { Text(text).font(.subheadline) }
                         }
                         .accessibilityElement(children: .combine)
+                        recheckReminder
+                        if advice.text != nil { NotSentYetNote() }
                     }
                 }
 
@@ -103,10 +136,15 @@ struct LogVitalView: View {
                         .lineLimit(1...4)
                 }
 
+                Section("Sources") {
+                    ForEach(kind == .glucose ? AdviceSources.glucose : AdviceSources.bloodPressure, id: \.self) { SourceLink(source: $0) }
+                }
+
                 if let error {
                     Section { Text(error).font(.footnote).foregroundStyle(Theme.bad) }
                 }
             }
+            .onChange(of: kind) { recheckAt = nil }
             .navigationTitle("Log \(kind.title.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .keyboardDoneButton()
@@ -123,9 +161,45 @@ struct LogVitalView: View {
             Text(title)
             Spacer()
             TextField(placeholder, text: text)
-                .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 80)
+                .keyboardType(.numberPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .leading)
+        }
+    }
+
+    /// Only for a reading just taken: the advice is to treat it, then measure again.
+    private var recheckMinutes: Int? {
+        guard date.timeIntervalSinceNow > -30 * 60 else { return nil }
+        switch kind {
+        case .bloodPressure:
+            guard let sys, let dia, !looksSwapped else { return nil }
+            return BloodPressureCategory.classify(systolic: sys, diastolic: dia, pregnant: pregnant).recheckMinutes
+        case .glucose:
+            return mgDl.flatMap { GlucoseCategory.classify(mgDl: $0, context: context).recheckMinutes }
+        }
+    }
+
+    /// Works before saving, and without a connection.
+    @ViewBuilder private var recheckReminder: some View {
+        if let minutes = recheckMinutes {
+            if let recheckAt, recheckAt > Date() {
+                Label("Reminder set for \(recheckAt.formatted(date: .omitted, time: .shortened))", systemImage: "bell.fill")
+                    .font(.subheadline)
+            } else {
+                Button("Remind me in \(minutes) minutes", systemImage: "bell") {
+                    let reading = kind
+                    Task {
+                        if await DailyReminder.scheduleRecheck(reading, minutes: minutes) {
+                            recheckAt = Date().addingTimeInterval(Double(minutes) * 60)
+                        } else {
+                            remindersOff = true
+                        }
+                    }
+                }
+                if remindersOff {
+                    Text("Notifications are off for NutraVision, so set a timer instead.").font(.footnote).foregroundStyle(Theme.bad)
+                }
+            }
         }
     }
 
@@ -134,32 +208,12 @@ struct LogVitalView: View {
         switch kind {
         case .bloodPressure:
             guard let sys, let dia else { return nil }
-            let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia)
-            let text: String?
-            switch c {
-            case .crisis:
-                text = "Wait 5 minutes and measure again. If it's still over 180/120, contact your doctor now. If you also have chest pain, shortness of breath, back pain, numbness, weakness, trouble speaking or vision changes, call 911."
-            case .low:
-                text = "Under 90/60 is normal for some people. If you feel dizzy or lightheaded, sit or lie down, and tell your doctor. For fainting, confusion, chest pain, trouble breathing or cold, clammy skin, call 911."
-            case .normal, .elevated, .stage1, .stage2:
-                text = nil
-            }
-            return (c.title, c.color, text)
+            let c = BloodPressureCategory.classify(systolic: sys, diastolic: dia, pregnant: pregnant)
+            return (c.title, c.color, VitalAdvice.bloodPressure(c, pregnant: pregnant))
         case .glucose:
             guard let mgDl else { return nil }
-            let c = GlucoseCategory.classify(mgDl: mgDl, context: context)
-            let text: String?
-            switch c {
-            case .low:
-                text = "Follow your care plan. For most people that's 15 g of fast-acting carbs, such as half a cup of juice, then check again in 15 minutes."
-            case .veryLow:
-                text = "Treat it now: 15 g of fast-acting carbs, then check again in 15 minutes. If you can't safely eat or drink, someone should give glucagon or call 911."
-            case .veryHigh:
-                text = "Follow your care plan. Check for ketones if you've been told to, and contact your doctor if it stays this high. If you're vomiting, confused, very drowsy, breathing fast, or your breath smells fruity, call 911 or go to the emergency room."
-            case .inRange, .high:
-                text = nil
-            }
-            return (c.title, c.color, text)
+            let c = GlucoseCategory.classify(mgDl: mgDl, context: context, pregnant: pregnant)
+            return (c.title, c.color, VitalAdvice.glucose(c, pregnant: pregnant, unit: unit))
         }
     }
 
@@ -179,10 +233,12 @@ struct LogVitalView: View {
         }
         saving = true
         error = nil
+        let needsRecheck = recheckMinutes != nil
         Task {
             defer { saving = false }
             do {
-                try await Backend.shared.insertVital(row)
+                try await Backend.shared.logVital(row)
+                if !needsRecheck { await DailyReminder.cancelRecheck(row.kind, measuredAt: row.measuredAt) }
                 app.vitalsVersion += 1
                 dismiss()
             } catch {

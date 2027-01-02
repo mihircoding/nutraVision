@@ -23,12 +23,25 @@ final class DayModel {
         self.date = date
     }
 
+    /// What this iPhone knows of the day, until the server answers.
+    func showSavedCopy() {
+        let day = Backend.dayInterval(date)
+        guard !loaded, DiarySync.shared.knows(userId),
+              let logs = DiarySync.shared.known(\.food, from: day.start, to: day.end),
+              let workouts = DiarySync.shared.known(\.workouts, from: day.start, to: day.end) else { return }
+        self.logs = logs
+        self.workouts = workouts
+        loaded = true
+    }
+
     func load() async throws {
+        showSavedCopy()
         let day = Backend.dayInterval(date)
         newestLoad += 1
         let ticket = newestLoad
         let logs = try await Backend.shared.foodLogs(userId: userId, from: day.start, to: day.end)
         let workouts = try await Backend.shared.workouts(userId: userId, from: day.start, to: day.end)
+        try await Backend.shared.requireAccess(to: userId)
         // The diary moved on to another day meanwhile: these belong to the old one.
         guard ticket == newestLoad, Backend.dayInterval(date) == day else { return }
         self.logs = logs

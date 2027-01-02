@@ -41,28 +41,53 @@ struct MoreView: View {
                                     }
                                 }
                             }
+                            NavigationLink("Community") { CommunityView() }
+                        }
+                        Section("Food") {
+                            NavigationLink("Meal planner") { MealPlannerView() }
+                            NavigationLink("My meals & recipes") { SavedMealsView() }
+                            NavigationLink("Recipes") { RecipesView() }
+                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Conditions") { ConditionLibraryView() }
+                        }
+                        Section("Health") {
                             NavigationLink("Weight history") { WeightHistoryView() }
+                            NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
+                            NavigationLink("Check my calorie target") { CalorieCheckView() }
+                            NavigationLink("Body measurements") { MeasurementsView(userId: profile.id, subject: nil) }
+                            NavigationLink("Water & fluids") { WaterView() }
+                            if profile.offers(.fasting) { NavigationLink("Fasting timer") { FastingView() } }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
+                            NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
+                        }
+                        Section("Your data") {
+                            NavigationLink("Import history") { ImportView() }
+                            NavigationLink("Export my data") { ExportDataView() }
+                            NavigationLink("Sync") { SyncStatusView() }
+                        }
+                        Section("Settings") {
                             NavigationLink("Reminders") { RemindersView() }
-                            NavigationLink("Conditions") { ConditionLibraryView() }
-                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Apple Health") { AppleHealthView() }
                             #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
                             #endif
-                            NavigationLink("Apple Health") { AppleHealthView() }
                         }
                     }
                 }
+                if app.profile?.role == .doctor {
+                    Section {
+                        NavigationLink("Two-step sign-in") { SecondStepSettingsView() }
+                    } footer: {
+                        Text("Protects your patients' records if someone learns your password.")
+                    }
+                }
                 Section {
+                    if app.profile?.role == .patient { NavigationLink("How to use the app") { HowToView() } }
                     NavigationLink("Privacy & data") { PrivacyView() }
                 }
                 Section {
-                    Button("Sign out", role: .destructive) {
-                        Task {
-                            do { try await Backend.shared.signOut() } catch { self.error = error.localizedDescription }
-                        }
-                    }
+                    SignOutButton { error = $0 }
                     if let error { Text(error).foregroundStyle(Theme.bad).font(.footnote) }
                 }
                 Section {
@@ -76,7 +101,7 @@ struct MoreView: View {
                     }
                     .disabled(deleting)
                 } footer: {
-                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations and care team links.")
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, body measurements, fasts, water settings, foods, favorites, saved meals, recipes, meal plans, diet plans, recommendations, care team links and community posts. Progress photos on this iPhone are deleted too.")
                 }
                 .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete account and all data", role: .destructive) { deleteAccount() }
@@ -84,7 +109,7 @@ struct MoreView: View {
                     Text("This can't be undone.")
                 }
                 Section {
-                    Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                    Text("NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Text("Version \(Self.version)").font(.footnote).foregroundStyle(.secondary)
                 }

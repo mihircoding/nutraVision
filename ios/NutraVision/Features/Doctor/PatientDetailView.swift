@@ -22,14 +22,21 @@ struct PatientDetailView: View {
     @State private var segment = Segment.diary
     @State private var sending = false
     /// The last 30 days as a CSV file, made only when the doctor asks and removed when they leave the patient.
-    @State private var export: ExportFile?
+    @State private var exported: ExportFile?
+    @State private var showSummary = false
     @State private var exporting = false
+    @State private var exportTask: Task<Void, Never>?
     @State private var exportError: String?
     @State private var sentCount = 0
-    @State private var noteDraft = ""
+    private let drafts: PatientsModel
+    private var noteDraft: Binding<String> {
+        let id = listed.id
+        return Binding(get: { drafts.noteDrafts[id] ?? "" }, set: { drafts.noteDrafts[id] = $0.isEmpty ? nil : $0 })
+    }
 
-    init(patient: ProfileRow) {
+    init(patient: ProfileRow, drafts: PatientsModel) {
         listed = patient
+        self.drafts = drafts
     }
 
     var body: some View {
@@ -64,26 +71,52 @@ struct PatientDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { sending = true } label: { Label("Send recommendation", systemImage: "paperplane") }
+                Button {
+                    Task {
+                        await checkAccess()  // start from today's targets, or sending would undo newer ones
+                        if access == .allowed { sending = true }
+                    }
+                } label: { Label("Send recommendation", systemImage: "paperplane") }
+                    .disabled(access != .allowed)
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button { showSummary = true } label: { Label("Visit summary", systemImage: "doc.text") }
                     .disabled(access != .allowed)
             }
             ToolbarItem(placement: .secondaryAction) {
                 Button {
-                    Task { await exportDiary() }
+                    exportTask = Task { await export { try await DiaryExport.foodFile(for: $0) } }
                 } label: {
-                    Label("Export last \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
+                    Label("Export \(DiaryExport.days) days of food (CSV)", systemImage: "square.and.arrow.up")
+                }
+                .disabled(exporting || access != .allowed)
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    exportTask = Task { await export { try await DiaryExport.readingsFile(for: $0) } }
+                } label: {
+                    Label("Export \(DiaryExport.days) days of readings (CSV)", systemImage: "square.and.arrow.up")
                 }
                 .disabled(exporting || access != .allowed)
             }
         }
         .sheet(isPresented: $sending, onDismiss: { sentCount += 1 }) { SendRecommendationView(patient: patient) }
-        .sheet(item: $export) { ShareSheet(url: $0.url) }
+        .sheet(isPresented: $showSummary) {
+            NavigationStack {
+                VisitSummaryView(patient: patient)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showSummary = false } } }
+            }
+        }
+        .sheet(item: $exported) { ShareSheet(url: $0.url) }
         .alert("Couldn't export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
             Button("OK") { exportError = nil }
         } message: {
             Text(exportError ?? "")
         }
-        .onDisappear { DiaryExport.removeFiles() }
+        .onDisappear {
+            exportTask?.cancel()  // or it would leave its file behind after this
+            DiaryExport.removeFiles()
+        }
     }
 
     private var sections: some View {
@@ -102,15 +135,16 @@ struct PatientDetailView: View {
             case .bodyLog:
                 PatientBodyList(patient: patient)
             case .plan:
-                PatientPlanHistory(userId: patient.id).id(sentCount)  // reload after sending
+                PatientPlanHistory(patient: patient).id(sentCount)  // reload after sending
             case .notes:
-                ClinicalNotesView(patient: patient, draft: $noteDraft)
+                ClinicalNotesView(patient: patient, draft: noteDraft)
             }
         }
     }
 
     private func checkAccess() async {
         do {
+            try await Backend.shared.recordAccess(to: [listed.id], .opened)
             if let row = try await Backend.shared.profiles(ids: [listed.id]).first {
                 fresh = row
                 access = .allowed
@@ -123,7 +157,7 @@ struct PatientDetailView: View {
         }
     }
 
-    private func exportDiary() async {
+    private func export(_ file: (ProfileRow) async throws -> URL) async {
         exporting = true
         do {
             await checkAccess()
@@ -131,28 +165,13 @@ struct PatientDetailView: View {
                 exporting = false
                 return
             }
-            export = ExportFile(url: try await DiaryExport.file(for: patient))
+            try await Backend.shared.recordAccess(to: [patient.id], .exported)
+            exported = ExportFile(url: try await file(patient))
         } catch {
-            exportError = error.localizedDescription
+            if !Task.isCancelled { exportError = error.localizedDescription }
         }
         exporting = false
     }
-}
-
-private struct ExportFile: Identifiable {
-    let url: URL
-    var id: URL { url }
-}
-
-/// The system share sheet. A ShareLink would need the file, a copy of the patient's log, before anyone asks for it.
-private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 /// Last 90 days of blood pressure, blood sugar, weigh-ins and workouts, 30 days of symptoms and
@@ -160,6 +179,7 @@ private struct ShareSheet: UIViewControllerRepresentable {
 private struct PatientBodyList: View {
     let patient: ProfileRow
     private var userId: UUID { patient.id }
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(GlucoseUnit.storageKey) private var unit = GlucoseUnit.localDefault
     @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
@@ -188,17 +208,24 @@ private struct PatientBodyList: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            if loaded { Section { MayNotHaveSyncedNote() } }
+            Section { NavigationLink("Body measurements") { MeasurementsView(userId: patient.id, subject: patient) } }
             Section("Blood pressure") {
                 if bloodPressure.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
+                BloodPressureSummary(readings: bloodPressure)
                 if bloodPressure.count >= 2 { BloodPressureChart(readings: bloodPressure) }
-                ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                ForEach(bloodPressure.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit, pregnant: patient.isPregnant) }
                 newestNote(of: bloodPressure.count)
             }
             Section("Blood sugar") {
                 if glucose.isEmpty { EmptyNote("No readings in the last 90 days", loaded: loaded, failed: error != nil) }
-                if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit) }
-                ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit) }
+                GlucoseSummary(readings: glucose, unit: unit)
+                if glucose.count >= 2 { GlucoseChart(readings: glucose, unit: unit, pregnant: patient.isPregnant) }
+                ForEach(glucose.reversed().prefix(20)) { VitalRowView(vital: $0, unit: unit, pregnant: patient.isPregnant) }
                 newestNote(of: glucose.count)
+                if glucose.contains(where: { $0.source == .healthkit }) {
+                    Text(HealthReadingsSection.sensorNote).font(.footnote).foregroundStyle(.secondary)
+                }
             }
             Section {
                 if symptoms.isEmpty { EmptyNote("No symptoms in the last 30 days", loaded: loaded, failed: error != nil) }
@@ -264,6 +291,9 @@ private struct PatientBodyList: View {
             }
         }
         .task { await load() }
+        .refreshable { await load() }
+        // New readings while the phone was away: a list from yesterday must not pass for today's.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
     }
 
     /// Says that a list is cut short; the chart above it has every reading.
@@ -284,6 +314,7 @@ private struct PatientBodyList: View {
             async let drinkRows = Backend.shared.fluids(userId: userId, from: fluidsFrom, to: end)
             async let symptomRows = Backend.shared.symptoms(userId: userId, from: symptomsFrom, to: end)
             let rows = try await (weightRows, workoutRows, vitalRows, drinkRows, symptomRows)
+            try await Backend.shared.requireAccess(to: userId)
             weights = rows.0
             workouts = rows.1
             vitals = rows.2
@@ -293,6 +324,7 @@ private struct PatientBodyList: View {
             symptoms = rows.4
             loaded = true
             error = nil
+            if symptoms.isEmpty { triggers = .empty }
             if !symptoms.isEmpty,
                let logs = try? await Backend.shared.foodLogs(userId: userId, from: symptomsFrom, to: end) {
                 triggers = SymptomTriggers.analyze(meals: logs.map { (name: $0.name, time: $0.loggedAt) },
@@ -307,9 +339,13 @@ private struct PatientBodyList: View {
 
 /// The patient's active plan and what this doctor has recommended, with each status.
 private struct PatientPlanHistory: View {
-    let userId: UUID
+    let patient: ProfileRow
+    private var userId: UUID { patient.id }
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var plan: DietPlanRow?
+    /// As of the last load: another doctor's targets may have been accepted since the chart was opened.
+    @State private var current: ProfileRow?
     @State private var sent: [RecommendationRow] = []
     @State private var error: String?
     @State private var loaded = false
@@ -319,6 +355,16 @@ private struct PatientPlanHistory: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            Section {
+                Text(numbers((current ?? patient).targets))
+                if let higher = (current ?? patient).higherDaysText {
+                    Text("\(higher), with the same average over the week").font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Current targets")
+            } footer: {
+                Text("The diary and warnings use these.")
+            }
             Section("Active plan") {
                 if let plan {
                     VStack(alignment: .leading, spacing: 4) {
@@ -326,7 +372,7 @@ private struct PatientPlanHistory: View {
                         if let notes = plan.notes, !notes.isEmpty {
                             Text(notes).font(.footnote).foregroundStyle(.secondary)
                         }
-                        Text("\(Int(plan.targets.kcal.rounded())) kcal · sodium \(Int(plan.targets.sodiumMg.rounded())) mg")
+                        Text("Written in the plan: \(numbers(plan.targets))")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 } else {
@@ -350,6 +396,12 @@ private struct PatientPlanHistory: View {
             }
         }
         .task { await load() }
+        .refreshable { await load() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
+    }
+
+    private func numbers(_ t: Targets) -> String {
+        "\(Int(t.kcal.rounded())) kcal · sodium \(Int(t.sodiumMg.rounded())) mg"
     }
 
     private func title(_ kind: RecommendationKind) -> String {
@@ -372,6 +424,7 @@ private struct PatientPlanHistory: View {
         do {
             let plans = try await Backend.shared.dietPlans(userId: userId)
             let all = try await Backend.shared.recommendations()
+            current = try await Backend.shared.requireAccess(to: userId)
             plan = plans.first { $0.isActive }
             sent = all.filter { $0.patientId == userId }
             loaded = true

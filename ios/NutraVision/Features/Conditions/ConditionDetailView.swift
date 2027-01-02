@@ -15,11 +15,19 @@ struct ConditionDetailView: View {
 
     private var inConditions: Bool { app.profile?.conditions.contains(condition.id) ?? false }
 
+    private var warnings: [String] {
+        let age = app.profile.flatMap { TargetCalculator.age($0.bodyStats, now: Date()) }
+        return ConditionCatalog.warnings(for: condition.id, profileConditions: app.profile?.conditions ?? [], isUnder18: age.map { $0 < 18 } ?? false)
+    }
+
     var body: some View {
         List {
             Section {
                 Label(condition.name, systemImage: condition.icon).font(.headline).foregroundStyle(Theme.accent)
                 Text(condition.summary)
+                ForEach(warnings, id: \.self) { warning in
+                    Label(warning, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Theme.bad)
+                }
             }
             Section("Recommended") { ForEach(condition.recommend, id: \.self) { Text($0) } }
             Section("Avoid") { ForEach(condition.avoid, id: \.self) { Text($0) } }
@@ -48,6 +56,7 @@ struct ConditionDetailView: View {
                 Button(inConditions ? "In my conditions" : "Add to my conditions") { addCondition() }
                     .buttonStyle(.bordered).disabled(busy || inConditions || app.profile == nil)
             }
+            ConditionRecipesSection(conditionId: condition.id)
             let recipes = ConditionCatalog.recipes(for: condition.id)
             if !recipes.isEmpty {
                 Section {
@@ -67,7 +76,7 @@ struct ConditionDetailView: View {
             } header: {
                 Text("Sources")
             } footer: {
-                Text("The limits and advice above follow these guidelines; the calorie target uses the Mifflin-St Jeor equation. NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                Text("The limits and advice above follow these guidelines; the calorie target uses the Mifflin-St Jeor equation. NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
             }
         }
         .navigationTitle(condition.name)
@@ -98,12 +107,15 @@ struct ConditionDetailView: View {
     }
 
     private func addCondition() {
-        guard var profile = app.profile else { return }
-        if !profile.conditions.contains(condition.id) {
-            profile.conditions = ConditionCatalog.toggling(condition.id, in: profile.conditions)
+        guard let id = app.profile?.id else { return }
+        run(retrying: addCondition) {
+            // The server's copy: a save sends every column, and a stale one could undo limits or targets a doctor just set.
+            var profile = try await Backend.shared.profile(id: id)
+            if !profile.conditions.contains(condition.id) {
+                profile.conditions = ConditionCatalog.toggling(condition.id, in: profile.conditions)
+            }
+            try await app.saveProfile(profile)  // targets recompute while automatic
         }
-        let updated = profile
-        run(retrying: addCondition) { try await app.saveProfile(updated) }  // targets recompute while automatic
     }
 
     private func run(retrying: @escaping () -> Void, _ work: @escaping () async throws -> Void) {

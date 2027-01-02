@@ -3,7 +3,7 @@ import Foundation
 /// RFC 4180 CSV: fields with a comma, quote or line break are quoted, and quotes inside are doubled.
 public enum CSV {
     public static func field(_ value: String) -> String {
-        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return value }
+        guard value.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return value }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 

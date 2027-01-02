@@ -33,8 +33,8 @@ $secrets = @("FDC_API_KEY=$fdc")
 if ($anthropic) { $secrets += "ANTHROPIC_API_KEY=$anthropic" }
 Sb secrets set --project-ref $ref @secrets
 
-Step "5/5  Deploy the food-search and analyze-food functions"
-Sb functions deploy food-search analyze-food --project-ref $ref --use-api
+Step "5/5  Deploy the food-search, analyze-food, analyze-menu and analyze-text functions"
+Sb functions deploy food-search analyze-food analyze-menu analyze-text --project-ref $ref --use-api
 
 Write-Host "`nDone. Project URL: https://$ref.supabase.co" -ForegroundColor Green
 Write-Host "Tell Claude 'backend is set up' and it will connect the app."

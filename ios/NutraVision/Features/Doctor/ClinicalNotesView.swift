@@ -4,7 +4,7 @@ import SwiftUI
 /// the patient stops sharing. Notes can be deleted but not edited, so the record stays honest.
 struct ClinicalNotesView: View {
     let patient: ProfileRow
-    /// Kept by the patient screen, so switching sections doesn't lose a half-written note.
+    /// Kept by the patient list, so switching sections or patients doesn't lose a half-written note.
     @Binding var draft: String
 
     @State private var notes: [ClinicalNoteRow] = []

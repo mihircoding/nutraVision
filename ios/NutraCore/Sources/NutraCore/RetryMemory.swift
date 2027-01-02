@@ -20,6 +20,8 @@ public final class RetryMemory<Entry: RetryableEntry> {
     /// The entries to send, and whether they were already sent before.
     public func attempt(_ new: [Entry], now: Date = Date()) -> (entries: [Entry], isRetry: Bool) {
         let elapsed = now.timeIntervalSince(firstTried)
+        // The very same entries, kept by the screen until they're saved: a retry however late it comes.
+        if !entries.isEmpty, entries == new { return (entries, true) }
         if !entries.isEmpty, elapsed <= Self.window, entries.count == new.count,
            zip(entries, new).allSatisfy({ Self.isSame($0, $1, elapsed: elapsed) }) {
             return (entries, true)

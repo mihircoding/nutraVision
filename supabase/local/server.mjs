@@ -3,16 +3,19 @@
 //   node supabase/local/server.mjs [--port 54321] [--cert cert.pem --key key.pem]
 //
 // The parts that hold NutraVision's own logic are real: every migration, the row-level security rules, the seed and
-// demo data (on PGlite, a real Postgres), and the food-search and analyze-food handlers. Imitated: Supabase Auth and
-// PostgREST (only what the app uses), the USDA food database and Claude. Data lives in memory and is gone at exit.
-import { createHmac, randomUUID } from 'node:crypto';
+// demo data (on PGlite, a real Postgres), and the food-search, analyze-food,
+// analyze-text and analyze-menu handlers. Imitated: Supabase Auth and PostgREST (only what the app uses), the USDA food database and
+// Claude. Data lives in memory and is gone at exit.
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
-import { handleAnalyzeFood } from '../functions/_shared/analyze.ts';
+import { handleAnalyzeFood, handleAnalyzeText } from '../functions/_shared/analyze.ts';
+import { parseClaudeFood } from '../functions/_shared/claude.ts';
+import { handleAnalyzeMenu, parseMenu } from '../functions/_shared/menu.ts';
 import { claimScanVia } from '../functions/_shared/quota.ts';
 import { handleFoodSearch } from '../functions/_shared/search.ts';
 
@@ -168,7 +171,8 @@ async function rpc(db, req, name, claims) {
        from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [name]);
   if (!fn) throw new HttpError(404, { code: 'PGRST202', message: `Could not find the function public.${name}` });
   const names = Object.keys(args);
-  const values = names.map((n) => (args[n] !== null && typeof args[n] === 'object' ? JSON.stringify(args[n]) : args[n] === null ? null : String(args[n])));
+  const values = names.map((n) => (Array.isArray(args[n]) && fn.types[fn.names.indexOf(n)].endsWith('[]') ? `{${args[n].map((v) => JSON.stringify(v)).join(',')}}`
+    : args[n] !== null && typeof args[n] === 'object' ? JSON.stringify(args[n]) : args[n] === null ? null : String(args[n])));
   const list = names.map((n, i) => `${quote(n)} => $${i + 1}::text::${fn.types[fn.names.indexOf(n)]}`).join(', ');
   const result = await asCaller(db, claims, (tx) => tx.query(`select to_json(public.${quote(name)}(${list}))::text as body`, values));
   return fn.void ? new Response(null, { status: 204 }) : new Response(result.rows[0].body, { headers: { 'Content-Type': 'application/json' } });
@@ -176,24 +180,38 @@ async function rpc(db, req, name, claims) {
 
 // ---------------------------------------------------------------- Auth
 
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+/** A sign-in code as authenticator apps make it (RFC 6238): 6 digits, a new one every 30 seconds. */
+export function totp(secret, at = Date.now()) {
+  const bits = [...secret].map((c) => BASE32.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const mac = createHmac('sha1', key).update(step).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
 function authRoutes(db) {
-  const refreshTokens = new Map(); // token -> user id
+  const refreshTokens = new Map(); // token -> { id, aal }
 
   const user = async (id) => {
     const { rows: [u] } = await db.query('select * from auth.users where id = $1', [id]);
+    const factors = u && (await db.query(
+      'select id, friendly_name, factor_type, status, created_at, updated_at from auth.mfa_factors where user_id = $1', [id])).rows;
     return u && {
+      ...(factors.length && { factors }),
       id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.email_confirmed_at,
       app_metadata: u.raw_app_meta_data ?? {}, user_metadata: u.raw_user_meta_data ?? {}, identities: [],
       created_at: u.created_at, updated_at: u.updated_at,
     };
   };
-  const session = async (id) => {
+  const session = async (id, aal = 'aal1') => {
     const now = Math.floor(Date.now() / 1000);
     const refresh = randomUUID();
-    refreshTokens.set(refresh, id);
+    refreshTokens.set(refresh, { id, aal });
     const who = await user(id);
     return json({
-      access_token: jwt({ sub: id, role: 'authenticated', aud: 'authenticated', email: who.email, session_id: randomUUID(), iat: now, exp: now + HOUR }),
+      access_token: jwt({ sub: id, role: 'authenticated', aud: 'authenticated', aal, email: who.email, session_id: randomUUID(), iat: now, exp: now + HOUR }),
       token_type: 'bearer', expires_in: HOUR, expires_at: now + HOUR, refresh_token: refresh, user: who,
     });
   };
@@ -210,9 +228,9 @@ function authRoutes(db) {
       return u ? session(u.id) : fail(400, 'invalid_credentials', 'Invalid login credentials');
     }
     if (route === 'POST /token' && url.searchParams.get('grant_type') === 'refresh_token') {
-      const id = refreshTokens.get(body.refresh_token);
+      const { id, aal } = refreshTokens.get(body.refresh_token) ?? {};
       refreshTokens.delete(body.refresh_token);
-      return id && await user(id) ? session(id) : fail(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
+      return id && await user(id) ? session(id, aal) : fail(400, 'refresh_token_not_found', 'Invalid Refresh Token: Refresh Token Not Found');
     }
     if (route === 'POST /signup') {
       if ((body.password ?? '').length < 8) fail(422, 'weak_password', 'Password should be at least 8 characters.');
@@ -228,7 +246,7 @@ function authRoutes(db) {
 
     const who = claims?.sub && await user(claims.sub);
     if (route === 'POST /logout') {
-      for (const [token, id] of refreshTokens) if (id === claims?.sub) refreshTokens.delete(token);
+      for (const [token, { id }] of refreshTokens) if (id === claims?.sub) refreshTokens.delete(token);
       return who ? new Response(null, { status: 204 }) : fail(403, 'user_not_found', 'User from sub claim in JWT does not exist');
     }
     if (!who) fail(403, 'user_not_found', 'User from sub claim in JWT does not exist');
@@ -236,6 +254,35 @@ function authRoutes(db) {
     if (route === 'PUT /user') {
       if (body.password) await db.query(`update auth.users set encrypted_password = extensions.crypt($1, extensions.gen_salt('bf', 4)) where id = $2`, [body.password, who.id]);
       return json(await user(who.id));
+    }
+    // Two-step sign-in
+    const verified = (who.factors ?? []).some((f) => f.status === 'verified');
+    if (route === 'POST /factors') {
+      if (verified && claims.aal !== 'aal2') fail(403, 'insufficient_aal', 'AAL2 required to enroll a new factor');
+      const secret = [...randomBytes(32)].map((byte) => BASE32[byte & 31]).join('');
+      const { rows: [{ id }] } = await db.query('insert into auth.mfa_factors (user_id, friendly_name, secret) values ($1, $2, $3) returning id',
+        [who.id, body.friendly_name ?? null, secret]);
+      const uri = `otpauth://totp/${encodeURIComponent(`${body.issuer}:${who.email}`)}?secret=${secret}&issuer=${body.issuer}`;
+      return json({ id, type: 'totp', friendly_name: body.friendly_name ?? null, totp: { qr_code: '<svg/>', secret, uri } });
+    }
+    const [, method, factorId, action] = /^(\w+) \/factors\/([\w-]+)(?:\/(challenge|verify))?$/.exec(route) ?? [];
+    if (factorId) {
+      const { rows: [factor] } = await db.query('select * from auth.mfa_factors where id = $1 and user_id = $2', [factorId, who.id]);
+      if (!factor) fail(404, 'mfa_factor_not_found', 'Factor not found');
+      if (method === 'DELETE') {
+        if (factor.status === 'verified' && claims.aal !== 'aal2') fail(422, 'insufficient_aal', 'AAL2 required to unenroll verified factor');
+        await db.query('delete from auth.mfa_factors where id = $1', [factor.id]);
+        return json({ id: factor.id });
+      }
+      if (action === 'challenge') return json({ id: randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+      if (action === 'verify') {
+        // The code before and after too, for a phone whose clock is a little off.
+        if (![-1, 0, 1].some((n) => totp(factor.secret, Date.now() + n * 30_000) === body.code)) {
+          fail(422, 'mfa_verification_failed', 'Invalid TOTP code entered');
+        }
+        await db.query("update auth.mfa_factors set status = 'verified', updated_at = now() where id = $1", [factor.id]);
+        return session(who.id, 'aal2');
+      }
     }
     return fail(404, 'not_found', `The local test server doesn't have ${route}`);
   };
@@ -257,11 +304,43 @@ const FOODS = [
   foodNutrients: per100.map((value, n) => ({ nutrientId: NUTRIENT_IDS[n], value })),
 }));
 
-const PHOTO = {
+const aiFood = (name, fdc_query, grams, values = [150, 4, 27, 2, 0.5, 5, 4, 1, 160, 180], confidence = 'high') => ({
+  name, fdc_query, grams, cooking_method: 'none', confidence,
+  estimate: Object.fromEntries(['kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sodium_mg', 'fiber_g', 'sugar_g',
+    'potassium_mg', 'phosphorus_mg'].map((key, i) => [key, values[i]])),
+});
+const BUTTER = aiFood('Butter', 'Butter', 14, [100, 0.1, 0, 11.4, 7.2, 90, 0, 0, 3, 3], 'low');
+
+/** The test photo; a note that mentions butter adds some. */
+const photoOf = (note) => ({
   is_food: true, notes: 'Oatmeal with banana.', package: null,
-  items: [['Oatmeal', 'Oatmeal, cooked', 234], ['Banana', 'Bananas, raw', 118]].map(([name, fdc_query, grams]) => ({
-    name, fdc_query, grams, cooking_method: 'none', confidence: 'high',
-    estimate: { kcal: 150, protein_g: 4, carbs_g: 27, fat_g: 2, sat_fat_g: 0.5, sodium_mg: 5, fiber_g: 4, sugar_g: 1 },
+  items: [aiFood('Oatmeal', 'Oatmeal, cooked', 234), aiFood('Banana', 'Bananas, raw', 118), ...(/butter/i.test(note ?? '') ? [BUTTER] : [])],
+});
+
+/** The foods a typed meal can hold; any other text is not food. None but the banana is in FOODS. */
+const DESCRIBED = {
+  egg: aiFood('Eggs', 'Egg', 100, [143, 12.6, 0.7, 9.5, 3.1, 142, 0, 0.4, 138, 198]),
+  toast: aiFood('Toast', 'Toast', 30, [82, 2.7, 15, 1, 0.2, 150, 0.8, 1.6, 40, 35]),
+  butter: BUTTER,
+  coffee: aiFood('Coffee with milk', 'Coffee, latte', 240, [20, 1.2, 1.6, 1, 0.6, 18, 0, 1.6, 160, 30], 'medium'),
+  banana: aiFood('Banana', 'Bananas, raw', 118),
+};
+function mealOf(text) {
+  const items = Object.keys(DESCRIBED).filter((word) => text.toLowerCase().includes(word)).map((word) => DESCRIBED[word]);
+  return parseClaudeFood(JSON.stringify({ is_food: items.length > 0, notes: '', package: null, items }));
+}
+
+const MENU = {
+  is_menu: true, restaurant: 'Test Kitchen', more_dishes: true,
+  // Name, description, section, price, grams, allergens, ingredients, then the nutrients in this order.
+  dishes: [
+    ['Grilled chicken salad', 'Greens, cucumber, lemon and olive oil', 'Salads', '$14', 350, [], ['chicken', 'lettuce', 'olive oil'], 380, 36, 14, 19, 3, 420, 6, 5, 780, 340],
+    ['Salmon with vegetables', 'Broccoli, rice and lemon butter', 'Mains', '$22', 420, ['fish', 'milk'], ['salmon', 'broccoli', 'butter'], 610, 40, 42, 31, 8, 640, 6, 5, 980, 470],
+    ['Pepperoni pizza', 'Tomato, mozzarella and pepperoni', 'Mains', '$17', 450, ['gluten', 'milk'], ['wheat dough', 'mozzarella', 'tomato'], 1180, 50, 128, 52, 22, 2600, 7, 11, 760, 810],
+  ].map(([name, description, section, price, grams, allergens, ingredients, ...values]) => ({
+    name, description, section, price, grams, allergens, ingredients, confidence: 'high', changes: ['Sauce on the side'],
+    nutrients: Object.fromEntries(['kcal', 'protein_g', 'carbs_g', 'fat_g', 'sat_fat_g', 'sodium_mg', 'fiber_g', 'sugar_g',
+      'potassium_mg', 'phosphorus_mg'].map((key, i) => [key, values[i]])),
   })),
 };
 
@@ -290,9 +369,15 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     if (!claims) return json({ code: 'PGRST301', message: 'JWT expired' }, 401);
     if (url.pathname.startsWith('/rest/v1/')) return rest(db, req, url, claims);
     if (url.pathname === '/functions/v1/food-search') return handleFoodSearch(req, { fdcKey: 'local', fetchFn: foodDatabase });
+    const claimScan = claimScanVia(url.origin, ANON_KEY, (target, options) => handle(new Request(target, options)));
     if (url.pathname === '/functions/v1/analyze-food') {
-      const claimScan = claimScanVia(url.origin, ANON_KEY, (target, options) => handle(new Request(target, options)));
-      return handleAnalyzeFood(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async () => PHOTO, claimScan });
+      return handleAnalyzeFood(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async (_image, _type, _signal, note) => photoOf(note), claimScan });
+    }
+    if (url.pathname === '/functions/v1/analyze-text') {
+      return handleAnalyzeText(req, { fdcKey: 'local', fetchFn: foodDatabase, callClaude: async (text) => mealOf(text), claimScan });
+    }
+    if (url.pathname === '/functions/v1/analyze-menu') {
+      return handleAnalyzeMenu(req, { callClaude: async () => parseMenu(JSON.stringify(MENU)), claimScan });
     }
     return json({ message: `The local test server doesn't have ${url.pathname}` }, 404);
   }
@@ -323,6 +408,9 @@ export async function startLocalBackend({ port = 0, cert, key } = {}) {
     outgoing.end(Buffer.from(await res.arrayBuffer()));
   };
   const server = cert ? https.createServer({ cert, key }, listener) : http.createServer(listener);
+  // Node closes idle connections after 5 seconds, so almost every screen opened a new one, and in CI's simulator a new
+  // HTTPS connection sometimes stalls for over a minute.
+  server.keepAliveTimeout = 10 * 60_000;
   server.on('tlsClientError', (error) => console.log(new Date().toISOString().slice(11, 23), 'TLS handshake failed:', error.code));
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
   return {

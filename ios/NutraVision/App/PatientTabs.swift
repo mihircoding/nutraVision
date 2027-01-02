@@ -7,6 +7,23 @@ struct PatientTabs: View {
     @State private var showPlus = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            SyncStatusBar()
+            tabs
+        }
+        // The plus tab is an action, not a screen: bounce back to the previous tab and open the sheet.
+        .onChange(of: selection) { old, new in
+            if new == .add {
+                selection = old
+                showPlus = true
+            }
+        }
+        .sheet(isPresented: $showPlus) { PlusSheet() }
+        .opensAddSheet($showPlus)
+        .asksToEndFast()
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             DashboardView().tag(Tab.dashboard).tabItem { Label("Dashboard", systemImage: "house") }
             NavigationStack {
@@ -23,13 +40,5 @@ struct PatientTabs: View {
                 .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
             MoreView().tag(Tab.more).tabItem { Label("More", systemImage: "ellipsis") }
         }
-        // The plus tab is an action, not a screen: bounce back to the previous tab and open the sheet.
-        .onChange(of: selection) { old, new in
-            if new == .add {
-                selection = old
-                showPlus = true
-            }
-        }
-        .sheet(isPresented: $showPlus) { PlusSheet() }
     }
 }

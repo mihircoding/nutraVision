@@ -1,7 +1,7 @@
 import Foundation
 
 public enum KeywordFlag: Sendable {
-  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol
+  case gluten, highFodmap, pregnancyAvoid, eoeTriggers, alcohol, rawShellfish, highPotassium, softCheese, oats
 
   // ponytail: word-start keyword match — misses unnamed ingredients and fused compounds like "wholewheat".
   public var keywords: [String] {
@@ -9,26 +9,54 @@ public enum KeywordFlag: Sendable {
     case .gluten:
       return ["bread", "pasta", "wheat", "flour", "bagel", "pizza", "cracker", "cake", "cookie", "beer",
               "barley", "rye", "couscous", "noodle", "tortilla", "spaghetti", "macaroni", "lasagna", "ravioli",
-              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry",
+              "fettuccine", "linguine", "penne", "orzo", "gnocchi", "ramen", "udon", "croissant", "pretzel", "pastry", "pastries",
               "donut", "doughnut", "biscuit", "waffle", "crouton", "panko", "sandwich", "seitan", "soy sauce",
-              "malt", "bulgur", "semolina", "farro", "spelt"]
+              "malt", "bulgur", "semolina", "farro", "spelt", "muffin", "bun", "toast", "pita", "naan", "baguette",
+              "ciabatta", "focaccia", "brioche", "brownie", "dumpling", "vermicelli", "pancake", "hamburger", "cheeseburger",
+              "stuffing", "flatbread", "burrito", "quesadilla", "nugget", "hot dog", "corn dog", "scone", "quiche", "danish", "tempura",
+              "wonton", "egg roll", "spring roll", "strudel", "teriyaki", "batter", "crumb", "gravy", "gravies", "cereal", "granola",
+              "graham", "durum", "kamut", "triticale", "matzo", "wholewheat", "wholemeal", "cupcake", "cheesecake", "shortcake",
+              "cornbread", "gingerbread", "shortbread", "sourdough", "dough", "empanada", "samosa", "pierogi", "calzone", "churro",
+              "cannoli", "eclair", "éclair", "gyoza", "potsticker", "crepe", "crêpe", "filo", "phyllo", "tiramisu", "schnitzel", "katsu",
+              "fried chicken", "fish stick", "fish finger", "meatloaf", "panini", "chow mein", "lo mein", "hoisin", "surimi",
+              "tabbouleh", "tabouli"]
     case .highFodmap:
-      return ["onion", "garlic", "beans", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
-              "wheat", "milk", "ice cream", "honey"]
+      return ["onion", "garlic", "bean", "lentil", "chickpea", "apple", "pear", "mango", "watermelon",
+              "wheat", "milk", "ice cream", "honey", "leek", "shallot", "hummus", "cauliflower", "asparagus", "artichoke",
+              "mushroom", "cashew", "pistachio", "peach", "plum", "apricot", "nectarine", "cherry", "cherries"]
     case .pregnancyAvoid:
-      // Alcohol and raw animal foods are checked in `matches`.
+      // Alcohol, raw animal foods and smoked fish are checked in `matches`.
       return ["sushi", "sashimi", "unpasteurized", "deli", "salami", "pâté", "swordfish",
-              "king mackerel", "shark", "tilefish"]
+              "king mackerel", "shark", "tilefish", "marlin", "orange roughy", "bigeye", "pate", "prosciutto",
+              "ceviche", "carpaccio", "tartare", "lox", "bologna", "mortadella", "luncheon", "cold cut", "alfalfa sprout",
+              // The FDA advises against these even when made from pasteurized milk.
+              "queso fresco", "queso blanco", "requeson", "requesón", "panela cheese"]
     case .eoeTriggers:
       // The six foods most often removed: milk, wheat, egg, soy, nuts, fish and shellfish.
       return ["milk", "cheese", "yogurt", "yoghurt", "butter", "cream", "latte", "egg", "omelet", "mayonnaise",
               "wheat", "bread", "pasta", "bagel", "pizza", "cracker", "noodle", "tortilla", "soy", "tofu", "edamame",
               "peanut", "almond", "walnut", "cashew", "pecan", "pistachio", "hazelnut", "fish", "salmon", "tuna",
-              "cod", "shrimp", "prawn", "crab", "lobster", "sushi"]
+              "cod", "shrimp", "prawn", "crab", "lobster", "sushi", "clam", "oyster", "scallop", "mussel", "anchov",
+              "sardine", "trout", "tilapia", "halibut", "mozzarella", "cheddar", "parmesan", "ricotta", "whey", "custard",
+              "cake", "cookie", "muffin", "pastry", "pastries", "croissant", "spaghetti", "macaroni", "lasagna", "ramen",
+              "tempeh", "miso", "macadamia"]
     case .alcohol:
       return ["beer", "beers", "ale", "lager", "stout", "wine", "wines", "champagne", "prosecco", "vodka", "whiskey",
               "whisky", "bourbon", "tequila", "rum", "gin", "brandy", "cognac", "liquor", "liqueur", "sake",
-              "margarita", "mojito", "martini", "sangria"]
+              "margarita", "mojito", "martini", "sangria", "daiquiri", "colada", "schnapps", "vermouth", "absinthe", "soju",
+              "mead", "ipa", "chardonnay", "merlot", "cabernet", "sauvignon", "riesling", "pinot"]
+    case .rawShellfish:
+      return []  // all in `matches`
+    case .highPotassium:
+      // Over 200 mg in a small fruit or half a cup, from NIDDK's "Potassium: Tips for People with Chronic Kidney Disease",
+      // and the common dishes made of them. Dates are in `matches`.
+      return ["apricot", "banana", "cantaloupe", "nectarine", "kiwi", "prune", "orange", "raisin", "avocado", "guacamole",
+              "bean", "broccoli", "potato", "fries", "hash brown", "pumpkin", "spinach", "split pea", "lentil", "tomato",
+              "marinara", "salsa", "salt substitute"]
+    case .softCheese:
+      return ["brie", "camembert", "feta", "blue cheese", "gorgonzola", "roquefort", "stilton"]
+    case .oats:
+      return ["oat"]
     }
   }
 
@@ -36,47 +64,93 @@ public enum KeywordFlag: Sendable {
   private var exceptions: [String] {
     switch self {
     case .eoeTriggers: return ["eggplant", "butternut"]
-    case .gluten: return ["maltodextrin", "maltitol"]
+    case .gluten: return ["maltodextrin", "maltitol", "pitaya", "bunch", "bunless", "toasted"]
     case .highFodmap: return ["pearl"]
     case .pregnancyAvoid: return ["delici", "delicata", "delight"]
-    case .alcohol: return []
+    case .softCheese: return ["brief"]
+    case .alcohol, .rawShellfish, .highPotassium, .oats: return []
     }
   }
 
+  /// Phrases that hold a keyword but are harmless. Only the phrase is ignored, not the rest of the name:
+  /// "vodka and ginger ale" is still alcohol.
+  private var harmless: [String] {
+    switch self {
+    case .alcohol: return ["root beer", "ginger beer", "ginger ale"]
+    case .gluten: return ["root beer", "ginger beer", "ginger ale", "spaghetti squash", "buckwheat pancake", "hamburger patt", "hamburger meat",
+                           "beef burger patt", "burrito bowl", "lettuce wrap"]
+    case .highFodmap:
+      return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "lactose free milk", "almond milk",
+              "rice milk", "coconut milk", "cherry tomato", "bean sprout"]
+    case .eoeTriggers: return ["rice cake"]
+    case .highPotassium:
+      // Canned apricots, tangerines and raw greens are on the sheet's lower list or under its limit.
+      return ["green bean", "beans snap green", "vanilla bean", "coffee bean", "jelly bean", "bean sprout", "apricots canned",
+              "canned apricot", "mandarin orange", "orange roughy", "orange soda", "orange bell pepper", "orange pepper",
+              "peppers bell orange", "peppers sweet orange", "pumpkin spice", "potato starch", "potato bread", "potato bun", "potato roll",
+              "spinach raw", "raw spinach", "baby spinach", "broccoli raw", "raw broccoli"]
+    case .pregnancyAvoid, .rawShellfish, .softCheese, .oats: return []
+    }
+  }
+
+  /// Where `phrase` first appears in `words`; each of its words may be the start of a longer one.
+  private static func firstRange(of phrase: String, in words: [String]) -> Range<Int>? {
+    let parts = phrase.split(separator: " ")
+    guard !parts.isEmpty, words.count >= parts.count else { return nil }
+    return (0...(words.count - parts.count))
+      .first { i in parts.indices.allSatisfy { words[i + $0].hasPrefix(parts[$0]) } }
+      .map { $0..<($0 + parts.count) }
+  }
+
+  /// Whole words, singular or plural.
+  private static func contains(_ words: [String], anyOf list: [String]) -> Bool {
+    words.contains { list.contains($0) || ($0.hasSuffix("s") && list.contains(String($0.dropLast()))) }
+  }
+
+  /// `foodName` is one food, or one per line: a word that clears one food must not clear the others on the plate.
   public func matches(_ foodName: String) -> Bool {
+    let foods = foodName.split(whereSeparator: \.isNewline)
+    if foods.count > 1 { return foods.contains { matches(String($0)) } }
     let n = foodName.lowercased()
-    if self == .gluten && (n.contains("gluten-free") || n.contains("gluten free")) { return false }
-    let words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+    if self == .gluten && ["gluten-free", "gluten free", "grain-free", "grain free"].contains(where: n.contains) { return false }
+    var words = n.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
       .map(String.init)
       .filter { word in !exceptions.contains { word.hasPrefix($0) } }
     let text = words.joined(separator: " ")
+    for phrase in harmless {
+      while let range = Self.firstRange(of: phrase, in: words) { words.removeSubrange(range) }
+    }
+    let shellfish = ["shellfish", "oyster", "clam", "mussel", "scallop", "shrimp"]
+    // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
+    let isRaw = words.contains("raw") && !text.contains("mushroom")  // "Mushrooms, oyster, raw"
     switch self {
     case .alcohol:
+      let none = ["vinegar", "non alcoholic", "nonalcoholic", "alcohol free", "dealcoholized"]
+      if none.contains(where: { text.contains($0) }) { return false }
       // Whole words: "rump" isn't rum and "ginger" isn't gin.
-      let harmless = ["root beer", "ginger beer", "ginger ale", "vinegar", "non alcoholic", "nonalcoholic",
-                      "alcohol free", "dealcoholized"]
-      return !harmless.contains { text.contains($0) } && words.contains { keywords.contains($0) }
+      return Self.contains(words, anyOf: keywords)
+        || ["hard cider", "hard seltzer", "hard lemonade"].contains { Self.firstRange(of: $0, in: words) != nil }
+    case .rawShellfish:
+      return isRaw && Self.contains(words, anyOf: shellfish)
     case .pregnancyAvoid:
       if KeywordFlag.alcohol.matches(foodName) { return true }
-      // USDA names call every fresh fruit and vegetable "raw"; only animal foods are a problem.
-      let animal = ["fish", "shellfish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "oyster",
-                    "clam", "mussel", "scallop", "shrimp", "milk", "cheese"]
-      if words.contains("raw"), !text.contains("mushroom"),  // "Mushrooms, oyster, raw"
-         words.contains(where: { animal.contains($0) || ($0.hasSuffix("s") && animal.contains(String($0.dropLast()))) }) {
-        return true
-      }
+      let animal = ["fish", "salmon", "tuna", "beef", "chicken", "turkey", "pork", "lamb", "egg", "milk", "cheese",
+                    "crab", "lobster", "squid", "octopus", "veal", "duck"]
+      if isRaw && Self.contains(words, anyOf: animal + shellfish) { return true }
+      if words.contains("smoked") && Self.contains(words, anyOf: ["fish", "salmon", "trout", "mackerel", "whitefish"]) { return true }
     case .gluten:
-      if ["root beer", "ginger beer", "spaghetti squash"].contains(where: { text.contains($0) }) { return false }
-    case .highFodmap, .eoeTriggers:
+      if Self.contains(words, anyOf: ["ale", "lager", "stout", "ipa", "pie", "tart", "wrap", "roll"]) { return true }
+      if Self.contains(words, anyOf: ["burger"]) && !n.contains("bunless") { return true }
+    case .highPotassium:
+      if Self.contains(words, anyOf: ["date"]) { return true }
+    case .eoeTriggers:
+      // Wheat, by the names gluten goes by; the grains and drinks without wheat aren't a trigger.
+      let wheatless = ["beer", "ale", "lager", "stout", "ipa", "barley", "rye", "malt", "malted", "roll", "gravy", "cereal"]
+      if KeywordFlag.gluten.matches(words.joined(separator: " ")) && !Self.contains(words, anyOf: wheatless) { return true }
+    case .highFodmap, .softCheese, .oats:
       break
     }
-    return keywords.contains { keyword in
-      let kw = keyword.split(separator: " ")
-      guard !kw.isEmpty, words.count >= kw.count else { return false }
-      return (0...(words.count - kw.count)).contains { i in
-        kw.indices.allSatisfy { j in words[i + j].hasPrefix(kw[j]) }
-      }
-    }
+    return keywords.contains { Self.firstRange(of: $0, in: words) != nil }
   }
 }
 
@@ -119,6 +193,35 @@ public struct Condition: Identifiable, Sendable {
 public enum ConditionCatalog {
   public static func condition(id: String) -> Condition {
     all.first { $0.id == id } ?? all[0]
+  }
+
+  /// Said on a condition's page when its advice is wrong for someone who also has kidney disease; nil otherwise.
+  public static func potassiumWarning(for id: String, profileConditions: [String]) -> String? {
+    guard id != "ckd", profileConditions.contains("ckd"),
+          condition(id: id).recommend.contains(where: { $0.localizedCaseInsensitiveContains("potassium-rich") }) else { return nil }
+    return "You also have kidney disease. Don't add potassium-rich foods unless your kidney doctor or dietitian says to."
+  }
+
+  /// Everything on a condition's page that is wrong for this person, who has other conditions or is under 18.
+  public static func warnings(for id: String, profileConditions: [String], isUnder18: Bool = false) -> [String] {
+    let others = Set(profileConditions).subtracting([id])
+    var out = [potassiumWarning(for: id, profileConditions: profileConditions)].compactMap { $0 }
+    if others.contains("ckd"), ["bodybuilding", "weight_loss", "liver"].contains(id) {
+      out.append("You also have kidney disease. Don't eat more protein unless your kidney doctor or dietitian says to.")
+    }
+    if others.contains("celiac"), condition(id: id).recommend.contains(where: { text in
+      ["barley", "whole grain"].contains { text.localizedCaseInsensitiveContains($0) }
+    }) {
+      out.append("You also have celiac disease. Choose only gluten-free grains: barley, wheat and rye have gluten, and so can oats.")
+    }
+    if id == "weight_loss" {
+      if others.contains("pregnancy") {
+        out.append("Don't cut calories to lose weight while you're pregnant. Ask your doctor or midwife what you need.")
+      } else if isUnder18 {
+        out.append("Don't cut calories on your own while you're still growing. Talk to your doctor first.")
+      }
+    }
+    return out
   }
 
   /// "No condition" (`general`) only ever stands alone: it is dropped once a real condition is present and
@@ -263,6 +366,7 @@ public enum ConditionCatalog {
         "Salt substitutes (often high in potassium)",
         "High-protein diets without medical guidance",
       ],
+      flag: .highPotassium,
       samplePlan: SamplePlans.ckd),
     Condition(
       id: "liver", name: "Liver disease / cirrhosis", icon: "waveform.path.ecg",

@@ -19,6 +19,7 @@ public enum NumberInput {
     public static let kcal: ClosedRange<Double> = 0...10_000
     public static let grams: ClosedRange<Double> = 0...5_000
     public static let milligrams: ClosedRange<Double> = 0...100_000
+    public static let milliliters: ClosedRange<Double> = 0...20_000
     public static let minutes: ClosedRange<Double> = 0...1_440
     public static let kilometers: ClosedRange<Double> = 0...1_000
     // Wide enough for any teenager or adult, tight enough to catch the wrong unit or a missing digit,

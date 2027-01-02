@@ -1,17 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 
 const sql = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
-const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes'];
+const MIGRATIONS = ['0002_delete_account', '0003_keep_plans_when_author_deleted', '0004_doctor_verification', '0005_ai_scan_quota', '0006_vitals_fluids_notes', '0007_symptom_logs', '0008_care_and_plan_fixes', '0009_recheck_renamed_doctors', '0010_potassium_phosphorus', '0011_clinic_security'];
 
 test('schema, RLS and functions', async () => {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec(sql('./auth_stub.sql'));
   await db.exec(sql('../migrations/0001_init.sql'));
-  for (const m of MIGRATIONS) await db.exec(sql('../migrations/' + m + '.sql'));
+  // Every migration there is, so the check also covers the newest tables.
+  const all = readdirSync(new URL('../migrations/', import.meta.url)).filter((f) => f.endsWith('.sql') && !f.startsWith('0001')).sort();
+  for (const f of all) await db.exec(sql('../migrations/' + f));
   await db.exec(sql('./rls_check.sql'));
 });
 
@@ -154,6 +156,23 @@ test('doctors need verification before they reach patients', async () => {
   assert.equal(await one(`select verified_at is null from profiles where id = ${doc}`), true);
   assert.equal(Number(await one(`select count(*) from profiles where id = ${pat}`)), 0);
   await db.exec('reset role');
+
+  // So does a new name or specialty, which patients see. Saving the profile with the same ones changes nothing.
+  for (const change of [`full_name = 'Dr. Someone Else'`, `specialty = 'Oncology'`, `specialty = null`]) {
+    await db.exec(`update profiles set verified_at = now() where id = ${doc}`);
+    await db.exec(as(doc));
+    await db.exec(`update profiles set full_name = full_name, specialty = specialty, license_number = license_number, sex = 'female' where id = ${doc}`);
+    assert.equal(await one(`select verified_at is not null from profiles where id = ${doc}`), true, 'other edits keep it');
+    await db.exec(`update profiles set ${change} where id = ${doc}`);
+    assert.equal(await one(`select verified_at is null from profiles where id = ${doc}`), true, change);
+    assert.equal(Number(await one(`select count(*) from profiles where id = ${pat}`)), 0, change);
+    await db.exec('reset role');
+  }
+
+  // An administrator correcting a name doesn't undo the check.
+  await db.exec(`update profiles set verified_at = now() where id = ${doc}`);
+  await db.exec(`update profiles set full_name = 'Doc' where id = ${doc}`);
+  assert.equal(await one(`select verified_at is not null from profiles where id = ${doc}`), true);
 });
 
 test('claim_ai_scan counts scans per user per day and stops at the limit', async () => {
@@ -367,4 +386,21 @@ test('demo symptoms follow Alex\'s yogurt snacks, load once and move with demo_r
   assert.equal(Number(await one(`select count(*) from symptom_logs s where exists (
     select 1 from food_logs f where f.user_id = s.user_id and f.name = 'Greek yogurt with granola'
       and s.logged_at - f.logged_at = interval '3 hours 10 minutes')`)), 8, 'entries still line up with the diary');
+});
+
+test('potassium and phosphorus: unknown stays null, bad numbers are refused, and the migration can run twice', async () => {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec(sql('./auth_stub.sql'));
+  await db.exec(sql('../migrations/0001_init.sql'));
+  for (const m of [...MIGRATIONS, '0010_potassium_phosphorus', '0011_clinic_security']) await db.exec(sql('../migrations/' + m + '.sql'));
+  const pat = "'a0000000-0000-4000-8000-00000000000a'";
+  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values (${pat}, 'p@example.com', '{"role":"patient","full_name":"P"}')`);
+  const log = (k) => db.exec(`insert into food_logs (user_id, logged_at, meal, name, source, potassium_mg) values (${pat}, now(), 'lunch', 'x', 'manual', ${k})`);
+  await log('422');
+  await log('null');
+  await assert.rejects(log('-1'));
+  const rows = (await db.query('select potassium_mg, phosphorus_mg from food_logs order by potassium_mg nulls last')).rows;
+  assert.deepEqual(rows.map((r) => [r.potassium_mg && Number(r.potassium_mg), r.phosphorus_mg]), [[422, null], [null, null]]);
+  await db.exec(`update profiles set potassium_limit_mg = 2000 where id = ${pat}`);
+  await assert.rejects(db.exec(`update profiles set potassium_limit_mg = 0 where id = ${pat}`));
 });

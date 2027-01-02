@@ -17,6 +17,8 @@ struct LogWeightView: View {
     /// The weigh-in row is stored; a retry after a profile-save failure must not insert it again.
     @State private var inserted = false
     @State private var newest = false
+    /// Shown once the weigh-in is saved, when the weight went up dangerously fast.
+    @State private var warning: String?
 
     private var kg: Double? {
         guard let kg = NumberInput.parse(text, in: 1...2_000).map(unit.kg(from:)),
@@ -40,10 +42,12 @@ struct LogWeightView: View {
                         Spacer()
                         TextField("0", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                             .accessibilityLabel("Weight")
-                            .frame(width: 90)
+                            .numberFieldWidth(90)
                         WeightUnitPicker(unit: $unit).pickerStyle(.segmented).frame(width: 90)
                     }
                 }
+                // Once the weigh-in is stored, Retry only updates the profile: another number would be saved in one place only.
+                .disabled(saving || inserted)
                 if let error {
                     Section {
                         Text(error).font(.footnote).foregroundStyle(Theme.bad)
@@ -57,10 +61,30 @@ struct LogWeightView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving || kg == nil) }
             }
+            .alert("Weight up quickly", isPresented: Binding { warning != nil } set: { if !$0 { warning = nil } }) {
+                Button("OK") {
+                    Task {
+                        await onSaved()
+                        dismiss()
+                    }
+                }
+            } message: {
+                Text(warning ?? "")
+            }
             .onAppear { prefillCurrentWeight() }
             .onChange(of: unit) { prefillCurrentWeight() }
         }
         .presentationDetents([.medium])
+    }
+
+    /// Nil also when the check fails: the weigh-in itself is saved, and the weight history shows the same warning.
+    private func gainWarning(userId: UUID) async -> String? {
+        let conditions = app.profile?.conditions ?? []
+        guard !RapidWeightGain.conditionIds.isDisjoint(with: conditions) else { return nil }
+        let now = Date()
+        let from = now.addingTimeInterval(-Double(RapidWeightGain.lookbackDays) * 86_400)
+        let rows = (try? await Backend.shared.weights(userId: userId, from: from, to: now.addingTimeInterval(86_400))) ?? []
+        return RapidWeightGain.find(in: rows.map(\.weighIn), conditions: conditions, now: now)?.advice { unit.format(kg: $0) }
     }
 
     private func save() {
@@ -80,6 +104,7 @@ struct LogWeightView: View {
                     let saved = try await Backend.shared.insertWeight(weightRow)
                     await HealthSync.shared.save(saved)
                     inserted = true
+                    app.weightsVersion += 1  // stored, even if the profile update below fails and the user cancels
                     newest = isNewest
                 }
                 if newest {
@@ -89,8 +114,13 @@ struct LogWeightView: View {
                     try await app.saveProfile(profile)
                 }
                 app.weightsVersion += 1
-                await onSaved()
-                dismiss()
+                // Before `onSaved`: from the + tab that closes this form too, and the warning would never be seen.
+                if let text = await gainWarning(userId: userId) {
+                    warning = text
+                } else {
+                    await onSaved()
+                    dismiss()
+                }
             } catch {
                 self.error = error.localizedDescription
             }

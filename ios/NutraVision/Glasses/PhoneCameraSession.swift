@@ -10,7 +10,7 @@ import UIKit
 final class PhoneCameraSession: NSObject, CameraSource {
     /// The last captured photo; the live picture is `previewLayer`.
     private(set) var latestFrame: UIImage?
-    var onBarcode: ((String) -> Void)?
+    var onBarcode: ((String) -> Bool)?
     private(set) lazy var previewLayer: AVCaptureVideoPreviewLayer = {
         let layer = AVCaptureVideoPreviewLayer(session: self.session)
         layer.videoGravity = .resizeAspectFill
@@ -24,6 +24,9 @@ final class PhoneCameraSession: NSObject, CameraSource {
     private let metadataOutput = AVCaptureMetadataOutput()
     private var isConfigured = false
     private var isStarting = false
+    /// Between start() and stop(), when a camera that iOS stopped should come back.
+    private var wantsCamera = false
+    private var runtimeErrors: NSObjectProtocol?
     /// Bumped by stop(); a start() that sees it change after an await has been cancelled.
     private var generation = 0
     private var barcodes = BarcodeDebounce()
@@ -32,6 +35,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
     func start() async throws {
         guard !isStarting else { return }  // a first-run start is still configuring
         isStarting = true
+        wantsCamera = true
         let ticket = generation
         defer { if ticket == generation { isStarting = false } }
         if !isConfigured { try await configure() }
@@ -50,6 +54,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
     func stop() {
         generation += 1  // cancels a start() in progress
         isStarting = false
+        wantsCamera = false
         let session = self.session
         Self.queue.async { session.stopRunning() }
         finishCapture(nil)
@@ -57,7 +62,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
 
     func capturePhoto() async -> UIImage? {
         // AVCapturePhotoOutput raises an exception without an active video connection.
-        guard photoWaiter == nil, let connection = photoOutput.connection(with: .video),
+        guard photoWaiter == nil, session.isRunning, let connection = photoOutput.connection(with: .video),
               connection.isActive, connection.isEnabled
         else { return nil }
         let image: UIImage? = await withCheckedContinuation { continuation in
@@ -92,7 +97,26 @@ final class PhoneCameraSession: NSObject, CameraSource {
         if let connection = photoOutput.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
             connection.videoRotationAngle = 90  // portrait stills
         }
+        // iOS can stop the camera mid-session, e.g. when its media service restarts.
+        runtimeErrors = NotificationCenter.default.addObserver(
+            forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.restartCamera() }
+        }
         isConfigured = true
+    }
+
+    private func restartCamera() {
+        guard wantsCamera else { return }
+        finishCapture(nil)  // a photo in progress won't come
+        let session = self.session
+        Self.queue.asyncAfter(deadline: .now() + 1) { [weak self] in  // not at once: a lasting error must not loop hot
+            guard !session.isRunning else { return }
+            Task { @MainActor in
+                guard let self, self.wantsCamera else { return }
+                Self.queue.async { session.startRunning() }
+            }
+        }
     }
 
     private func finishCapture(_ image: UIImage?) {
@@ -101,7 +125,7 @@ final class PhoneCameraSession: NSObject, CameraSource {
     }
 
     private func barcodeSeen(_ payload: String) {
-        if barcodes.isNew(payload) { onBarcode?(payload) }
+        if barcodes.isNew(payload), onBarcode?(payload) == false { barcodes.forget(payload) }
     }
 }
 
@@ -111,6 +135,14 @@ extension PhoneCameraSession: AVCapturePhotoCaptureDelegate, AVCaptureMetadataOu
     ) {
         let image = photo.fileDataRepresentation().flatMap { UIImage(data: $0) }
         Task { @MainActor in self.finishCapture(image) }
+    }
+
+    /// Always the last callback. After a failed capture it can be the only one, and the scan would wait forever.
+    nonisolated func photoOutput(
+        _ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?
+    ) {
+        guard error != nil else { return }
+        Task { @MainActor in self.finishCapture(nil) }
     }
 
     nonisolated func metadataOutput(

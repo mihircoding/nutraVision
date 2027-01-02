@@ -2,6 +2,12 @@ import XCTest
 @testable import NutraCore
 
 final class ConditionCatalogTests: XCTestCase {
+  func testAdviceHasSources() {
+    for sources in [AdviceSources.bloodPressure, AdviceSources.glucose, AdviceSources.weightGain, AdviceSources.symptoms] {
+      XCTAssertFalse(sources.isEmpty)
+      for s in sources { XCTAssertEqual(s.url.scheme, "https", s.title) }
+    }
+  }
   func testTableValues() {
     XCTAssertEqual(ConditionCatalog.all.map(\.id), ["general","t2_diabetes","t1_diabetes","hypertension","heart_disease",
       "high_cholesterol","ckd","liver","celiac","weight_loss","hypothyroid","ibs","ibd","eoe","bodybuilding","endurance","pregnancy"])
@@ -79,5 +85,75 @@ final class ConditionCatalogTests: XCTestCase {
     XCTAssertEqual(item.nutrients.fiberG, 8)
     let json = String(data: try JSONEncoder().encode(item), encoding: .utf8)!
     XCTAssertTrue(json.contains("\"fiber_g\":8") && !json.contains("nutrients"))
+  }
+  func testHarmlessWordsDontHideAnAlcoholicOrGlutenFood() {
+    for drink in ["Vodka and ginger ale", "Rum with ginger beer", "Whiskey, root beer"] {
+      XCTAssertTrue(KeywordFlag.alcohol.matches(drink), drink)
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(drink), drink)
+    }
+    XCTAssertTrue(KeywordFlag.gluten.matches("Root beer and pizza"))
+    XCTAssertTrue(KeywordFlag.gluten.matches("Spaghetti squash with breadcrumbs"))
+  }
+  func testEachFoodOnAPlateIsJudgedAlone() {
+    XCTAssertTrue(KeywordFlag.gluten.matches("Gluten-free bread\nBeer"))
+    XCTAssertFalse(KeywordFlag.gluten.matches("Gluten-free bread\nRice"))
+    XCTAssertTrue(KeywordFlag.alcohol.matches("Red wine\nSalad with balsamic vinegar"))
+    XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches("Raw oysters\nMushrooms"))
+    XCTAssertTrue(KeywordFlag.rawShellfish.matches("Raw oysters\nMushrooms"))
+    XCTAssertTrue(KeywordFlag.highFodmap.matches("Rice\nMilk"))
+    for food in ["Margaritas", "Lagers"] { XCTAssertTrue(KeywordFlag.alcohol.matches(food), food) }
+    for food in ["Pancakes", "Cheeseburger", "Apple pie", "Stuffing"] { XCTAssertTrue(KeywordFlag.gluten.matches(food), food) }
+    for food in ["Bunless burger", "Hamburger patty", "Chicken pieces"] { XCTAssertFalse(KeywordFlag.gluten.matches(food), food) }
+    for food in ["Cherry tomatoes", "Bean sprouts"] { XCTAssertFalse(KeywordFlag.highFodmap.matches(food), food) }
+    XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches("Smoked mackerel"))
+  }
+  func testKidneyPatientsAreToldAboutPotassium() {
+    for food in ["Bananas, raw", "Orange juice", "Mashed potatoes", "French fries", "Tomato soup", "Black beans", "Medjool dates",
+                 "Spinach, cooked, boiled", "Avocado toast", "Lentil curry"] {
+      XCTAssertTrue(KeywordFlag.highPotassium.matches(food), food)
+    }
+    for food in ["Apples, raw", "Green beans", "Spinach, raw", "Orange bell pepper", "Mandarin oranges", "White rice", "Potato bread",
+                 "Apricots, canned", "Updated recipe"] {
+      XCTAssertFalse(KeywordFlag.highPotassium.matches(food), food)
+    }
+    let banana = HealthVerdict.evaluate(name: "Banana", item: Nutrients(kcal: 105, carbsG: 27, fiberG: 3), targets: .defaults,
+                                        dailyGoalKcal: 2000, consumed: .zero, conditionIds: ["hypertension", "ckd"])
+    XCTAssertEqual(banana.level, .moderation)
+    XCTAssertEqual(banana.reasons.first?.text, "Higher in potassium: keep the portion small")
+    for meal in ConditionCatalog.condition(id: "ckd").samplePlan {
+      for item in meal.items { XCTAssertFalse(KeywordFlag.highPotassium.matches(item.name), "our own kidney plan: \(item.name)") }
+    }
+  }
+  func testPotassiumAdviceIsTakenBackForKidneyDisease() {
+    for id in ["hypertension", "heart_disease"] {
+      XCTAssertNotNil(ConditionCatalog.potassiumWarning(for: id, profileConditions: ["ckd", id]), id)
+      XCTAssertNil(ConditionCatalog.potassiumWarning(for: id, profileConditions: [id]), id)
+    }
+    XCTAssertNil(ConditionCatalog.potassiumWarning(for: "ckd", profileConditions: ["ckd"]))
+    XCTAssertNil(ConditionCatalog.potassiumWarning(for: "celiac", profileConditions: ["ckd"]))
+  }
+  func testCommonFoodsTheKeywordsUsedToMiss() {
+    for food in ["Danish pastries", "Blueberry muffin", "Hamburger bun", "Toast with jam", "Pita", "Baguette", "Flour tortillas"] {
+      XCTAssertTrue(KeywordFlag.gluten.matches(food), food)
+    }
+    for food in ["Hard cider", "Hard seltzer", "Chardonnay", "Merlot", "IPA", "Pina colada"] {
+      XCTAssertTrue(KeywordFlag.alcohol.matches(food), food)
+    }
+    for food in ["Apple cider", "Seltzer water", "Cocktail sauce", "Shrimp cocktail"] {
+      XCTAssertFalse(KeywordFlag.alcohol.matches(food), food)
+    }
+    for food in ["Ceviche", "Beef carpaccio", "Steak tartare", "Pate, chicken liver", "Prosciutto", "Smoked salmon", "Bigeye tuna"] {
+      XCTAssertTrue(KeywordFlag.pregnancyAvoid.matches(food), food)
+    }
+    XCTAssertFalse(KeywordFlag.pregnancyAvoid.matches("Tartar sauce"))
+    for food in ["Black bean soup", "Leek and potato soup", "Hummus", "Cauliflower, steamed", "Cashews"] {
+      XCTAssertTrue(KeywordFlag.highFodmap.matches(food), food)
+    }
+    for food in ["Green beans, cooked", "Beans, snap, green, cooked", "Lactose-free milk", "Almond milk"] {
+      XCTAssertFalse(KeywordFlag.highFodmap.matches(food), food)
+    }
+    for food in ["Mozzarella sticks", "Clam chowder", "Whey protein shake", "Chocolate cake", "Macaroni"] {
+      XCTAssertTrue(KeywordFlag.eoeTriggers.matches(food), food)
+    }
   }
 }

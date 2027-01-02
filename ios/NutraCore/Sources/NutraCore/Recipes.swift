@@ -86,7 +86,7 @@ extension ConditionCatalog {
         Recipe("Mediterranean Salmon Salad", "mediterranean-salmon-salad-with-a-lemon-oregano-dressing", minutes: 20,
                diets: ["SCD", "Mediterranean"], "Salmon, egg, avocado and olives on lettuce with a lemon dressing.",
                tip: "Check the canned salmon's label for added ingredients."),
-        Recipe("Banana Blueberry Muffins", "banana-blueberry-muffins", minutes: 40, diets: ["SCD", "Mediterranean"],
+        Recipe("Gluten-Free Banana Blueberry Muffins", "banana-blueberry-muffins", minutes: 40, diets: ["SCD", "Mediterranean"],
                "Muffins made with almond flour and banana instead of wheat flour."),
         Recipe("Kulish (Ukrainian Millet and Chicken Porridge)", "kulish-ukrainian-millet-and-chicken-porridge",
                minutes: 50, diets: ["CDED", "Gentle GI"], "A hearty one-pot porridge of chicken, potato and millet.",

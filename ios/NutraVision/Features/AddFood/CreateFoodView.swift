@@ -18,6 +18,8 @@ struct CreateFoodView: View {
     @State private var sodium = ""
     @State private var fiber = ""
     @State private var sugar = ""
+    @State private var potassium = ""
+    @State private var phosphorus = ""
     @State private var error: String?
     @State private var saving = false
 
@@ -27,7 +29,7 @@ struct CreateFoodView: View {
     private var numbersValid: Bool {
         NumberInput.parse(kcal, in: NumberInput.kcal) != nil
             && gramFields.allSatisfy { NumberInput.isValidOptional($0, in: NumberInput.grams) }
-            && NumberInput.isValidOptional(sodium, in: NumberInput.milligrams)
+            && [sodium, potassium, phosphorus].allSatisfy { NumberInput.isValidOptional($0, in: NumberInput.milligrams) }
     }
 
     private var canSave: Bool {
@@ -51,6 +53,8 @@ struct CreateFoodView: View {
                 field("Sodium (mg)", $sodium)
                 field("Fiber (g)", $fiber)
                 field("Sugar (g)", $sugar)
+                field("Potassium (mg)", $potassium, placeholder: "unknown")
+                field("Phosphorus (mg)", $phosphorus, placeholder: "unknown")
             }
             Section {
                 if let error { Text(error).foregroundStyle(Theme.bad).font(.footnote) }
@@ -67,11 +71,11 @@ struct CreateFoodView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func field(_ title: String, _ text: Binding<String>) -> some View {
+    private func field(_ title: String, _ text: Binding<String>, placeholder: String = "0") -> some View {
         HStack {
             Text(title)
             Spacer()
-            TextField("0", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+            TextField(placeholder, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
                 .accessibilityLabel(title)
         }
     }
@@ -89,7 +93,10 @@ struct CreateFoodView: View {
             servingGrams: NumberInput.parse(servingGrams, in: NumberInput.grams).flatMap { $0 > 0 ? $0 : nil },
             perServing: Nutrients(kcal: num(kcal, NumberInput.kcal), proteinG: num(protein), carbsG: num(carbs),
                                   fatG: num(fat), satFatG: num(satFat), sodiumMg: num(sodium, NumberInput.milligrams),
-                                  fiberG: num(fiber), sugarG: num(sugar)))
+                                  fiberG: num(fiber), sugarG: num(sugar),
+                                  // Left empty means unknown, not 0.
+                                  potassiumMg: NumberInput.parse(potassium, in: NumberInput.milligrams),
+                                  phosphorusMg: NumberInput.parse(phosphorus, in: NumberInput.milligrams)))
         saving = true
         error = nil
         Task {

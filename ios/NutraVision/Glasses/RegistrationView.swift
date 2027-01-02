@@ -1,12 +1,13 @@
 //
 // The app's one URL handler: Meta AI app callbacks (same pattern as Meta’s CameraAccess sample)
-// and Supabase password-reset links. One handler, so each URL is routed exactly once.
-// Without the Meta SDK (docs/GLASSES.md) it handles only the password-reset links.
+// Supabase password-reset links, and the widgets' links to the add screens. One handler, so each URL is routed exactly once.
+// Without the Meta SDK (docs/GLASSES.md) it handles all but the first.
 //
 
 #if canImport(MWDATCore)
 import MWDATCore
 #endif
+import NutraCore
 import SwiftUI
 
 struct RegistrationView: View {
@@ -26,6 +27,10 @@ struct RegistrationView: View {
                     Task { await app.openPasswordResetLink(url) }
                     return
                 }
+                if let link = AddLink(url) {
+                    AddRequests.shared.open(link)
+                    return
+                }
                 #if canImport(MWDATCore)
                 guard
                     let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -39,13 +44,13 @@ struct RegistrationView: View {
                             Task {
                                 do { try await request.continueRegistration() } catch {
                                     await MainActor.run {
-                                        viewModel.presentError("Couldn't finish connecting to Meta AI (\(String(describing: error))). Try Glasses setup again.")
+                                        viewModel.presentError("Couldn't finish connecting to Meta AI (\(error.localizedDescription)). Try Glasses setup again.")
                                     }
                                 }
                             }
                         }
                     } catch {
-                        viewModel.presentError("Meta AI's reply couldn't be read (\(String(describing: error))). Try Glasses setup again.")
+                        viewModel.presentError("Meta AI's reply couldn't be read (\(error.localizedDescription)). Try Glasses setup again.")
                     }
                 }
                 #endif

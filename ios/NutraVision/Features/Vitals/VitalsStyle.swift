@@ -67,24 +67,37 @@ struct CategoryChip: View {
     }
 }
 
-/// One reading: value, when, context and note, with its category.
+extension VitalLogRow {
+    var bloodPressureText: String? { systolic.flatMap { s in diastolic.map { "\(s)/\($0) mmHg" } } }
+}
+
+/// One reading: value, when, context, where it came from and note, with its category.
 struct VitalRowView: View {
     let vital: VitalLogRow
     let unit: GlucoseUnit
+    /// The person the reading is from: the limits are lower in pregnancy.
+    let pregnant: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value).font(.body.monospacedDigit())
                 Text(detail).font(.caption).foregroundStyle(.secondary)
+                if vital.source == .healthkit {
+                    HStack(spacing: 4) {
+                        HealthHeart()
+                        Text(vital.sourceName ?? "Apple Health")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                }
                 if let note = vital.note, !note.isEmpty {
                     Text(note).italic().font(.caption).foregroundStyle(.secondary)
                 }
             }
             Spacer()
-            if let c = vital.bloodPressureCategory {
+            if let c = vital.bloodPressureCategory(pregnant: pregnant) {
                 CategoryChip(title: c.title, color: c.color)
-            } else if let c = vital.glucoseCategory {
+            } else if let c = vital.glucoseCategory(pregnant: pregnant) {
                 CategoryChip(title: c.title, color: c.color)
             }
         }
@@ -92,9 +105,7 @@ struct VitalRowView: View {
     }
 
     private var value: String {
-        if let s = vital.systolic, let d = vital.diastolic {
-            return "\(s)/\(d) mmHg" + (vital.pulse.map { " · pulse \($0)" } ?? "")
-        }
+        if let pressure = vital.bloodPressureText { return pressure + (vital.pulse.map { " · pulse \($0)" } ?? "") }
         return vital.glucoseMgDl.map(unit.format) ?? ""
     }
 
@@ -102,6 +113,64 @@ struct VitalRowView: View {
         let when = vital.measuredAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())
         if let context = vital.glucoseContext { return "\(when) · \(context.title)" }
         return when
+    }
+}
+
+private extension Array where Element == VitalLogRow {
+    /// Readings of the last `days` days.
+    func inLast(days: Int) -> [VitalLogRow] {
+        let from = Date().addingTimeInterval(-Double(days) * 86_400)
+        return filter { $0.measuredAt >= from }
+    }
+
+    var pressures: [(systolic: Int, diastolic: Int)] {
+        compactMap { v in v.systolic.flatMap { s in v.diastolic.map { (systolic: s, diastolic: $0) } } }
+    }
+}
+
+/// The averages of the last 7 and 30 days, which clinics ask for at a visit.
+struct BloodPressureSummary: View {
+    let readings: [VitalLogRow]
+
+    var body: some View {
+        SummaryLines(week: ReadingSummary.bloodPressure(readings.inLast(days: 7).pressures),
+                     month: ReadingSummary.bloodPressure(readings.inLast(days: 30).pressures))
+    }
+}
+
+struct GlucoseSummary: View {
+    let readings: [VitalLogRow]
+    let unit: GlucoseUnit
+
+    var body: some View {
+        SummaryLines(week: line(7), month: line(30), details: ReadingSummary.glucoseByTime(
+            readings.inLast(days: 30).compactMap { v in v.glucoseMgDl.map { (mgDl: $0, context: v.glucoseContext ?? .other) } },
+            format: { unit.format($0) }))
+    }
+
+    private func line(_ days: Int) -> String? {
+        ReadingSummary.glucose(mgDl: readings.inLast(days: days).compactMap(\.glucoseMgDl)) {
+            unit.value($0).formatted(.number.precision(.fractionLength(unit == .mgDl ? 0...0 : 0...1)))
+        }
+    }
+}
+
+private struct SummaryLines: View {
+    let week: String?
+    let month: String?
+    /// More about the 30 days.
+    var details: [String] = []
+
+    var body: some View {
+        if let month {
+            VStack(alignment: .leading, spacing: 2) {
+                if let week { Text("Last 7 days: \(week)") }
+                Text("Last 30 days: \(month)")
+                ForEach(details, id: \.self) { Text($0) }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -144,23 +213,24 @@ struct BloodPressureChart: View {
     }
 }
 
-/// Glucose readings as dots colored by category, between the 70 and 180 mg/dL lines.
+/// Glucose readings as dots colored by category, between the 70 and 180 (in pregnancy 140) mg/dL lines.
 struct GlucoseChart: View {
     /// Oldest first.
     let readings: [VitalLogRow]
     let unit: GlucoseUnit
+    let pregnant: Bool
 
     var body: some View {
         Chart {
             ForEach(readings) { v in
                 if let mg = v.glucoseMgDl {
                     PointMark(x: .value("Date", v.measuredAt), y: .value(unit.rawValue, unit.value(mg)))
-                        .foregroundStyle(v.glucoseCategory?.color ?? .secondary)
+                        .foregroundStyle(v.glucoseCategory(pregnant: pregnant)?.color ?? .secondary)
                         .symbolSize(30)
                 }
             }
             RuleMark(y: .value("Low", unit.value(70))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.bad.opacity(0.6))
-            RuleMark(y: .value("High", unit.value(180))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.moderation.opacity(0.6))
+            RuleMark(y: .value("High", unit.value(pregnant ? 140 : 180))).lineStyle(StrokeStyle(lineWidth: 1, dash: [4])).foregroundStyle(Theme.moderation.opacity(0.6))
         }
         .chartYScale(domain: .automatic(includesZero: false))
         .chartXAxis {

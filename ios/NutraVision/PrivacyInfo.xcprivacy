@@ -60,7 +60,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Food photos sent for AI recognition (analyze-food); not kept. -->
+		<!-- Photos of food and menus sent for AI recognition (analyze-food, analyze-menu); not kept. Typed descriptions (analyze-text) are user content, below. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
@@ -99,7 +99,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Free-text notes, custom foods and doctors' notes. -->
+		<!-- Free-text notes, custom foods, doctors' notes, and community posts, replies, display names and reports. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
@@ -125,7 +125,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- Daily count of AI scans, to apply a limit. -->
+		<!-- Daily count of AI scans, to apply a limit, and which patients a doctor viewed and when (access_log). -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUsageData</string>
@@ -141,7 +141,7 @@
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
-		<!-- HealthSync keeps its import anchors in UserDefaults (this app's own data). -->
+		<!-- Units, reminders, AI consent and HealthSync's import anchors are in UserDefaults (this app's own data). -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>

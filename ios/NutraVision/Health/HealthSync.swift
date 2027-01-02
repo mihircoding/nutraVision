@@ -4,7 +4,7 @@ import NutraCore
 import Observation
 
 /// Apple Health import (workouts, body mass) and export (food, weight). Permission is requested only from
-/// `AppleHealthView`. Writes are best-effort: they never block or fail the app's own save.
+/// `AppleHealthView`. Blood pressure and glucose are a separate choice: see `HealthReadings`. Writes are best-effort: they never block or fail the app's own save.
 @Observable
 @MainActor
 final class HealthSync {
@@ -17,21 +17,21 @@ final class HealthSync {
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var importing = false
 
-    /// Bumped when the stored flag changes so views re-read `requested` and `isAuthorized`.
+    /// Bumped when the stored flag changes so views re-read `isConnected` and `canSave`.
     private var requestTick = 0
 
     private var requestedKey: String? { Backend.shared.userId.map { Self.requestedPrefix + $0.uuidString } }
 
-    /// The request sheet has completed for the signed-in user (per user, so a new account must opt in).
-    var requested: Bool {
+    /// The signed-in user has answered Apple's permission sheet (per user, so a new account must opt in). HealthKit never
+    /// says whether reading was allowed: without it, imports just find nothing.
+    var isConnected: Bool {
         _ = requestTick
-        return requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false
+        return Self.isAvailable && (requestedKey.map { UserDefaults.standard.bool(forKey: $0) } ?? false)
     }
 
-    /// Requested, and the user allowed saving at least one type (HealthKit hides read access, so this is the proxy).
-    var isAuthorized: Bool {
-        Self.isAvailable && requested
-            && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
+    /// Connected, and saving at least one type is allowed.
+    var canSave: Bool {
+        isConnected && shareTypes.contains { store.authorizationStatus(for: $0) == .sharingAuthorized }
     }
 
     nonisolated static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -59,15 +59,15 @@ final class HealthSync {
 
     // MARK: Import
 
-    /// Pulls workouts and weights added since the stored anchors. An anchor is saved only after its upsert succeeded.
-    /// Returns the newest imported weigh-in, if there was one.
-    @discardableResult
-    func importNew(userId: UUID) async throws -> WeightLogRow? {
-        guard Self.isAvailable, isAuthorized, !importing else { return nil }
+    /// Pulls workouts and weights added since the stored anchors. An anchor is saved only after its upsert succeeded,
+    /// and the weights' one only after `adopt` too: the next import doesn't return the same weigh-in again.
+    /// It gets the newest imported weigh-in, or nil when weigh-ins were only deleted.
+    func importNew(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
+        guard isConnected, !importing else { return }
         importing = true
         defer { importing = false }
         try await importWorkouts(userId: userId)
-        return try await importWeights(userId: userId)
+        try await importWeights(userId: userId, adopt: adopt)
     }
 
     private func importWorkouts(userId: UUID) async throws {
@@ -85,24 +85,30 @@ final class HealthSync {
         saveAnchor(result.newAnchor, key: Self.workoutsAnchorPrefix + userId.uuidString)
     }
 
-    private func importWeights(userId: UUID) async throws -> WeightLogRow? {
+    private func importWeights(userId: UUID, adopt: (WeightLogRow?) async throws -> Void) async throws {
         let query = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.bodyMass))],
                                                     anchor: loadAnchor(Self.bodyMassAnchorPrefix + userId.uuidString))
         let result = try await query.result(for: store)
-        let rows = result.addedSamples.filter { !isOwn($0) }.map { s in
+        // The database refuses a weight of 0, and one refused row would block every later import.
+        let rows = result.addedSamples.filter { !isOwn($0) && $0.quantity.doubleValue(for: .gramUnit(with: .kilo)) > 0 }.map { s in
             WeightLogRow(userId: userId, measuredAt: s.startDate,
                          weightKg: s.quantity.doubleValue(for: .gramUnit(with: .kilo)),
                          source: .healthkit, healthkitUuid: s.uuid.uuidString)
         }
+        let newest = rows.max { $0.measuredAt < $1.measuredAt }
+        let deleted = result.deletedObjects.map(\.uuid.uuidString)
+        if !deleted.isEmpty, let latest = try await Backend.shared.latestWeight(userId: userId),
+           let id = latest.healthkitUuid, deleted.contains(id) {
+            DroppedWeight.remember(latest.weightKg, userId: userId)
+        }
         try await Backend.shared.upsertWeights(rows)
-        try await Backend.shared.deleteHealthWeights(userId: userId,
-                                                     healthkitUuids: result.deletedObjects.map(\.uuid.uuidString))
+        try await Backend.shared.deleteHealthWeights(userId: userId, healthkitUuids: deleted)
+        if newest != nil || !deleted.isEmpty { try await adopt(newest) }
         saveAnchor(result.newAnchor, key: Self.bodyMassAnchorPrefix + userId.uuidString)
-        return rows.max { $0.measuredAt < $1.measuredAt }
     }
 
     /// Samples this app wrote itself (its own weights) must not come back as duplicates.
-    private func isOwn(_ sample: HKSample) -> Bool {
+    func isOwn(_ sample: HKSample) -> Bool {
         sample.sourceRevision.source.bundleIdentifier == Bundle.main.bundleIdentifier
     }
 
@@ -133,12 +139,12 @@ final class HealthSync {
         return nil
     }
 
-    private func loadAnchor(_ key: String) -> HKQueryAnchor? {
+    func loadAnchor(_ key: String) -> HKQueryAnchor? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     }
 
-    private func saveAnchor(_ anchor: HKQueryAnchor, key: String) {
+    func saveAnchor(_ anchor: HKQueryAnchor, key: String) {
         if let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) {
             UserDefaults.standard.set(data, forKey: key)
         }
@@ -147,12 +153,12 @@ final class HealthSync {
     // MARK: Today (display only)
 
     func todaySteps() async -> Int? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard isConnected else { return nil }
         return await todaySum(.stepCount, unit: .count()).map { Int($0.rounded()) }
     }
 
     func todayActiveKcal() async -> Double? {
-        guard Self.isAvailable, isAuthorized else { return nil }
+        guard isConnected else { return nil }
         return await todaySum(.activeEnergyBurned, unit: .kilocalorie())
     }
 
@@ -168,7 +174,7 @@ final class HealthSync {
     // MARK: Export (best-effort)
 
     func save(_ log: FoodLogRow) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let total = log.total
         let values: [(HKQuantityTypeIdentifier, HKUnit, Double)] = [
             (.dietaryEnergyConsumed, .kilocalorie(), total.kcal),
@@ -198,7 +204,7 @@ final class HealthSync {
     }
 
     func remove(_ logId: UUID) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let predicate = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID,
                                                     allowedValues: [logId.uuidString])
         let types: [HKObjectType] = [HKCorrelationType(.food)] + nutrientTypes.map { $0 as HKObjectType }
@@ -208,7 +214,7 @@ final class HealthSync {
     }
 
     func save(_ weight: WeightLogRow) async {
-        guard Self.isAvailable, isAuthorized else { return }
+        guard canSave else { return }
         let sample = HKQuantitySample(type: HKQuantityType(.bodyMass),
                                       quantity: HKQuantity(unit: .gramUnit(with: .kilo), doubleValue: weight.weightKg),
                                       start: weight.measuredAt, end: weight.measuredAt,

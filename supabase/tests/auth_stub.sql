@@ -19,6 +19,11 @@ create table auth.identities (
   user_id uuid references auth.users, provider_id text, identity_data jsonb, provider text,
   last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz
 );
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users on delete cascade,
+  friendly_name text, factor_type text not null default 'totp', status text not null default 'unverified', secret text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claims', true)::json->>'sub', '')::uuid $$;
 grant usage on schema auth to authenticated;

@@ -37,6 +37,7 @@ struct NutraVisionApp: App {
                 #if canImport(MWDATCore)
                 .environment(wearablesVM)
                 #endif
+                .modifier(WidgetSync())
                 .environment(app)
                 .task { await app.start() }
                 .onChange(of: scenePhase) { _, phase in

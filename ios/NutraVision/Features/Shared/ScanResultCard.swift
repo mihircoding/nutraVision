@@ -36,7 +36,9 @@ struct ScanResultCard: View {
             }
             Text("P \(Int(total.proteinG.rounded())) g · C \(Int(total.carbsG.rounded())) g · F \(Int(total.fatG.rounded())) g")
                 .font(.footnote).foregroundStyle(.secondary)
-            VerdictBadge(verdict: app.verdict(name: items.map(\.name).joined(separator: ", "), item: total, day: logDay))
+            VerdictBadge(verdict: app.verdict(name: items.map(\.name).joined(separator: "\n"), item: total, day: logDay),
+                         missing: app.missing(items.flatMap { $0.missing ?? [] }, in: items.map(\.nutrients)))
+            if items.contains(where: { $0.source == .off }) { OpenFoodFactsCredit() }
             Picker("Meal", selection: selectedMeal) {
                 ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
             }
@@ -44,10 +46,18 @@ struct ScanResultCard: View {
                 Button("Skip", role: .cancel, action: onSkip).buttonStyle(.bordered)
                 Button { onAdd(selectedMeal.wrappedValue) } label: { Text("Add").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).tint(Theme.accent)
-                    .disabled(items.isEmpty)
+                    .disabled(items.isEmpty || items.contains { $0.grams <= 0 })
             }
         }
         .padding()
+    }
+}
+
+/// Open Food Facts' license asks for its name, the license and a link wherever its data is shown.
+struct OpenFoodFactsCredit: View {
+    var body: some View {
+        Link("Data from Open Food Facts (Open Database License)", destination: URL(string: "https://openfoodfacts.org")!)
+            .font(.caption)
     }
 }
 
@@ -67,20 +77,29 @@ private struct ScanItemRow: View {
         HStack {
             VStack(alignment: .leading) {
                 Text(item.name).font(.subheadline.bold())
-                Text("\(Int(item.nutrients.kcal.rounded())) kcal · \(item.confidence.rawValue) confidence")
-                    .font(.footnote).foregroundStyle(.secondary)
+                if item.grams > 0 {
+                    Text("\(Int(item.nutrients.kcal.rounded())) kcal · \(item.confidence.rawValue) confidence")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("Enter the amount, or remove it").font(.footnote).foregroundStyle(Theme.bad)
+                }
             }
             Spacer()
-            TextField("g", text: $text)
-                .accessibilityLabel("Grams")
+            TextField(item.unit, text: $text)
+                .accessibilityLabel(item.unit == "ml" ? "Milliliters" : "Grams")
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 64)
+                .numberFieldWidth(64)
                 .textFieldStyle(.roundedBorder)
-            Text("g").foregroundStyle(.secondary)
+            Text(item.unit).foregroundStyle(.secondary)
         }
         .onChange(of: text) { _, newValue in
-            guard let grams = NumberInput.parse(newValue, in: NumberInput.grams), grams > 0 else { return }
+            guard let grams = NumberInput.parse(newValue, in: NumberInput.grams), grams > 0 else {
+                // Not the last valid amount: the field no longer shows it. 0 keeps the card from being added.
+                item.grams = 0
+                item.nutrients = .zero
+                return
+            }
             item.grams = grams
             item.nutrients = base.grams > 0 ? base.nutrients.scaled(by: grams / base.grams) : base.nutrients
         }

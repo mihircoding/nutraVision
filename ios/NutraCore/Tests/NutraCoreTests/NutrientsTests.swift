@@ -16,4 +16,14 @@ final class NutrientsTests: XCTestCase {
     let back = try JSONDecoder().decode(Nutrients.self, from: #"{"kcal":5,"protein_g":1,"carbs_g":0,"fat_g":0,"sat_fat_g":0,"sodium_mg":7,"fiber_g":0,"sugar_g":0}"#.data(using: .utf8)!)
     XCTAssertEqual(back.sodiumMg, 7)
   }
+
+  func testUnknownCarbsAreNotShownAsZero() {
+    XCTAssertTrue(Nutrients(kcal: 600).carbsLookMissing)
+    XCTAssertFalse(Nutrients(kcal: 165, proteinG: 31, fatG: 3.6).carbsLookMissing)
+    XCTAssertFalse(Nutrients(kcal: 105, carbsG: 27).carbsLookMissing)
+    XCTAssertFalse(Nutrients.zero.carbsLookMissing)
+    XCTAssertEqual(Nutrients(kcal: 90, proteinG: 3, carbsG: 15).likelyMissing, ["sodium"])
+    XCTAssertEqual(Nutrients(kcal: 90, proteinG: 3, carbsG: 15, sodiumMg: 1).likelyMissing, [])
+    XCTAssertEqual(Nutrients(kcal: 2).likelyMissing, [])  // black coffee
+  }
 }

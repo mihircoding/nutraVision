@@ -15,16 +15,39 @@
 6. **Secrets and functions:**
    ```
    supabase secrets set ANTHROPIC_API_KEY=... FDC_API_KEY=...
-   supabase functions deploy food-search analyze-food
+   supabase functions deploy food-search analyze-food analyze-menu analyze-text
    ```
 7. **App config.** Put the project URL, anon key (Project Settings > API) and your signing team in the
    git-ignored `ios/Config.local.xcconfig`:
    `scripts/configure-ios.sh --supabase-url https://<ref>.supabase.co --anon-key <key> --team <TEAM_ID> --bundle-id <id>`.
 8. **Generate the Xcode project** (Mac): `brew install xcodegen && cd ios && xcodegen`.
 9. **Signing.** The signing team comes from `ios/Config.local.xcconfig` (step 7). Version 1 has no Meta glasses
-   support; [GLASSES.md](GLASSES.md) says how to turn it back on.
+   support; [GLASSES.md](GLASSES.md) has the separate test build.
 10. **Run** on a physical iPhone (the camera and microphone need real hardware) with iOS 17.2 or later.
     The app is iPhone-only and portrait-only.
+
+## Widgets and Siri
+
+The widgets are a small second app inside the app. Both ids follow your bundle id, so there is nothing to choose:
+
+| What | Id |
+|---|---|
+| Widgets | `<bundle id>.widget` |
+| App Group, the folder they share with the app | `group.<bundle id>` |
+
+Xcode's automatic signing normally registers both the first time you run `scripts/install-on-iphone.sh` or
+`scripts/release-to-app-store.sh`. In App Store Connect you still create one app, for the bundle id only. If signing fails with an
+error about an App Group or a profile, do this once at developer.apple.com/account > **Identifiers**:
+
+1. Choose **App Groups** in the menu at the top right, then **+**, and add `group.<bundle id>`.
+2. Choose **App IDs**. Open `<bundle id>`, tick **App Groups** > **Configure**, choose the group and save. HealthKit stays ticked.
+3. Do the same for `<bundle id>.widget`. If it isn't there, add it with **+** > App IDs > App > Explicit.
+4. Run the script again.
+
+Without the group the app still works, but the widgets only say "Open NutraVision". The release script refuses such a build.
+
+Siri needs no setup or extra permission in Apple's portal. The app saves today's totals for the widgets (`ios/NutraCore`,
+`WidgetSnapshot`) and replaces them on sign-out; the widgets never use the network.
 
 ## Verify
 
@@ -60,7 +83,7 @@ On a new project they use `demo1234` (from `supabase/seed.sql`). On the live pro
 
 The code was written without a compiler or device, so the first build and run will surface fix-ups.
 
-- **(a) First Xcode build compiles.** Likeliest spots: Swift Charts `.value(String, ...)` calls in `TrendCharts`.
+- **(a) First Xcode build compiles.** Likeliest spots: Swift Charts `.value(String, ...)` calls in `NutrientTrendCard` and `WeightTrendChart`.
 - **(b) Hands-free scan.**
   - "Scan this" gives a spoken result.
   - The app must not react to its own speech; if it does, tune `echoTail` in `VoiceLoop`.
@@ -72,7 +95,7 @@ The code was written without a compiler or device, so the first build and run wi
 ## Known limitations
 
 - No push notifications: pull to refresh or reopen the app.
-- No offline logging.
+- Without a connection, patients can log and change foods, drinks, weight and exercise; everything else needs one, and so does the whole doctor side.
 - The phone must stay unlocked during a hands-free scan.
 - Keyword-based gluten/FODMAP/pregnancy flags miss unnamed ingredients.
 - AI portion estimates are estimates.

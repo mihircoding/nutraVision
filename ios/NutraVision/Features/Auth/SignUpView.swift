@@ -5,7 +5,10 @@ struct SignUpView: View {
     /// UI tests launch with -UITests: iOS's strong-password suggestion for `.newPassword` swallows
     /// their typed keystrokes, leaving one character in the field.
     private static var passwordContentType: UITextContentType {
-        ProcessInfo.processInfo.arguments.contains("-UITests") ? .password : .newPassword
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-UITests") { return .password }
+        #endif
+        return .newPassword
     }
 
     @State private var role: Role = .patient
@@ -22,9 +25,10 @@ struct SignUpView: View {
         password.isEmpty || password.count >= 8 ? nil : "Use at least 8 characters."
     }
     private var valid: Bool {
-        !fullName.trimmingCharacters(in: .whitespaces).isEmpty && email.contains("@") && password.count >= 8
-            && (role == .patient || (!specialty.isEmpty && !license.isEmpty))
+        isFilled(fullName) && email.contains("@") && password.count >= 8
+            && (role == .patient || (isFilled(specialty) && isFilled(license)))
     }
+    private func isFilled(_ text: String) -> Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         Form {
@@ -57,7 +61,7 @@ struct SignUpView: View {
             Section {
                 NavigationLink("How NutraVision uses your data") { PrivacyView() }
             } footer: {
-                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet.")
+                Text("NutraVision is not medical advice. Talk to your doctor before changing your diet or making medical decisions.")
             }
         }
         .navigationTitle("Create account")

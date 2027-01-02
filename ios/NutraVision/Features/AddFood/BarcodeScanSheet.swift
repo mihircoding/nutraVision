@@ -4,13 +4,22 @@ import UIKit
 import Vision
 import VisionKit
 
-/// Live barcode scanner; calls `onCode` once with the first payload.
+/// Live barcode scanner, with the number as typed text for a damaged code or no camera. Calls `onCode` once, after
+/// the sheet has closed: the caller shows the product in a sheet of its own, which can't open while this one closes.
 struct BarcodeScanSheet: View {
     let onCode: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     /// `DataScannerViewController.isAvailable` stays false until camera access is granted, and nothing else
     /// on this path asks for it, so the sheet asks itself.
     @State private var cameraAccess = AVCaptureDevice.authorizationStatus(for: .video)
+    @State private var code: String?
+    @State private var typed = ""
+
+    /// Food barcodes have 8 (EAN-8, UPC-E), 12 (UPC-A), 13 (EAN-13) or 14 digits.
+    private var typedCode: String? {
+        let digits = typed.filter(\.isASCII).filter(\.isNumber)
+        return [8, 12, 13, 14].contains(digits.count) ? digits : nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -31,17 +40,35 @@ struct BarcodeScanSheet: View {
                         }
                     }
                 } else {
-                    ScannerView { code in
-                        onCode(code)
-                        dismiss()
-                    }
-                    .ignoresSafeArea()
+                    ScannerView { use($0) }.ignoresSafeArea()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom) { typeIn }
             .navigationTitle("Scan barcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+        .onDisappear { if let code { onCode(code) } }
+    }
+
+    private var typeIn: some View {
+        HStack {
+            TextField("Or type the barcode number", text: $typed)
+                .keyboardType(.numberPad)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Barcode number")
+            Button("Look up") { if let typedCode { use(typedCode) } }
+                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .disabled(typedCode == nil)
+        }
+        .padding()
+        .background(.bar)
+    }
+
+    private func use(_ code: String) {
+        self.code = code
+        dismiss()
     }
 
     private func message(_ text: String) -> some View {

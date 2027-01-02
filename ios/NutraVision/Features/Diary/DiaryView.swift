@@ -19,6 +19,26 @@ struct DiaryView: View {
     @State private var showExercise = false
     /// The meal being copied from the day before, while it runs.
     @State private var copying: Meal?
+    /// The chosen entries; nil when not choosing.
+    @State private var selection: Set<UUID>?
+    @State private var tool: Tool?
+    @State private var confirmingDelete = false
+    @State private var deleting = false
+
+    private enum Tool: Identifiable {
+        /// Nil copies a whole day.
+        case copyFrom(Meal?)
+        case move([FoodLogRow], copying: Bool)
+        case save(SavedMealRow)
+
+        var id: String {
+            switch self {
+            case .copyFrom(let meal): return "from-\(meal?.rawValue ?? "day")"
+            case .move(_, let copying): return copying ? "copy" : "move"
+            case .save(let meal): return meal.id.uuidString
+            }
+        }
+    }
 
     private struct AddTarget: Identifiable {
         let meal: Meal
@@ -43,10 +63,32 @@ struct DiaryView: View {
     private var targets: Targets { subject?.targets ?? app.targets }
     private var addExercise: Bool { (subject ?? app.profile)?.addExerciseKcal == true }
     private var conditionIds: [String] { (subject ?? app.profile)?.conditions ?? [] }
-    private var goal: Double { AppModel.goalKcal(targets: targets, addExerciseKcal: addExercise, day: day) }
+    private var mineralLimits: MineralLimits { (subject ?? app.profile)?.mineralLimits ?? .none }
+    /// With diabetes, carbs are planned meal by meal.
+    private var countsCarbs: Bool { conditionIds.contains("t1_diabetes") || conditionIds.contains("t2_diabetes") }
+    private var goal: Double { AppModel.goalKcal(profile: subject ?? app.profile, day: day) }
+    /// The day's own calorie goal in place of the target, which is the week's average.
+    private var dayTargets: Targets {
+        var out = targets
+        out.kcal = goal
+        return out
+    }
     private var remaining: Double { goal - day.consumed.kcal }
 
     var body: some View {
+        diary
+            .toolbar {
+                if !readOnly { ToolbarItem(placement: .primaryAction) { options } }
+            }
+            .safeAreaInset(edge: .bottom) { if selection != nil { selectionBar } }
+            .sheet(item: $tool) { toolSheet($0) }
+            .confirmationDialog("Delete \(foods(selected.count))?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { Task { await deleteSelected() } }
+            }
+            .onChange(of: date) { selection = nil }
+    }
+
+    private var diary: some View {
         List {
             if let error {
                 Section {
@@ -57,7 +99,10 @@ struct DiaryView: View {
             Section {
                 dateStepper
                 equation
-                NavigationLink("Nutrition") { DayNutritionView(consumed: day.consumed, targets: targets) }.disabled(!day.loaded)
+                NavigationLink("Nutrition") { 
+                    DayNutritionView(consumed: day.consumed, targets: dayTargets, foods: day.logs.map(\.total),
+                                     limits: mineralLimits, conditionIds: conditionIds, userId: userId, subject: subject, date: date)
+                }.disabled(!day.loaded)
             } footer: {
                 if readOnly { Text("Days follow this phone's time zone, which may differ from the patient's.") }
             }
@@ -126,7 +171,7 @@ struct DiaryView: View {
 
     private var equation: some View {
         HStack {
-            term(targets.kcal, "Goal")
+            term(goal - AppModel.countedExerciseKcal(addExerciseKcal: addExercise, day: day), "Goal")
             Text("−")
             term(day.loaded ? day.consumed.kcal : nil, "Food")
             Text("+")
@@ -151,19 +196,15 @@ struct DiaryView: View {
     private func mealSection(_ meal: Meal) -> some View {
         let rows = day.logs.filter { $0.meal == meal }
         let kcal = rows.reduce(0) { $0 + $1.total.kcal }
+        let carbs = rows.reduce(0) { $0 + $1.total.carbsG }
+        let split = (subject ?? app.profile)?.goalSettings.mealSplit
         return Section {
-            ForEach(rows) { row in
-                Button { if !readOnly { editing = row } } label: { logRow(row) }
-                    .buttonStyle(.plain)
-                    .swipeActions {
-                        if !readOnly {
-                            Button(role: .destructive) { Task { await delete(row) } } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
-                    }
+            if let split {
+                MealGoalLine(eaten: rows.map(\.total).sum(), goal: split.goal(for: meal, dayKcal: goal, dayCarbsG: targets.carbsG),
+                             loaded: day.loaded, carbsIncomplete: rows.contains { $0.total.carbsLookMissing })
             }
-            if !readOnly {
+            ForEach(rows) { entry($0) }
+            if !readOnly, selection == nil {
                 Button("Add Food") { addTarget = AddTarget(meal: meal) }
                 if day.loaded && rows.isEmpty {
                     Button {
@@ -175,15 +216,143 @@ struct DiaryView: View {
                 }
             }
         } header: {
-            HStack { Text(meal.title); Spacer(); Text(day.loaded ? "\(Int(kcal.rounded())) kcal" : "–") }
+            HStack {
+                Text(meal.title)
+                Spacer()
+                Text(!day.loaded ? "–" : countsCarbs && !rows.isEmpty
+                     ? "\(rows.contains { $0.total.carbsLookMissing } ? "carbs incomplete" : "\(Int(carbs.rounded())) g carbs") · \(Int(kcal.rounded())) kcal" : "\(Int(kcal.rounded())) kcal")
+                if !readOnly, selection == nil, day.loaded { mealMenu(meal, rows) }
+            }
+        }
+    }
+
+    private func mealMenu(_ meal: Meal, _ rows: [FoodLogRow]) -> some View {
+        Menu {
+            if !rows.isEmpty {
+                Button("Save as a meal", systemImage: "square.and.arrow.down") { save(rows, named: meal) }
+                Button("Copy to another day or meal", systemImage: "doc.on.doc") { tool = .move(rows, copying: true) }
+                Button("Move to another day or meal", systemImage: "arrow.right") { tool = .move(rows, copying: false) }
+            }
+            Button("Copy from another day", systemImage: "calendar") { tool = .copyFrom(meal) }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.body).frame(minWidth: 32, minHeight: 32)
+        }
+        .accessibilityLabel("\(meal.title) options")
+    }
+
+    @ViewBuilder private func entry(_ row: FoodLogRow) -> some View {
+        if readOnly {
+            logRow(row)
+        } else if let chosen = selection?.contains(row.id) {
+            Button {
+                if chosen { selection?.remove(row.id) } else { selection?.insert(row.id) }
+            } label: {
+                HStack {
+                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(chosen ? Theme.accent2 : Color.secondary).accessibilityHidden(true)
+                    logRow(row)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(chosen ? .isSelected : [])
+        } else {
+            Button { editing = row } label: { logRow(row) }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button(role: .destructive) { Task { await delete(row) } } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil") { editing = row }
+                    Button("Copy to another day or meal", systemImage: "doc.on.doc") { tool = .move([row], copying: true) }
+                    Button("Move to another day or meal", systemImage: "arrow.right") { tool = .move([row], copying: false) }
+                    Button("Select", systemImage: "checkmark.circle") { selection = [row.id] }
+                }
+        }
+    }
+
+    // MARK: Several entries
+
+    private var selected: [FoodLogRow] { day.logs.filter { selection?.contains($0.id) == true } }
+
+    private func foods(_ count: Int) -> String { count == 1 ? "1 food" : "\(count) foods" }
+
+    @ViewBuilder private var options: some View {
+        if selection != nil {
+            Button("Done") { selection = nil }.disabled(deleting)
+        } else {
+            Menu {
+                Button("Select foods", systemImage: "checkmark.circle") { selection = [] }.disabled(day.logs.isEmpty)
+                Button("Copy a whole day", systemImage: "calendar") { tool = .copyFrom(nil) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel("Diary options")
+        }
+    }
+
+    private var selectionBar: some View {
+        VStack(spacing: 8) {
+            Text(selected.isEmpty ? "Tap the foods to choose" : "\(foods(selected.count)) chosen").font(.footnote)
+            HStack {
+                barButton("Copy", "doc.on.doc") { tool = .move(selected, copying: true) }
+                barButton("Move", "arrow.right") { tool = .move(selected, copying: false) }
+                barButton("Save meal", "square.and.arrow.down") { save(selected, named: selected.first?.meal ?? .snack) }
+                barButton("Delete", "trash") { confirmingDelete = true }.tint(Theme.bad)
+            }
+            .disabled(selected.isEmpty || deleting)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+    }
+
+    private func barButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+
+    @ViewBuilder private func toolSheet(_ tool: Tool) -> some View {
+        switch tool {
+        case .copyFrom(let meal): CopyFromDayView(userId: userId, date: date, meal: meal) { await changed() }
+        case .move(let rows, let copying): MoveFoodsView(rows: rows, copying: copying, day: date) { await changed() }
+        case .save(let meal): SavedMealEditor(meal: meal, isNew: true) { selection = nil }
+        }
+    }
+
+    /// Opens the editor with these foods; nothing is saved before its Save.
+    private func save(_ rows: [FoodLogRow], named meal: Meal) {
+        tool = .save(SavedMealRow(userId: userId, kind: .meal, name: "My \(meal.title.lowercased())", items: rows.map(SavedFood.init(log:))))
+    }
+
+    private func changed() async {
+        selection = nil
+        await reload()
+    }
+
+    private func deleteSelected() async {
+        deleting = true
+        defer { deleting = false }
+        do {
+            try await app.deleteLogs(selected)
+            await changed()
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
     private func logRow(_ row: FoodLogRow) -> some View {
         // consumed = .zero: each food is judged on its own, for speed (colour only).
-        let verdict = HealthVerdict.evaluate(name: row.name, item: row.total, targets: targets,
+        let name = readOnly ? row.name : FoodLibrary.shared.verdictName(row.name, ref: row.sourceRef)
+        let verdict = HealthVerdict.evaluate(name: name, item: row.total, targets: targets,
                                              dailyGoalKcal: goal, consumed: .zero,
-                                             conditionIds: conditionIds)
+                                             conditionIds: conditionIds, mineralLimits: mineralLimits)
         return HStack {
             Circle().fill(verdict.level.color).frame(width: 10, height: 10).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -220,6 +389,10 @@ struct DiaryView: View {
         do {
             try await day.load()
             error = nil
+            // For the warnings about an own recipe's ingredients.
+            if !readOnly, FoodLibrary.shared.meals == nil, day.logs.contains(where: { SavedMealRow.id(ofRef: $0.sourceRef) != nil }) {
+                try? await FoodLibrary.shared.loadMeals()
+            }
         } catch {
             if Task.isCancelled { return }
             self.error = error.localizedDescription
@@ -244,23 +417,18 @@ struct DiaryView: View {
     /// Logs the same foods as the day before's `meal` on this day: most people eat the same breakfast often.
     private func copyFromPreviousDay(_ meal: Meal) async {
         guard let previous = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return }
+        // Both now: the user can move to another day while the foods load, and they belong to this one.
+        let loggedAt = FoodLogRow.loggedAt(for: date)
+        let sourceName = previousDayName
         copying = meal
         defer { copying = nil }
         do {
             let source = try await Backend.shared.foodLogs(userId: userId, day: previous).filter { $0.meal == meal }
             guard !source.isEmpty else {
-                error = "Nothing was logged for \(meal.title.lowercased()) \(previousDayName)."
+                error = "Nothing was logged for \(meal.title.lowercased()) \(sourceName)."
                 return
             }
-            let loggedAt = FoodLogRow.loggedAt(for: date)
-            let copies = source.map { row in
-                var copy = row
-                copy.id = UUID()
-                copy.loggedAt = loggedAt
-                copy.scanId = nil
-                return copy
-            }
-            try await app.addLogs(copies)
+            try await app.addLogs(source.map { $0.copied(loggedAt: loggedAt) })
             await reload()
         } catch {
             self.error = error.localizedDescription
@@ -275,76 +443,6 @@ struct DiaryView: View {
             if userId == Backend.shared.userId { await app.refresh() }
         } catch {
             self.error = error.localizedDescription
-        }
-    }
-}
-
-/// Change servings and meal of one logged food.
-private struct EditLogSheet: View {
-    let row: FoodLogRow
-    let onSaved: () async -> Void
-
-    @Environment(AppModel.self) private var app
-    @Environment(\.dismiss) private var dismiss
-    @State private var servings: Double
-    @State private var meal: Meal
-    @State private var error: String?
-    @State private var saving = false
-
-    init(row: FoodLogRow, onSaved: @escaping () async -> Void) {
-        self.row = row
-        self.onSaved = onSaved
-        _servings = State(initialValue: row.servings)
-        _meal = State(initialValue: row.meal)
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(row.name) {
-                    Stepper(value: $servings, in: 0.25...50, step: 0.25) {
-                        Text("Servings: \(servings.formatted(.number.precision(.fractionLength(0...2))))")
-                    }
-                    Picker("Meal", selection: $meal) {
-                        ForEach(Meal.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Text("\(Int(row.perServing.scaled(by: servings).kcal.rounded())) kcal").foregroundStyle(.secondary)
-                }
-                if let error {
-                    Section {
-                        Text(error).font(.footnote).foregroundStyle(Theme.bad)
-                        Button("Retry") { save() }.buttonStyle(.bordered)
-                    }
-                }
-            }
-            .navigationTitle("Edit entry")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(saving) }
-            }
-        }
-        .presentationDetents([.medium])
-    }
-
-    private func save() {
-        var updated = row
-        updated.servings = servings
-        updated.meal = meal
-        saving = true
-        error = nil
-        Task {
-            defer { saving = false }
-            do {
-                try await Backend.shared.updateFoodLog(updated)
-                await HealthSync.shared.remove(updated.id)  // Health has no update: replace the entry
-                await HealthSync.shared.save(updated)
-                await onSaved()
-                if row.userId == Backend.shared.userId { await app.refresh() }
-                dismiss()
-            } catch {
-                self.error = error.localizedDescription
-            }
         }
     }
 }

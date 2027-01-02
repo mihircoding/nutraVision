@@ -14,6 +14,9 @@ struct DietPlanEditorView: View {
     @State private var pick: PickTarget?
     @State private var saving = false
     @State private var error: String?
+    @State private var confirmingDiscard = false
+    /// As opened, to tell whether there is anything to lose.
+    @State private var original: DietPlanRow
 
     private struct PickTarget: Identifiable {
         let id = UUID()
@@ -30,6 +33,7 @@ struct DietPlanEditorView: View {
             }
         }
         _draft = State(initialValue: p)
+        _original = State(initialValue: p)
         _bases = State(initialValue: Dictionary(uniqueKeysWithValues: p.meals.flatMap { $0.items }.map { ($0.id, $0) }))
         self.onDone = onDone
     }
@@ -42,13 +46,13 @@ struct DietPlanEditorView: View {
                 TextField("Plan name", text: $draft.name)
             }
             Section("Daily targets") {
-                field("Calories (kcal)", $draft.targets.kcal)
-                field("Protein (g)", $draft.targets.proteinG)
-                field("Carbs (g)", $draft.targets.carbsG)
-                field("Fat (g)", $draft.targets.fatG)
-                field("Saturated fat (g)", $draft.targets.satFatG)
-                field("Sodium (mg)", $draft.targets.sodiumMg)
-                field("Fiber (g)", $draft.targets.fiberG)
+                field("Calories (kcal)", $draft.targets.held(\.kcal))
+                field("Protein (g)", $draft.targets.held(\.proteinG))
+                field("Carbs (g)", $draft.targets.held(\.carbsG))
+                field("Fat (g)", $draft.targets.held(\.fatG))
+                field("Saturated fat (g)", $draft.targets.held(\.satFatG))
+                field("Sodium (mg)", $draft.targets.held(\.sodiumMg))
+                field("Fiber (g)", $draft.targets.held(\.fiberG))
             }
             Section("Day total vs target") {
                 total("Calories", totals.kcal, draft.targets.kcal, "kcal")
@@ -78,7 +82,22 @@ struct DietPlanEditorView: View {
         .navigationTitle(draft.name.isEmpty ? "Diet plan" : draft.name)
         .navigationBarTitleDisplayMode(.inline)
         .keyboardDoneButton()
+        // Back would drop the edits without a word, and a doctor would then send the plan as it was before them.
+        .navigationBarBackButtonHidden()
+        .confirmationDialog("Discard your changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard changes", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
         .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") {
+                    Task {
+                        await Keyboard.commit()  // a number still being typed is a change too
+                        if draft == original { dismiss() } else { confirmingDiscard = true }
+                    }
+                }
+                .disabled(saving)
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button(onDone == nil ? "Save" : "Done") {
                     saving = true
@@ -125,7 +144,7 @@ struct DietPlanEditorView: View {
             TextField(title, value: value, format: .number)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 100)
+                .numberFieldWidth(100)
         }
     }
 

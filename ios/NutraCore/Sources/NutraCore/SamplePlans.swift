@@ -112,9 +112,9 @@ enum SamplePlans {
   static let dash = day([oats, banana, almonds], [lentils, salad, oil],
                         [salmon, sweetPotato, broccoli], [yogurt, blueberries])
   // kcal 1530, sodium 303
-  static let ckd = day([oats, blueberries, apple], [whiteRice, broccoli, oil],
+  static let ckd = day([oats, blueberries, apple], [whiteRice, salad, oil],
                        [x(2, pasta), eggWhites, oil], [apple, blueberries])
-  // kcal 1555, sodium 530
+  // kcal 1520, sodium 496
   static let liver = day([eggs, oats], [chicken, brownRice, broccoli], [salmon, sweetPotato, salad], [oats, banana])
   // kcal 1783, sodium 587
   static let celiac = day([eggs, quinoa, blueberries], [chicken, brownRice, broccoli], [salmon, sweetPotato, salad],

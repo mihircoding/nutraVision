@@ -30,8 +30,15 @@ public struct Verdict: Equatable, Sendable {
 }
 
 public enum HealthVerdict {
+  /// What a name alone can't settle. Where more than the name is known, something better is said.
+  static let nameOnly = [noGlutenInName, oatsNeedLabel, noTriggerInName]
+  static let noGlutenInName = "No gluten in the name, but check the label"
+  static let oatsNeedLabel = "Oats only if the label says gluten-free"
+  static let noTriggerInName = "No common trigger in the name, but check the label"
+
   public static func evaluate(name: String, item: Nutrients, targets: Targets, dailyGoalKcal: Double,
-                              consumed: Nutrients, conditionIds: [String]) -> Verdict {
+                              consumed: Nutrients, conditionIds: [String],
+                              mineralLimits: MineralLimits = .none) -> Verdict {
     let idList = conditionIds.isEmpty ? ["general"] : conditionIds
     let ids = Set(idList)
     func has(_ xs: String...) -> Bool { xs.contains { ids.contains($0) } }
@@ -39,6 +46,42 @@ public enum HealthVerdict {
 
     var out: [VerdictReason] = []
     func add(_ s: Severity, _ t: String) { out.append(VerdictReason(severity: s, text: t)) }
+
+    // keyword flags, first so that two sodium lines can't push an allergy or alcohol warning past the cap
+    for id in idList {
+      guard let flag = ConditionCatalog.condition(id: id).flag else { continue }
+      guard flag.matches(name) else {
+        // Only the name was checked, and plenty of foods with gluten don't show it there.
+        if flag == .gluten { add(.good, KeywordFlag.oats.matches(name) ? oatsNeedLabel : noGlutenInName) }
+        if flag == .eoeTriggers { add(.good, noTriggerInName) }
+        continue
+      }
+      switch flag {
+      case .gluten: add(.bad, "May contain gluten")
+      case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
+      case .highFodmap: add(.caution, "High-FODMAP ingredient")
+      case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
+      case .eoeTriggers: add(.caution, "Common EoE trigger food")
+      case .highPotassium:
+        // The food's own number, when it has one: a few slices of banana are fine. Not for a plate, where another
+        // food's number says nothing about the banana's.
+        if let mg = item.potassiumMg, !name.contains(where: \.isNewline) {
+          if mg > 200 { add(.caution, "Higher in potassium, \(n(mg)) mg: keep the portion small") }
+        } else {
+          add(.caution, "Higher in potassium: keep the portion small")
+        }
+      case .rawShellfish: add(.bad, "Raw shellfish is risky with liver disease")
+      case .softCheese, .oats: break  // no condition's own flag
+      }
+    }
+    if has("liver") && KeywordFlag.rawShellfish.matches(name) {
+      add(.bad, "Raw shellfish is risky with liver disease")
+    }
+
+    if has("pregnancy") && KeywordFlag.softCheese.matches(name) {
+      // Most feta sold is pasteurized, so it gets the note but not the yellow mark.
+      add(name.localizedCaseInsensitiveContains("feta") ? .good : .caution, "Soft cheese: only if the label says pasteurized")
+    }
 
     // item sodium / day sodium
     let sodiumSev: Severity = has("hypertension", "heart_disease", "ckd", "liver") ? .bad : .caution
@@ -49,6 +92,16 @@ public enum HealthVerdict {
     }
     if consumed.sodiumMg + item.sodiumMg > targets.sodiumMg {
       add(sodiumSev, "Puts you over today's sodium limit")
+    }
+
+    // potassium and phosphorus, against the limit the care team gave
+    for mineral in Mineral.allCases {
+      guard let limit = mineralLimits[mineral], limit > 0, let mg = item[keyPath: mineral.path], mg > 0 else { continue }
+      if (consumed[keyPath: mineral.path] ?? 0) + mg > limit {
+        add(.bad, "Puts you over today's \(mineral.rawValue) limit")
+      } else if mg > 0.4 * limit {
+        add(.caution, "High \(mineral.rawValue), \(n(mg)) mg, \(n(mg / limit * 100))% of your daily limit")
+      }
     }
 
     // saturated fat
@@ -78,20 +131,8 @@ public enum HealthVerdict {
       add(sev, "Puts you \(n(total - dailyGoalKcal)) kcal over today's goal")
     }
 
-    // keyword flags
-    for id in idList {
-      guard let flag = ConditionCatalog.condition(id: id).flag, flag.matches(name) else { continue }
-      switch flag {
-      case .gluten: add(.bad, "May contain gluten")
-      case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
-      case .highFodmap: add(.caution, "High-FODMAP ingredient")
-      case .alcohol: add(.bad, "Alcohol isn't safe with liver disease")
-      case .eoeTriggers: add(.caution, "Common EoE trigger food")
-      }
-    }
-
     // positives
-    if has("bodybuilding", "endurance") && item.kcal > 0 && item.proteinG * 100 / item.kcal >= 10 {
+    if has("bodybuilding", "endurance") && !has("ckd") && item.kcal > 0 && item.proteinG * 100 / item.kcal >= 10 {
       add(.good, "Great protein source")
     }
     if has("endurance") && item.kcal > 0 && item.carbsG * 4 / item.kcal >= 0.5 {
@@ -106,5 +147,29 @@ public enum HealthVerdict {
     let level: VerdictLevel = out.contains { $0.severity == .bad } ? .notRecommended
       : out.contains { $0.severity == .caution } ? .moderation : .goodFit
     return Verdict(level: level, reasons: sorted.prefix(2).map { $0.element })
+  }
+}
+
+extension Nutrients {
+  /// For a food logged earlier: its entry keeps 0 but not that the database listed nothing. Hardly any food with
+  /// calories has exactly 0 mg of sodium, so warning about those few is better than calling an unknown one a good fit.
+  public var likelyMissing: [String] {
+    (sodiumMg <= 0 && kcal > 20 ? ["sodium"] : []) + (carbsLookMissing ? ["carbs"] : [])
+  }
+
+  /// No carbs, yet more calories than its protein and fat explain: a quick entry with only the calories filled in, say.
+  /// Someone may dose insulin by a meal's carbs, so such a 0 must not be shown as one.
+  public var carbsLookMissing: Bool { carbsG <= 0 && kcal > 4 * proteinG + 9 * fatG + 20 }
+}
+
+/// Nutrients a food's database entry leaves out. They count as 0, so a "Good fit" can be wrong.
+public enum MissingNutrients {
+  /// Nil when nothing is missing.
+  public static func note(_ names: [String]) -> String? {
+    var seen = Set<String>()
+    let unique = names.filter { seen.insert($0).inserted }
+    guard let last = unique.last else { return nil }
+    let list = unique.count == 1 ? last : unique.dropLast().joined(separator: ", ") + " or " + last
+    return "No \(list) listed for this food, so check the label if it has one."
   }
 }

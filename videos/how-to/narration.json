@@ -1,0 +1,42 @@
+{
+  "voice": "af_heart",
+  "speed": 1.0,
+  "chapters": [
+    { "id": "welcome", "title": "Welcome", "lines": [
+      { "id": "w1", "text": "Welcome to NutraVision. This short video shows you how to use the app." } ] },
+    { "id": "setup", "title": "Set up your profile", "lines": [
+      { "id": "s1", "text": "First, choose your health condition and your goal." },
+      { "id": "s2", "text": "The app suggests daily targets. Check them, then tap Finish." },
+      { "id": "s3", "text": "To change them later, tap More, then Profile & Goals." } ] },
+    { "id": "dashboard", "title": "Read your Dashboard", "lines": [
+      { "id": "d1", "text": "The Dashboard shows your day. The ring tells you how many calories you have left." },
+      { "id": "d2", "text": "Below are your nutrients. Sodium and saturated fat turn red when you go over your limit." } ] },
+    { "id": "food", "title": "Add food", "lines": [
+      { "id": "a1", "text": "To add food, tap Add at the bottom of the screen." },
+      { "id": "a2", "text": "Tap Search food, and type what you ate." },
+      { "id": "a3", "text": "For packaged food, tap Barcode, and point your phone at the code." },
+      { "id": "a4", "text": "Or tap Photo scan. AI estimates what is on your plate. Check it before you tap Add." } ] },
+    { "id": "badge", "title": "What the badge means", "lines": [
+      { "id": "b1", "text": "Each food gets a badge. Green means good fit." },
+      { "id": "b2", "text": "Orange means OK in moderation. Red means not recommended." },
+      { "id": "b3", "text": "For orange and red, the app tells you why." } ] },
+    { "id": "voice", "title": "Scan hands-free", "lines": [
+      { "id": "h1", "text": "Hands full? On the Dashboard, tap Hands-free scan." },
+      { "id": "h2", "text": "Point your phone at the food and say: scan this." },
+      { "id": "h3", "text": "Then say: add it. Or say: skip." } ] },
+    { "id": "track", "title": "Weight, vitals, reminders", "lines": [
+      { "id": "t1", "text": "To record your weight, tap Add, then Log weight." },
+      { "id": "t2", "text": "For blood pressure and blood sugar, tap More, then Vitals." },
+      { "id": "t3", "text": "Under More, you can also turn on daily Reminders." } ] },
+    { "id": "health", "title": "Connect Apple Health", "lines": [
+      { "id": "k1", "text": "To use Apple Health, tap More, then Apple Health, then Connect Apple Health." },
+      { "id": "k2", "text": "Your iPhone asks what to share. You decide." } ] },
+    { "id": "doctor", "title": "Share with your doctor", "lines": [
+      { "id": "o1", "text": "Your doctor can follow along. Give them the email you signed up with." },
+      { "id": "o2", "text": "When their request arrives, tap More, then Care Team, then Accept." },
+      { "id": "o3", "text": "To stop sharing, tap Revoke." } ] },
+    { "id": "help", "title": "Get help", "lines": [
+      { "id": "e1", "text": "Need help? Tap More, then Privacy & data, then Support." },
+      { "id": "e2", "text": "NutraVision is not medical advice. Always talk to your doctor." } ] }
+  ]
+}

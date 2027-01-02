@@ -5,6 +5,7 @@ private let dayFormatter: DateFormatter = {
     let f = DateFormatter()
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = "yyyy-MM-dd"
+    f.isLenient = true  // where clocks change at midnight, a day can lack 00:00, and a strict formatter returns nil
     return f
 }()
 
@@ -46,7 +47,7 @@ struct BodySection: View {
 
     private var birth: Binding<Date> {
         Binding(
-            get: { draft.birthDate.flatMap { dayFormatter.date(from: $0) } ?? dayFormatter.date(from: "1990-01-01")! },
+            get: { draft.birthDate.flatMap { dayFormatter.date(from: $0) } ?? dayFormatter.date(from: "1990-01-01") ?? latestBirth },
             set: { draft.birthDate = dayFormatter.string(from: $0) })
     }
 
@@ -139,9 +140,18 @@ struct GoalSection: View {
     private var advice: String? {
         if draft.weeklyRateKg < 0,
            !TargetCalculator.allowsWeightLoss(stats: draft.bodyStats, conditionIds: draft.conditions) {
-            return "NutraVision doesn't set weight-loss targets during pregnancy or under 18. Talk to your doctor first."
+            return "NutraVision doesn't set weight-loss targets during pregnancy, under 18 or when you're underweight. Talk to your doctor first."
         }
         guard let weight = draft.weightKg, let goal = draft.goalWeightKg else { return nil }
+        // A calorie target never goes below a safe minimum, which can make the real pace slower than the slider's.
+        let real = TargetCalculator.realWeeklyRateKg(stats: draft.bodyStats, conditionIds: draft.conditions,
+                                                     weeklyRateKg: draft.weeklyRateKg)
+        if draft.weeklyRateKg < 0, real > draft.weeklyRateKg + 0.01, goal < weight, draft.targetsSource == .auto {
+            guard real < -0.05, case .weeks(let n) = GoalForecast(weightKg: weight, goalKg: goal, weeklyRateKg: real) else {
+                return "Your calorie target is already at the lowest NutraVision sets, so it won't reach this pace. Talk to your doctor before eating less."
+            }
+            return "Your calorie target stops at the lowest NutraVision sets, so expect a slower pace: about \(n) week\(n == 1 ? "" : "s") to your goal."
+        }
         switch GoalForecast(weightKg: weight, goalKg: goal, weeklyRateKg: draft.weeklyRateKg) {
         case .atGoal: return nil
         case .holding: return "Your targets will keep your weight the same. Move the slider to work toward your goal."
@@ -171,45 +181,86 @@ struct GoalSection: View {
     }
 }
 
-/// Editable daily targets; any edit makes them custom.
+extension Binding where Value == Targets {
+    /// One target, held to what a day can hold.
+    func held(_ path: WritableKeyPath<Targets, Double>) -> Binding<Double> {
+        Binding<Double>(get: { wrappedValue[keyPath: path] }, set: { wrappedValue.set(path, to: $0) })
+    }
+}
+
+/// Editable daily targets; any edit makes them custom. Protein, carbs and fat can be typed in percent of the calories.
 struct TargetsSection: View {
     @Binding var draft: ProfileRow
+    @AppStorage(MacroDisplay.percentKey) private var inPercent = false
+
+    /// A field writes its number back when it loses focus. One that wasn't changed must not turn the targets custom.
+    private func edit(_ old: Double, _ new: Double, _ apply: (inout Targets) -> Void) {
+        guard abs(new - old) > 0.06 else { return }
+        apply(&draft.targets)
+        draft.targetsSource = .custom
+    }
 
     private func field(_ title: String, _ unit: String, _ path: WritableKeyPath<Targets, Double>) -> some View {
+        number(title, unit, Binding(
+            get: { draft.targets[keyPath: path] },
+            set: { new in
+                edit(draft.targets[keyPath: path], new) { targets in
+                    if inPercent, path == \Targets.kcal { targets.setKcalKeepingPercents(new) } else { targets.set(path, to: new) }
+                }
+            }))
+    }
+
+    @ViewBuilder private func macroField(_ macro: Macro) -> some View {
+        if inPercent {
+            number("\(macro.title) (\(Int(draft.targets[keyPath: macro.path].rounded())) g)", "%", Binding(
+                get: { draft.targets.percent(macro) },
+                set: { new in edit(draft.targets.percent(macro), new) { $0.setPercent(macro, to: new) } }))
+        } else {
+            field(macro.title, "g", macro.path)
+        }
+    }
+
+    private func number(_ title: String, _ unit: String, _ value: Binding<Double>) -> some View {
         HStack {
             Text(title)
             Spacer()
-            TextField(unit, value: Binding(
-                get: { draft.targets[keyPath: path] },
-                set: { draft.targets[keyPath: path] = $0; draft.targetsSource = .custom }),
-                format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+            TextField(unit, value: value, format: .number.precision(.fractionLength(0...1)))
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
             Text(unit).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
         }
+    }
+
+    private var sourceText: String {
+        switch draft.targetsSource {
+        case .auto: return "Recommended for your body and conditions."
+        case .custom: return "Custom targets."
+        case .doctor: return "Set by your doctor. Please talk to them before changing a number here: yours would replace it."
+        }
+    }
+
+    /// Percentages that don't add up mean grams that don't match the calories.
+    private var percentText: String? {
+        let total = draft.targets.percentTotal
+        guard inPercent, abs(total - 100) > 2 else { return nil }
+        return "Protein, carbs and fat add up to \(Int(total.rounded()))% of the calories, not 100%."
     }
 
     var body: some View {
         Section {
             field("Calories", "kcal", \.kcal)
-            field("Protein", "g", \.proteinG)
-            field("Carbs", "g", \.carbsG)
-            field("Fat", "g", \.fatG)
+            ForEach(Macro.allCases) { macroField($0) }
             field("Saturated fat", "g", \.satFatG)
             field("Sodium", "mg", \.sodiumMg)
             field("Fiber", "g", \.fiberG)
             Toggle("Add exercise calories to goal", isOn: $draft.addExerciseKcal)
             if draft.backendHasFluidLimit {
-                HStack {
-                    Text("Fluid limit")
-                    Spacer()
-                    TextField("None", value: Binding(
-                        get: { draft.fluidLimitMl },
-                        set: { draft.fluidLimitMl = ($0 ?? 0) > 0 ? $0 : nil }),
-                        format: .number.precision(.fractionLength(0)))
-                        .keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90)
-                        .accessibilityLabel("Daily fluid limit in milliliters")
-                    Text("ml").foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
-                }
+                limit("Fluid limit", "ml", \.fluidLimitMl, max: NumberInput.milliliters.upperBound, label: "Daily fluid limit in milliliters")
+            }
+            if draft.backendHasMinerals {
+                limit("Potassium limit", "mg", \.potassiumLimitMg, max: NumberInput.milligrams.upperBound,
+                      label: "Daily potassium limit in milligrams")
+                limit("Phosphorus limit", "mg", \.phosphorusLimitMg, max: NumberInput.milligrams.upperBound,
+                      label: "Daily phosphorus limit in milligrams")
             }
             if draft.targetsSource != .auto {
                 Button("Reset to recommended") {
@@ -220,8 +271,25 @@ struct TargetsSection: View {
         } header: {
             Text("Daily targets")
         } footer: {
-            Text((draft.targetsSource == .auto ? "Recommended for your body and conditions." : "Custom targets.")
-                 + " Set a fluid limit only if your doctor gave you one.")
+            VStack(alignment: .leading, spacing: 4) {
+                if let percentText { Text(percentText).foregroundStyle(Theme.moderation) }
+                Text(sourceText + " Set a fluid, potassium or phosphorus limit only if your doctor or dietitian gave you one.")
+            }
+        }
+    }
+
+    private func limit(_ title: String, _ unit: String, _ path: WritableKeyPath<ProfileRow, Double?>, max: Double,
+                       label: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            TextField("None", value: Binding(
+                get: { draft[keyPath: path] },
+                set: { value in draft[keyPath: path] = value.flatMap { $0 > 0 ? min($0, max) : nil } }),
+                format: .number.precision(.fractionLength(0)))
+                .keyboardType(.numberPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
+                .accessibilityLabel(label)
+            Text(unit).foregroundStyle(.secondary).frame(width: 40, alignment: .leading)
         }
     }
 }
@@ -243,14 +311,14 @@ struct HeightField: View {
             Spacer()
             switch unit {
             case .ftIn:
-                TextField("ft", value: $feet, format: .number.precision(.fractionLength(0))).frame(width: 40)
+                TextField("ft", value: $feet, format: .number.precision(.fractionLength(0))).numberFieldWidth(40)
                     .accessibilityLabel("Height, feet")
                 Text("ft")
-                TextField("in", value: $inches, format: .number.precision(.fractionLength(0...1))).frame(width: 50)
+                TextField("in", value: $inches, format: .number.precision(.fractionLength(0...1))).numberFieldWidth(50)
                     .accessibilityLabel("Height, inches")
                 Text("in")
             case .cm:
-                TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1))).frame(width: 70)
+                TextField("cm", value: $cm, format: .number.precision(.fractionLength(0...1))).numberFieldWidth(70)
                     .accessibilityLabel("Height in centimeters")
                 Text("cm")
             }
@@ -300,7 +368,7 @@ struct WeightField: View {
             Text(title)
             Spacer()
             TextField(unit.rawValue, value: shown, format: .number.precision(.fractionLength(0...1)))
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                 .accessibilityLabel("\(title) in \(unit.spokenName)")
             WeightUnitPicker(unit: $unit).pickerStyle(.menu)
         }
@@ -324,14 +392,30 @@ struct WeightUnitPicker: View {
 struct ProfileGoalsView: View {
     @Environment(AppModel.self) private var app
     @State private var draft: ProfileRow
+    /// What the draft started from, to tell the user's changes from what changed elsewhere.
+    @State private var base: ProfileRow
     @State private var saving = false
     @State private var error: String?
     @State private var saved = false
+    @AppStorage(MacroDisplay.percentKey) private var inPercent = false
+    @AppStorage(MacroDisplay.netCarbsKey) private var netCarbs = false
+    @AppStorage(MilestonesSetting.hiddenKey) private var hidesMilestones = false
 
     init(profile: ProfileRow) {
         var start = profile
         start.recomputeTargets()
         _draft = State(initialValue: start)
+        _base = State(initialValue: start)
+    }
+
+    /// Continues from `profile`, keeping what was changed in the form since `start`.
+    private func rebase(onto profile: ProfileRow, from start: ProfileRow) {
+        var fresh = profile
+        fresh.recomputeTargets()
+        var next = fresh.applyingChanges(from: start, to: draft)
+        next.recomputeTargets()
+        base = fresh
+        draft = next
     }
 
     var body: some View {
@@ -340,6 +424,7 @@ struct ProfileGoalsView: View {
             ConditionsSection(draft: $draft)
             GoalSection(draft: $draft)
             TargetsSection(draft: $draft)
+            displaySection
             if let error { Text(error).foregroundStyle(Theme.bad).font(.footnote) }
             Button {
                 Task { await save() }
@@ -353,12 +438,62 @@ struct ProfileGoalsView: View {
                 }
             }
             .disabled(saving || !draft.hasUsableBody)
+            planSection
+            milestonesSection
         }
         .navigationTitle("Profile & Goals")
         .keyboardDoneButton()
         .onChange(of: draft) { _, _ in
-            saved = false
+            if draft != base { saved = false }
             draft.recomputeTargets()
+        }
+        // A weigh-in or a doctor's targets, accepted while this form was left open in its tab.
+        .onChange(of: app.profile) { _, profile in
+            if !saving, let profile, profile.id == base.id { rebase(onto: profile, from: base) }
+        }
+    }
+
+    private var displaySection: some View {
+        Section {
+            Picker("Macros in", selection: $inPercent) {
+                Text("Grams").tag(false)
+                Text("Percent").tag(true)
+            }
+            Toggle("Show net carbs", isOn: $netCarbs)
+        } header: {
+            Text("How numbers are shown")
+        } footer: {
+            Text("Net carbs are carbs minus fiber. If you count carbs for insulin, ask your care team which number to use.")
+        }
+    }
+
+    private var milestonesSection: some View {
+        Section {
+            Toggle("Show milestones", isOn: Binding(get: { !hidesMilestones }, set: { hidesMilestones = !$0 }))
+        } footer: {
+            Text("A private page under Progress with things you've done, such as a first week logged.")
+        }
+    }
+
+    /// These save on their own screens, and count from the targets as last saved.
+    private var planSection: some View {
+        Section("Plan the week and the day") {
+            NavigationLink { WeekdayGoalsView() } label: {
+                planRow("Goals by weekday", app.profile?.higherDaysText ?? "The same every day")
+            }
+            NavigationLink { MealGoalsView() } label: {
+                planRow("Goals per meal", app.profile?.goalSettings.mealSplit == nil ? "Not set" : "Calories and carbs")
+            }
+            NavigationLink { CalorieCheckView() } label: {
+                planRow("Check my calorie target", "Against your diary and weight")
+            }
+        }
+    }
+
+    private func planRow(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -372,8 +507,11 @@ struct ProfileGoalsView: View {
         }
         let sent = draft
         do {
-            try await app.saveProfile(sent)
-            saved = draft == sent  // something typed while it was saving still needs saving
+            let current = try await Backend.shared.profile(id: sent.id)
+            try await app.saveProfile(current.applyingChanges(from: base, to: sent))
+            let unchanged = draft == sent  // something typed while it was saving still needs saving
+            if let profile = app.profile, profile.id == sent.id { rebase(onto: profile, from: sent) }
+            saved = unchanged
         } catch {
             self.error = error.localizedDescription
         }

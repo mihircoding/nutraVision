@@ -5,18 +5,20 @@ struct RootView: View {
 
     var body: some View {
         Group {
+            // `.id`: a reset link can switch accounts without a sign-out, and no screen may keep the last one's data.
             switch app.phase {
             case .loading: LoadingView()
             case .signedOut: WelcomeView()
+            case .secondStep: SecondStepView()
             case .onboarding: OnboardingView()
-            case .patient: PatientTabs().onAppear { startupLog.debug("patient tabs appeared") }
-            case .doctor: DoctorTabs()
+            case .patient: PatientTabs().id(app.profile?.id).onAppear { startupLog.debug("patient tabs appeared") }
+            case .doctor: DoctorTabs().id(app.profile?.id)
             }
         }
         .tint(Theme.accent)
         // Only once signed in: before that the welcome screen (and its "Reset password" sheet) is still
         // on screen, and a second sheet presented over it would be dropped.
-        .sheet(isPresented: Binding(get: { app.choosingNewPassword && app.phase != .signedOut && app.phase != .loading },
+        .sheet(isPresented: Binding(get: { app.choosingNewPassword && ![.signedOut, .loading, .secondStep].contains(app.phase) },
                                     set: { app.choosingNewPassword = $0 })) {
             NewPasswordView()
         }
@@ -69,14 +71,6 @@ private struct LoadingView: View {
     /// Signing out clears the session on the device first, so it works offline; only telling the
     /// server waits on the network, and a failure there doesn't matter once the user is signed out.
     private var signOutButton: some View {
-        Button("Sign out", role: .destructive) {
-            Task {
-                do {
-                    try await Backend.shared.signOut()
-                } catch {
-                    if app.phase == .loading { app.banner = error.localizedDescription }
-                }
-            }
-        }
+        SignOutButton { if app.phase == .loading { app.banner = $0 } }
     }
 }

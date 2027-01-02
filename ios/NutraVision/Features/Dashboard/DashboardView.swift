@@ -1,91 +1,92 @@
-import Charts
 import NutraCore
 import SwiftUI
 
+/// The calories left today and safety warnings, then the cards the person chose, or a few that suit their conditions.
 struct DashboardView: View {
     @Environment(AppModel.self) private var app
     @State private var weights: [WeightLogRow] = []
+    @State private var weightsLoaded = false
     @State private var weightError: String?
-    @AppStorage(WeightUnit.storageKey) private var weightUnit = WeightUnit.localDefault
     @State private var glassesMode: GlassesSource?
     @State private var careTeam = CareTeamModel()
     @State private var steps: Int?
     @State private var activeKcal: Double?
-    /// When food was logged over the last 90 days before today; today's logs come live from `app.today`.
-    @State private var earlierLogTimes: [Date] = []
+    /// The food of the last 90 days before today, nil until it arrives; today's logs come live from `app.today`.
+    @State private var earlierDays: [LoggedDay]?
+    @State private var earlierFailed = false
     /// The newest blood pressure and blood sugar readings from the last 30 days.
     @State private var latestBloodPressure: VitalLogRow?
     @State private var latestGlucose: VitalLogRow?
-    @AppStorage(GlucoseUnit.storageKey) private var glucoseUnit = GlucoseUnit.localDefault
     /// The newest symptom diary entry from the last 30 days.
     @State private var latestSymptom: SymptomLogRow?
+    @State private var editing = false
+    /// The person's own choice of cards; "" until they make one.
+    @AppStorage private var savedCards: String
 
-    /// Conditions where blood pressure or blood sugar is part of routine care.
-    private static let vitalsConditions: Set<String> = ["t1_diabetes", "t2_diabetes", "hypertension", "heart_disease", "ckd"]
-    private var showsVitals: Bool {
-        latestBloodPressure != nil || latestGlucose != nil
-            || !Self.vitalsConditions.isDisjoint(with: app.profile?.conditions ?? [])
+    init() {
+        _savedCards = AppStorage(wrappedValue: "", DashboardLayout.key(Backend.shared.userId))
     }
 
-    private var showsSymptoms: Bool {
-        latestSymptom != nil || !SymptomDiary.conditions.isDisjoint(with: app.profile?.conditions ?? [])
+    private var uses: DashboardCard.Uses {
+        var uses = DashboardCard.Uses()
+        uses.vitals = latestBloodPressure != nil || latestGlucose != nil
+        uses.symptoms = latestSymptom != nil
+        uses.fluidLimit = app.profile?.fluidLimitMl != nil
+        uses.mealGoals = app.profile?.goalSettings.mealSplit != nil
+        return uses
     }
 
-    private var streak: Int {
-        LoggingStreak.days(logged: earlierLogTimes + (app.today?.logs.map(\.loggedAt) ?? []), today: Date())
+    private var cards: [DashboardCard] {
+        DashboardCard.shown(saved: savedCards, conditions: app.profile?.conditions ?? [], uses: uses)
+    }
+
+    /// Nil until the weigh-ins and the food log have arrived.
+    private var cautions: [WeightPlanAnalysis.Caution]? {
+        guard weightsLoaded, let earlierDays, let profile = app.profile else { return nil }
+        return profile.planCautions(weighIns: weights.map(\.weighIn), days: earlierDays, now: Date())
     }
 
     /// Today's food and exercise have arrived; before that a 0 would be a guess.
     private var loaded: Bool { app.today?.loaded == true }
-    private var consumed: Nutrients { app.today?.consumed ?? .zero }
-    private var exercise: Double { app.today?.exerciseKcal ?? 0 }
     private var goal: Double { app.goalKcal(for: app.today) }
-    private var remaining: Double { goal - consumed.kcal }
+    private var remaining: Double { goal - (app.today?.consumed.kcal ?? 0) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if let text = careTeam.bannerText {
-                        NavigationLink { CareTeamView() } label: {
-                            HStack {
-                                Image(systemName: "person.2.fill")
-                                Text(text).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption)
-                            }
-                            .foregroundStyle(.white)
-                            .padding(12)
-                            .background(Theme.accent2, in: RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
+                    careTeamBanner
+                    if let profile = app.profile {
+                        DashboardWarnings(profile: profile, day: app.today, weighIns: weights.map(\.weighIn), cautions: cautions ?? [],
+                                          bloodPressure: latestBloodPressure, glucose: latestGlucose, shown: cards)
+                    }
+                    // Even with the weight card hidden: without weigh-ins there is no warning about a sudden gain.
+                    if let weightError {
+                        InlineError(message: weightError) { Task { await loadWeights() } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     ring
                     handsFreeButton
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
                         .controlSize(.large)
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        MacroCard(title: "Protein", value: consumed.proteinG, target: app.targets.proteinG, unit: "g", loaded: loaded)
-                        MacroCard(title: "Carbs", value: consumed.carbsG, target: app.targets.carbsG, unit: "g", loaded: loaded)
-                        MacroCard(title: "Fat", value: consumed.fatG, target: app.targets.fatG, unit: "g", loaded: loaded)
-                        MacroCard(title: "Sat fat", value: consumed.satFatG, target: app.targets.satFatG, unit: "g", warnOver: true, loaded: loaded)
-                        MacroCard(title: "Sodium", value: consumed.sodiumMg, target: app.targets.sodiumMg, unit: "mg", warnOver: true, loaded: loaded)
-                        exerciseTile
-                        if HealthSync.shared.isAuthorized {
-                            healthTile("Steps", steps.map { $0.formatted() } ?? "–", "today")
-                            healthTile("Active energy", activeKcal.map { "\(Int($0.rounded())) kcal" } ?? "–", "Apple Health")
-                        }
+                    HowToCard()
+                    if let profile = app.profile {
+                        ForEach(cards) { card($0, profile) }
                     }
-                    if loaded && streak >= 2 { streakCard }
-                    if showsVitals { vitalsCard }
-                    if showsSymptoms { symptomCard }
-                    FluidCard()
-                    weightCard
+                    AppleHealthCard()
                 }
                 .padding()
             }
             .navigationTitle("Dashboard")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { editing = true } label: { Label("Edit dashboard", systemImage: "slider.horizontal.3") }
+                }
+            }
+            .sheet(isPresented: $editing) {
+                DashboardEditor(saved: $savedCards, conditions: app.profile?.conditions ?? [], uses: uses)
+            }
             .refreshable {
                 await app.refresh()
                 await careTeam.load()
@@ -106,6 +107,50 @@ struct DashboardView: View {
         }
     }
 
+    // MARK: Cards
+
+    @ViewBuilder private func card(_ card: DashboardCard, _ profile: ProfileRow) -> some View {
+        switch card {
+        case .checkIn: CheckInCard(profile: profile, day: app.today, week: lastWeek)
+        case .nutrients: NutrientsCard(profile: profile, day: app.today)
+        case .meals: MealGoalsCard(profile: profile, day: app.today)
+        case .vitals: VitalsCard(bloodPressure: latestBloodPressure, glucose: latestGlucose, pregnant: profile.isPregnant)
+        case .symptoms: SymptomCard(latest: latestSymptom)
+        case .fluids: FluidCard()
+        case .weight: if weightsLoaded { WeightCard(weights: weights) }
+        case .activity: ActivityCard(exerciseKcal: loaded ? app.today?.exerciseKcal : nil, steps: steps, activeKcal: activeKcal)
+        case .streak:
+            // Counting days can push someone who should be gentle with themselves.
+            if loaded, let cautions, cautions.isEmpty { StreakCard(days: streak, loggedToday: app.today?.logs.isEmpty == false) }
+        }
+    }
+
+    private var lastWeek: [LoggedDay]? {
+        let window = DayWindow.last(7, before: Date())
+        return earlierDays?.filter { window.contains($0.day) } ?? (earlierFailed ? [] : nil)
+    }
+
+    private var streak: Int {
+        LoggingStreak.days(logged: (earlierDays ?? []).map(\.day) + (app.today?.logs.map(\.loggedAt) ?? []), today: Date())
+    }
+
+    @ViewBuilder private var careTeamBanner: some View {
+        if let text = careTeam.bannerText {
+            NavigationLink { CareTeamView() } label: {
+                HStack {
+                    Image(systemName: "person.2.fill")
+                    Text(text).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption)
+                }
+                .foregroundStyle(.white)
+                .padding(12)
+                .background(Theme.accent2, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     /// Without the Meta SDK (docs/GLASSES.md) there is nothing to choose: straight to the phone camera.
     @ViewBuilder private var handsFreeButton: some View {
         #if canImport(MWDATCore)
@@ -122,69 +167,47 @@ struct DashboardView: View {
         #endif
     }
 
-    /// "From 84.1 kg to 82.0 kg", for VoiceOver.
-    private var weightSummary: String {
-        guard let first = weights.first, let last = weights.last else { return "" }
-        return "From \(weightUnit.format(kg: first.weightKg)) to \(weightUnit.format(kg: last.weightKg))"
-    }
-
-    private var streakCard: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "flame.fill").font(.title3).foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(streak)-day logging streak").font(.subheadline.weight(.semibold))
-                Text(app.today?.logs.isEmpty == false ? "Logged today. Keep it going!" : "Log something today to keep it going.")
-                    .font(.footnote).foregroundStyle(.secondary)
+    private var ring: some View {
+        let fraction = goal > 0 ? min(max((app.today?.consumed.kcal ?? 0) / goal, 0), 1) : 0
+        return VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 16)
+                Circle().trim(from: 0, to: fraction)
+                    .stroke(loaded && remaining < 0 ? Theme.bad : Theme.accent, style: StrokeStyle(lineWidth: 16, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack {
+                    Text(loaded ? "\(Int(abs(remaining).rounded()))" : "–").font(.system(size: 40, weight: .bold))
+                    Text(loaded && remaining < 0 ? "kcal over" : "kcal remaining").font(.footnote).foregroundStyle(.secondary)
+                }
+                .lineLimit(1).minimumScaleFactor(0.4)  // the ring doesn't grow with the text
+                .padding(.horizontal, 20)
             }
-            Spacer()
+            .frame(width: 180, height: 180)
+            if loaded { Text(goalText).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
         }
-        .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
     }
 
-    /// Best effort: without it the streak card just stays hidden.
+    /// The exercise card may be hidden, so say when exercise raised the goal.
+    private var goalText: String {
+        let text = "Today's goal: \(TrendNutrient.calories.format(goal))"
+        let exercise = app.countedExerciseKcal(for: app.today)
+        return exercise > 0 ? "\(text), with \(Int(exercise.rounded()).formatted()) from exercise" : text
+    }
+
+    // MARK: Loading
+
+    /// Best effort: without it the check-in only talks about today, and the streak stays hidden.
     private func loadEarlierLogs() async {
         guard let userId = Backend.shared.userId else { return }
-        let startOfToday = Calendar.current.startOfDay(for: Date())
-        guard let from = Calendar.current.date(byAdding: .day, value: -90, to: startOfToday) else { return }
-        if let logs = try? await Backend.shared.foodLogs(userId: userId, from: from, to: startOfToday) {
-            earlierLogTimes = logs.map(\.loggedAt)
+        let window = DayWindow.last(90, before: Date())
+        if let logs = try? await Backend.shared.foodLogs(userId: userId, from: window.start, to: window.end) {
+            earlierDays = logs.loggedDays
+            earlierFailed = false
+        } else if !Task.isCancelled {
+            earlierFailed = true
         }
-    }
-
-    private var vitalsCard: some View {
-        NavigationLink { VitalsView() } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label("Vitals", systemImage: "heart.text.square").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.bad)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                }
-                HStack(alignment: .top, spacing: 12) {
-                    vitalTile("Blood pressure", latestBloodPressure.flatMap { v in
-                        v.systolic.flatMap { s in v.diastolic.map { d in "\(s)/\(d)" } }
-                    }, latestBloodPressure?.bloodPressureCategory.map { ($0.title, $0.color) })
-                    vitalTile("Blood sugar", latestGlucose?.glucoseMgDl.map(glucoseUnit.format),
-                              latestGlucose?.glucoseCategory.map { ($0.title, $0.color) })
-                }
-            }
-            .padding(12)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Shows your readings and lets you log a new one")
-    }
-
-    private func vitalTile(_ title: String, _ value: String?, _ category: (String, Color)?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text(value ?? "Tap to log").font(value == nil ? Font.subheadline : Font.headline.monospacedDigit())
-                .foregroundStyle(value == nil ? Color.secondary : Color.primary)
-            if let category { CategoryChip(title: category.0, color: category.1) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     /// Best effort: without it the card shows "Tap to log".
@@ -197,35 +220,6 @@ struct DashboardView: View {
         latestGlucose = rows.last { $0.kind == .glucose }
     }
 
-    private var symptomCard: some View {
-        NavigationLink { SymptomsView() } label: {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Symptoms", systemImage: "list.bullet.clipboard").font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.accent2)
-                    if let row = latestSymptom {
-                        Text(row.symptoms.map(\.title).joined(separator: ", ")).font(.subheadline).lineLimit(2)
-                        Text("Last logged \(row.loggedAt.formatted(.relative(presentation: .named)))")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        Text("How's your digestion today? Tap to log symptoms.").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                if let row = latestSymptom {
-                    CategoryChip(title: "\(row.severity)/10", color: SymptomDiary.severityColor(row.severity))
-                }
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Shows your symptom diary and lets you log how you feel")
-    }
-
     /// Best effort: without it the card shows the prompt to log.
     private func loadSymptoms() async {
         guard let userId = Backend.shared.userId else { return }
@@ -235,93 +229,9 @@ struct DashboardView: View {
         latestSymptom = rows.last
     }
 
-    private var exerciseTile: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Exercise").font(.footnote).foregroundStyle(.secondary)
-            Text(loaded ? "\(Int(exercise.rounded())) kcal" : "–").font(.headline)
-            Text("burned today").font(.caption2).foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func healthTile(_ title: String, _ value: String, _ caption: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.footnote).foregroundStyle(.secondary)
-            Text(value).font(.headline)
-            Text(caption).font(.caption2).foregroundStyle(.secondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-    }
-
     private func loadHealth() async {
         steps = await HealthSync.shared.todaySteps()
         activeKcal = await HealthSync.shared.todayActiveKcal()
-    }
-
-    private var ring: some View {
-        let fraction = goal > 0 ? min(max(consumed.kcal / goal, 0), 1) : 0
-        return ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 16)
-            Circle().trim(from: 0, to: fraction)
-                .stroke(loaded && remaining < 0 ? Theme.bad : Theme.accent, style: StrokeStyle(lineWidth: 16, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack {
-                Text(loaded ? "\(Int(abs(remaining).rounded()))" : "–").font(.system(size: 40, weight: .bold))
-                Text(loaded && remaining < 0 ? "kcal over" : "kcal remaining").font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 180, height: 180)
-        .padding(.vertical, 8)
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private var weightCard: some View {
-        if let weightError {
-            HStack {
-                Text(weightError).font(.footnote).foregroundStyle(Theme.bad)
-                Spacer()
-                Button("Retry") { Task { await loadWeights() } }.buttonStyle(.bordered)
-            }
-        } else if weights.count >= 2 {
-            NavigationLink { WeightHistoryView() } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Weight, last 30 days").font(.footnote).foregroundStyle(.secondary)
-                        Spacer()
-                        if let last = weights.last {
-                            Text(weightUnit.format(kg: last.weightKg)).font(.subheadline.weight(.semibold).monospacedDigit())
-                        }
-                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                    }
-                    Chart(weights) { w in
-                        LineMark(x: .value("Date", w.measuredAt),
-                                 y: .value(weightUnit.rawValue, weightUnit.value(fromKg: w.weightKg)))
-                            .foregroundStyle(Theme.accent)
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    // Three date labels fit; four ran off the edge ("Nov…").
-                    .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 3)) { _ in
-                            AxisGridLine()
-                            AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                        }
-                    }
-                    .frame(height: 80)
-                    .accessibilityLabel("Weight over the last 30 days")
-                    .accessibilityValue(weightSummary)
-                }
-                .padding(12)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows every weigh-in")
-        }
     }
 
     private func loadWeights() async {
@@ -330,6 +240,7 @@ struct DashboardView: View {
         let from = Calendar.current.date(byAdding: .day, value: -30, to: now) ?? now
         do {
             weights = try await Backend.shared.weights(userId: userId, from: from, to: now.addingTimeInterval(86_400))
+            weightsLoaded = true
             weightError = nil
         } catch {
             if Task.isCancelled { return }

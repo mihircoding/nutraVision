@@ -18,6 +18,16 @@ struct WeightHistoryView: View {
                     Button("Retry") { Task { await load() } }.buttonStyle(.bordered)
                 }
             }
+            if let gain = RapidWeightGain.find(in: weights.map(\.weighIn), conditions: app.profile?.conditions ?? [], now: Date()) {
+                Section {
+                    Label(gain.advice { unit.format(kg: $0) }, systemImage: "exclamationmark.octagon.fill")
+                        .font(.subheadline).foregroundStyle(Theme.bad)
+                    ForEach(AdviceSources.weightGain, id: \.self) { SourceLink(source: $0) }
+                }
+            }
+            if let userId = app.profile?.id {
+                Section { NavigationLink("Body measurements") { MeasurementsView(userId: userId, subject: nil) } }
+            }
             if loaded && weights.isEmpty && error == nil {
                 ContentUnavailableView("No weigh-ins yet", systemImage: "scalemass",
                                        description: Text("Log your weight to see your trend here."))
@@ -39,7 +49,7 @@ struct WeightHistoryView: View {
                     }
                 }
             } footer: {
-                if weights.contains(where: { $0.source == .healthkit }) || HealthSync.shared.isAuthorized {
+                if weights.contains(where: { $0.source == .healthkit }) || HealthSync.shared.isConnected {
                     Text("Deleting a weigh-in here doesn't remove it from Apple Health.")
                 }
             }
@@ -63,6 +73,7 @@ struct WeightHistoryView: View {
             let rows = try await Backend.shared.weights(userId: userId, from: now.addingTimeInterval(-366 * 86_400),
                                                         to: now.addingTimeInterval(86_400))
             weights = rows.reversed()
+            try await app.dropProfileWeight(userId: userId)  // when the connection was lost right after a delete
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -73,16 +84,13 @@ struct WeightHistoryView: View {
 
     private func delete(_ weight: WeightLogRow) async {
         do {
-            try await Backend.shared.deleteWeight(id: weight.id)
             let wasNewest = weights.first?.id == weight.id
+            try await Backend.shared.deleteWeight(id: weight.id)
+            if wasNewest { DroppedWeight.remember(weight.weightKg, userId: weight.userId) }
             weights.removeAll { $0.id == weight.id }
             app.weightsVersion += 1  // the dashboard sparkline and trend charts reload
             // Logging it made it the profile weight, so a mistyped one must not go on setting the targets.
-            if wasNewest, let previous = weights.first, var profile = app.profile,
-               let current = profile.weightKg, abs(current - weight.weightKg) < 0.05 {
-                profile.weightKg = previous.weightKg
-                try await app.saveProfile(profile)
-            }
+            if wasNewest { try await app.dropProfileWeight(userId: weight.userId) }
         } catch {
             self.error = error.localizedDescription
         }

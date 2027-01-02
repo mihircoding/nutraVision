@@ -14,4 +14,8 @@ final class MealSlotTests: XCTestCase {
     let lateEvening = ISO8601DateFormatter().date(from: "2026-11-04T03:30:00Z")!   // 22:30 on Nov 3 in New York
     XCTAssertEqual(DayKey.key(for: lateEvening, calendar: ny), "2026-11-03")
   }
+  func testDayKeyIsGregorianWhateverThePhonesCalendar() {
+    var thai = Calendar(identifier: .buddhist); thai.timeZone = utc.timeZone
+    XCTAssertEqual(DayKey.key(for: at(12, 0), calendar: thai), "2026-11-04")
+  }
 }

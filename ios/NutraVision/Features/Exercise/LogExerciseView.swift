@@ -46,7 +46,7 @@ struct LogExerciseView: View {
                         Text("Duration")
                         Spacer()
                         TextField("min", text: $minutes).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                            .frame(width: 80)
+                            .numberFieldWidth(80)
                         Text("min").foregroundStyle(.secondary)
                     }
                     HStack {
@@ -54,7 +54,7 @@ struct LogExerciseView: View {
                         Spacer()
                         TextField("0", text: $distance).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                             .accessibilityLabel("Distance")
-                            .frame(width: 70)
+                            .numberFieldWidth(70)
                         Picker("Unit", selection: $useMiles) {
                             Text("km").tag(false)
                             Text("mi").tag(true)
@@ -65,7 +65,7 @@ struct LogExerciseView: View {
                         Text("Calories")
                         Spacer()
                         TextField("kcal", text: Binding(get: { kcalText }, set: { kcalText = $0; kcalEdited = true }))
-                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 80)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(80)
                         Text("kcal").foregroundStyle(.secondary)
                     }
                     TextField("Notes", text: $notes)

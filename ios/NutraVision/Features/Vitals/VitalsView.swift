@@ -11,6 +11,9 @@ struct VitalsView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var logging: VitalKind?
+    @State private var exported: ExportFile?
+    @State private var exporting = false
+    @State private var exportTask: Task<Void, Never>?
 
     private var bloodPressure: [VitalLogRow] { vitals.filter { $0.kind == .bloodPressure } }
     private var glucose: [VitalLogRow] { vitals.filter { $0.kind == .glucose } }
@@ -20,6 +23,11 @@ struct VitalsView: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            if let pregnant = app.profile?.isPregnant,
+               [bloodPressure.last, glucose.last].contains(where: { $0?.needsAdvice(pregnant: pregnant) ?? false }) {
+                Section { FreshReadingAdvice(bloodPressure: bloodPressure.last, glucose: glucose.last, pregnant: pregnant) }
+            }
+            UnsentNote(table: .vitals)
             if loaded && vitals.isEmpty && error == nil {
                 ContentUnavailableView {
                     Label("No readings yet", systemImage: "heart.text.square")
@@ -32,6 +40,7 @@ struct VitalsView: View {
             }
             if !bloodPressure.isEmpty {
                 Section {
+                    BloodPressureSummary(readings: bloodPressure)
                     BloodPressureChart(readings: bloodPressure)
                     ForEach(bloodPressure.reversed()) { row($0) }
                 } header: {
@@ -42,7 +51,8 @@ struct VitalsView: View {
             }
             if !glucose.isEmpty {
                 Section {
-                    GlucoseChart(readings: glucose, unit: unit)
+                    GlucoseSummary(readings: glucose, unit: unit)
+                    GlucoseChart(readings: glucose, unit: unit, pregnant: app.profile?.isPregnant ?? false)
                     ForEach(glucose.reversed()) { row($0) }
                 } header: {
                     Text("Blood sugar")
@@ -50,7 +60,20 @@ struct VitalsView: View {
                     Text("Dashed lines: \(unit.format(70)) and \(unit.format(180)). Targets for most adults with diabetes are \(unit.format(80))–\(unit.format(130)) before meals and under \(unit.format(180)) after.")
                 }
             }
+            if HealthSync.isAvailable {
+                Section {
+                    NavigationLink { AppleHealthView() } label: {
+                        Label(HealthReadings.shared.importsReadings ? "Apple Health" : "Import readings from Apple Health", systemImage: "heart")
+                    }
+                } footer: {
+                    if glucose.contains(where: { $0.source == .healthkit }) { Text(HealthReadingsSection.sensorNote) }
+                }
+            }
             if !vitals.isEmpty {
+                Section("Sources") {
+                    if !bloodPressure.isEmpty { ForEach(AdviceSources.bloodPressure, id: \.self) { SourceLink(source: $0) } }
+                    if !glucose.isEmpty { ForEach(AdviceSources.glucose, id: \.self) { SourceLink(source: $0) } }
+                }
                 Section {
                     Text("NutraVision is not medical advice. Follow the plan your doctor gave you.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -71,14 +94,27 @@ struct VitalsView: View {
                 }
                 .accessibilityLabel("Log a reading")
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    exportTask = Task { await export() }
+                } label: {
+                    Label("Export \(DiaryExport.days) days (CSV)", systemImage: "square.and.arrow.up")
+                }
+                .disabled(exporting)
+            }
         }
+        .onDisappear { exportTask?.cancel() }  // no sheet would open to clean its file up
+        .sheet(item: $exported, onDismiss: { DiaryExport.removeFiles() }) { ShareSheet(url: $0.url) }
         .sheet(item: $logging) { kind in LogVitalView(kind: kind) }
         .task(id: app.vitalsVersion) { await load() }
-        .refreshable { await load() }
+        .refreshable {
+            try? await app.importReadings()
+            await load()
+        }
     }
 
     private func row(_ vital: VitalLogRow) -> some View {
-        VitalRowView(vital: vital, unit: unit)
+        VitalRowView(vital: vital, unit: unit, pregnant: app.profile?.isPregnant ?? false)
             .swipeActions {
                 Button(role: .destructive) { Task { await delete(vital) } } label: {
                     Label("Delete", systemImage: "trash")
@@ -90,8 +126,8 @@ struct VitalsView: View {
         guard let userId = Backend.shared.userId else { return }
         let now = Date()
         do {
-            vitals = try await Backend.shared.vitals(userId: userId, from: now.addingTimeInterval(-90 * 86_400),
-                                                     to: now.addingTimeInterval(86_400))
+            vitals = try await Backend.shared.savedVitals(userId: userId, from: now.addingTimeInterval(-90 * 86_400),
+                                                          to: now.addingTimeInterval(86_400))
             error = nil
         } catch {
             if Task.isCancelled { return }
@@ -100,9 +136,23 @@ struct VitalsView: View {
         loaded = true
     }
 
+    /// Readings, symptoms and drinks, for a doctor who doesn't use NutraVision.
+    private func export() async {
+        guard let profile = app.profile else { return }
+        exporting = true
+        defer { exporting = false }
+        do {
+            exported = ExportFile(url: try await DiaryExport.readingsFile(for: profile))
+            error = nil
+        } catch {
+            if Task.isCancelled { return }
+            self.error = error.localizedDescription
+        }
+    }
+
     private func delete(_ vital: VitalLogRow) async {
         do {
-            try await Backend.shared.deleteVital(id: vital.id)
+            try await Backend.shared.removeVital(vital)
             vitals.removeAll { $0.id == vital.id }
             app.vitalsVersion += 1
         } catch {

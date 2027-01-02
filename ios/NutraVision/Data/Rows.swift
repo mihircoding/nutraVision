@@ -40,12 +40,27 @@ struct ProfileRow: Codable, Identifiable, Equatable {
     var fluidLimitMl: Double?
     /// False on a backend without migration 0006: then `fluid_limit_ml` is neither shown nor sent.
     var backendHasFluidLimit = true
+    /// Patients only: daily limits from their care team, in mg; nil = none.
+    var potassiumLimitMg: Double?
+    var phosphorusLimitMg: Double?
+    /// False on a backend without migration 0010: then the limits, and foods' potassium and phosphorus, are never sent.
+    var backendHasMinerals = true
+    /// Set when this comes from the copy on this iPhone: the server's profile as it was then. `AppModel.saveProfile` works
+    /// out from it what was changed, so an old copy never overwrites a doctor's newer targets.
+    var savedCopy: Data?
+    /// Goals by weekday and per meal. Saved on their own (`changeGoalSettings`), never with the profile.
+    var goalSettings = GoalSettings()
+    /// False on a backend without migration 0016.
+    var backendHasGoalSettings = false
+
+    var mineralLimits: MineralLimits { MineralLimits(potassiumMg: potassiumLimitMg, phosphorusMg: phosphorusLimitMg) }
 
     var bodyStats: BodyStats {
         BodyStats(sex: sex, birthDate: birthDate.flatMap(Self.date(fromDay:)), heightCm: heightCm,
                   weightKg: weightKg, activity: activity)
     }
 
+    var isPregnant: Bool { conditions.contains("pregnancy") }
     var displayName: String { fullName.isEmpty ? email : fullName }
 
     /// The birth date as written in the profile, whatever this device's time zone.
@@ -74,6 +89,9 @@ struct ProfileRow: Codable, Identifiable, Equatable {
         case licenseNumber = "license_number"
         case verifiedAt = "verified_at"
         case fluidLimitMl = "fluid_limit_ml"
+        case potassiumLimitMg = "potassium_limit_mg"
+        case phosphorusLimitMg = "phosphorus_limit_mg"
+        case goalSettings = "goal_settings"
     }
 }
 
@@ -102,6 +120,12 @@ extension ProfileRow {
         isVerified = try !c.contains(.verifiedAt) || !c.decodeNil(forKey: .verifiedAt)
         fluidLimitMl = try c.decodeIfPresent(Double.self, forKey: .fluidLimitMl)
         backendHasFluidLimit = c.contains(.fluidLimitMl)
+        potassiumLimitMg = try c.decodeIfPresent(Double.self, forKey: .potassiumLimitMg)
+        phosphorusLimitMg = try c.decodeIfPresent(Double.self, forKey: .phosphorusLimitMg)
+        backendHasMinerals = c.contains(.potassiumLimitMg)
+        // Lenient: settings this version can't read must not keep the profile from loading.
+        goalSettings = ((try? c.decodeIfPresent(GoalSettings.self, forKey: .goalSettings)) ?? nil) ?? GoalSettings()
+        backendHasGoalSettings = c.contains(.goalSettings)
     }
 
     /// Every editable column, nil as null. `role`, `email` and `verified_at` are never sent: a trigger rejects changing them.
@@ -123,12 +147,50 @@ extension ProfileRow {
         try c.encode(specialty, forKey: .specialty)
         try c.encode(licenseNumber, forKey: .licenseNumber)
         if backendHasFluidLimit { try c.encode(fluidLimitMl, forKey: .fluidLimitMl) }
+        if backendHasMinerals {
+            try c.encode(potassiumLimitMg, forKey: .potassiumLimitMg)
+            try c.encode(phosphorusLimitMg, forKey: .phosphorusLimitMg)
+        }
+    }
+}
+
+extension ProfileRow {
+    /// This profile with only what was changed between `base` and `edited`. A form left open must not undo a weigh-in
+    /// or a doctor's targets that arrived meanwhile: a save sends every column.
+    func applyingChanges(from base: ProfileRow, to edited: ProfileRow) -> ProfileRow {
+        var out = self
+        func take<T: Equatable>(_ path: WritableKeyPath<ProfileRow, T>) {
+            if edited[keyPath: path] != base[keyPath: path] { out[keyPath: path] = edited[keyPath: path] }
+        }
+        take(\.birthDate)
+        take(\.sex)
+        take(\.heightCm)
+        take(\.weightKg)
+        take(\.activity)
+        take(\.conditions)
+        take(\.goalWeightKg)
+        take(\.weeklyRateKg)
+        take(\.addExerciseKcal)
+        take(\.fluidLimitMl)
+        take(\.potassiumLimitMg)
+        take(\.phosphorusLimitMg)
+        // Automatic targets follow the body and are worked out again; typed ones, or a reset to automatic, are a choice.
+        if edited.targetsSource == .auto {
+            if base.targetsSource != .auto {
+                out.targets = edited.targets
+                out.targetsSource = .auto
+            }
+        } else if edited.targetsSource != base.targetsSource || edited.targets != base.targets {
+            out.targets = targets.applyingChanges(from: base.targets, to: edited.targets)
+            out.targetsSource = edited.targetsSource
+        }
+        return out
     }
 }
 
 // MARK: - food_logs, custom_foods
 
-struct FoodLogRow: Codable, Identifiable, Equatable {
+struct FoodLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date
@@ -143,6 +205,8 @@ struct FoodLogRow: Codable, Identifiable, Equatable {
     var sourceRef: String?
     var aiConfidence: String?
     var scanId: UUID?
+    /// See `ProfileRow.backendHasMinerals`; `Backend` sets it before a save.
+    var sendsMinerals = true
 
     var total: Nutrients { perServing.scaled(by: servings) }
 
@@ -155,6 +219,8 @@ struct FoodLogRow: Codable, Identifiable, Equatable {
         case sourceRef = "source_ref"
         case aiConfidence = "ai_confidence"
         case scanId = "scan_id"
+        case potassiumMg = "potassium_mg"
+        case phosphorusMg = "phosphorus_mg"
     }
 }
 
@@ -189,7 +255,11 @@ extension FoodLogRow {
         try c.encode(servingDesc, forKey: .servingDesc)
         try c.encode(servingGrams, forKey: .servingGrams)
         try c.encode(servings, forKey: .servings)
-        try perServing.encode(to: encoder)
+        try perServing.withoutMinerals.encode(to: encoder)
+        if sendsMinerals {
+            try c.encode(perServing.potassiumMg, forKey: .potassiumMg)
+            try c.encode(perServing.phosphorusMg, forKey: .phosphorusMg)
+        }
         try c.encode(source, forKey: .source)
         try c.encode(sourceRef, forKey: .sourceRef)
         try c.encode(aiConfidence, forKey: .aiConfidence)
@@ -205,12 +275,16 @@ struct CustomFoodRow: Codable, Identifiable, Equatable {
     var servingDesc: String
     var servingGrams: Double?
     var perServing: Nutrients
+    /// See `ProfileRow.backendHasMinerals`; `Backend` sets it before a save.
+    var sendsMinerals = true
 
     enum CodingKeys: String, CodingKey {
         case id, name, brand
         case userId = "user_id"
         case servingDesc = "serving_desc"
         case servingGrams = "serving_grams"
+        case potassiumMg = "potassium_mg"
+        case phosphorusMg = "phosphorus_mg"
     }
 }
 
@@ -234,13 +308,17 @@ extension CustomFoodRow {
         try c.encode(brand, forKey: .brand)
         try c.encode(servingDesc, forKey: .servingDesc)
         try c.encode(servingGrams, forKey: .servingGrams)
-        try perServing.encode(to: encoder)
+        try perServing.withoutMinerals.encode(to: encoder)
+        if sendsMinerals {
+            try c.encode(perServing.potassiumMg, forKey: .potassiumMg)
+            try c.encode(perServing.phosphorusMg, forKey: .phosphorusMg)
+        }
     }
 }
 
 // MARK: - workouts, weight_logs
 
-struct WorkoutRow: Codable, Identifiable, Equatable {
+struct WorkoutRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var startedAt: Date
@@ -262,7 +340,7 @@ struct WorkoutRow: Codable, Identifiable, Equatable {
     }
 }
 
-struct WeightLogRow: Codable, Identifiable, Equatable {
+struct WeightLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var measuredAt: Date
@@ -277,6 +355,8 @@ struct WeightLogRow: Codable, Identifiable, Equatable {
         case weightKg = "weight_kg"
         case healthkitUuid = "healthkit_uuid"
     }
+
+    var weighIn: WeighIn { WeighIn(at: measuredAt, kg: weightKg) }
 }
 
 // MARK: - diet_plans
@@ -309,7 +389,7 @@ struct DietPlanRow: Codable, Identifiable, Equatable {
 enum VitalKind: String, Codable { case glucose, bloodPressure = "blood_pressure" }
 
 /// One blood pressure or glucose reading; the other kind's columns are nil.
-struct VitalLogRow: Codable, Identifiable, Equatable {
+struct VitalLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var measuredAt: Date
@@ -320,18 +400,25 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     var diastolic: Int?
     var pulse: Int?
     var note: String?
+    /// These three are nil for a typed reading, so they are never sent to a server without migration 0017.
+    var source: EntrySource?
+    /// The app or device that wrote it to Apple Health.
+    var sourceName: String?
+    var healthkitUuid: String?
 
-    var bloodPressureCategory: BloodPressureCategory? {
+    func bloodPressureCategory(pregnant: Bool) -> BloodPressureCategory? {
         guard let systolic, let diastolic else { return nil }
-        return BloodPressureCategory.classify(systolic: systolic, diastolic: diastolic)
+        return BloodPressureCategory.classify(systolic: systolic, diastolic: diastolic, pregnant: pregnant)
     }
 
-    var glucoseCategory: GlucoseCategory? {
-        glucoseMgDl.map { GlucoseCategory.classify(mgDl: $0, context: glucoseContext ?? .other) }
+    func glucoseCategory(pregnant: Bool) -> GlucoseCategory? {
+        glucoseMgDl.map { GlucoseCategory.classify(mgDl: $0, context: glucoseContext ?? .other, pregnant: pregnant) }
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, systolic, diastolic, pulse, note
+        case id, kind, systolic, diastolic, pulse, note, source
+        case sourceName = "source_name"
+        case healthkitUuid = "healthkit_uuid"
         case userId = "user_id"
         case measuredAt = "measured_at"
         case glucoseMgDl = "glucose_mg_dl"
@@ -339,7 +426,7 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     }
 }
 
-struct FluidLogRow: Codable, Identifiable, Equatable {
+struct FluidLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date
@@ -369,7 +456,7 @@ struct ClinicalNoteRow: Codable, Identifiable, Equatable {
 }
 
 /// One symptom diary entry. Unknown symptom names (from a newer app version) are skipped when decoding.
-struct SymptomLogRow: Codable, Identifiable, Equatable {
+struct SymptomLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date

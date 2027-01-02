@@ -15,6 +15,11 @@ struct NutritionLabel: View {
             row("Fat", nutrients.fatG, "g")
             row("  Saturated", nutrients.satFatG, "g")
             row("Sodium", nutrients.sodiumMg, "mg")
+            Group {
+                // Left out when the food doesn't list them: 0 would be wrong.
+                if let mg = nutrients.potassiumMg { row("Potassium", mg, "mg") }
+                if let mg = nutrients.phosphorusMg { row("Phosphorus", mg, "mg") }
+            }
         }
     }
 

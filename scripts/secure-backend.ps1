@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\secure-backend.ps1
 #
 # 1. Gives the demo accounts a new password (the one in supabase/seed.sql is public) and signs out old sessions.
-# 2. Deploys the current food-search and analyze-food functions and removes the old Gemini keys.
+# 2. Deploys the current food-search, analyze-food, analyze-menu and analyze-text functions and removes the old Gemini keys.
 # 3. Saves the project URL and public key as GitHub secrets, for the "Keep Supabase awake" check and Appetize builds.
 #
 # You type the password at a hidden prompt. It goes only to Supabase, through a temporary file that is deleted
@@ -73,7 +73,7 @@ select count(*) as demo_accounts_changed from changed;
     Sb db query "--remote=$Ref" --file $sql --yes
 
     Step "4/5  Deploy the food functions and remove the Gemini keys"
-    Sb functions deploy food-search analyze-food "--remote=$Ref" --use-api --yes
+    Sb functions deploy food-search analyze-food analyze-menu analyze-text "--remote=$Ref" --use-api --yes
     if ($gemini) { Sb secrets unset @gemini "--remote=$Ref" --yes }
 
     # Last, so that a GitHub problem can't hold up securing the server.

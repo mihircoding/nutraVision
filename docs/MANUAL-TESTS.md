@@ -35,8 +35,9 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   account exists.
 - [ ] **A6 (P2) Sign out, then sign in as someone else.** Maria → sign out → James. **Expect:** no trace of
   Maria's diary, and no leftover red error banner. *(Banner fix.)*
-- [ ] **A7 (P2) Airplane mode at launch.** Turn on Airplane mode, force-quit, open the app. **Expect:** an
-  error with Retry and Sign out, not an endless spinner. Turn Airplane mode off and tap Retry.
+- [ ] **A7 (P2) Airplane mode at launch.** Turn on Airplane mode, force-quit, open the app. **Expect:** as a patient, the Dashboard
+  with what was saved on the iPhone and a line that says "No connection". As a doctor, an error with Retry and Sign out, not an
+  endless spinner. Turn Airplane mode off and tap Retry.
 
 ## B. Logging food
 
@@ -47,11 +48,15 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   scanning was stuck.)*
 - [ ] **B3 (P2) Barcode with camera denied.** Settings > NutraVision > Camera off, then + > Barcode.
   **Expect:** a message and an **Open Settings** button that goes to the right place.
+- [ ] **B3b (P2) Barcode by number.** + > Barcode, type the digits printed under a barcode > **Look up**. **Expect:** the
+  same product as scanning it. The button stays off until there are 8, 12, 13 or 14 digits.
 - [ ] **B4 (P1) Photo scan.** + > Photo, photograph a real plate. **Expect:** separate items (for example
   rice, chicken, salad) with grams and calories in about 5–10 s. Change one item's grams and the calories update.
   Tap Add.
 - [ ] **B5 (P2) Photo of something that isn't food** (a keyboard). **Expect:** "No food found" (or
   similar), and nothing gets logged.
+- [ ] **B5b (P2) A photo taken earlier.** + > Photo scan > the photo button at the top right > pick a food photo.
+  **Expect:** the same result as with the camera, and iOS doesn't ask for access to your photos.
 - [ ] **B6 (P1) Decimal comma.** iPhone Settings > General > Language & Region > Region = Germany. In Create
   Food enter fat `2,5` and protein `12,5`, save it, then log it. **Expect:** 2.5 g and 12.5 g, not 0.
   Repeat with grams `12,5` in Food Detail. Set the region back afterwards. *(Fixed: both used to become 0.)*
@@ -93,6 +98,11 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
   once (not twice after reopening).
 - [ ] **D6 (P2) Workout deleted in Health.** Delete that workout in Health, then reopen NutraVision.
   **Expect:** it disappears from the Diary. *(Was never removed before.)*
+- [ ] **D7 (P1) Connect from the dashboard.** With a new account, tap **Connect Apple Health** on the Dashboard > Connect.
+  **Expect:** "Connected", and the card is gone. With another new account, tap the card's ✕: it stays hidden, and More > Apple Health
+  still works.
+- [ ] **D8 (P1) Read only.** In Health > your picture > Apps > NutraVision, turn off everything under "Allow to write". **Expect:** workouts
+  still arrive, and More > Apple Health says saving is off. *(Nothing was imported before.)*
 
 ## E. Doctor and patient (two accounts, ideally two phones)
 
@@ -131,7 +141,7 @@ Priority: **P1** = likely to break or would lose data · **P2** = annoying · **
 
 ## G. Hands-free scan (phone camera and voice)
 
-The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
+The tests that need Meta glasses, and the test build for them, are in [GLASSES.md](GLASSES.md); version 1 has no glasses support.
 
 - [ ] **G1 (P1) Straight to the camera.** Dashboard > **Hands-free scan**, then + > **Hands-free scan**. **Expect:**
   no glasses/phone menu and no mention of glasses. The first time, it explains the AI, then iOS asks for Speech
@@ -140,6 +150,7 @@ The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has 
   the food's name, calories and a verdict.
 - [ ] **G3 (P1) "Add it".** Say "add it". **Expect:** it's logged to the meal for the current time, and you
   hear the new daily total.
+- [ ] **G3b (P1) "Don't add it".** Scan again and say "don't add it". **Expect:** "Skipped", and nothing is logged.
 - [ ] **G4 (P1) It doesn't hear itself.** While it's speaking, stay silent. **Expect:** it doesn't react to
   its own voice (for example by re-triggering "scan").
 - [ ] **G5 (P2) Barcode with no command.** Point at a packaged item's barcode. **Expect:** the result is spoken
@@ -182,14 +193,14 @@ The tests that need Meta glasses are in [GLASSES.md](GLASSES.md); version 1 has 
   new password. *(Without the fix the link opens a dead localhost page.)*
 - [ ] **I4 (P1) Vitals.** More > Vitals > Log a reading > Blood pressure **185/112**. **Expect:** crisis advice
   appears, and the value saves after you confirm. Glucose in mmol/L with a comma (`5,6`) is accepted.
-- [ ] **I5 (P2) Fluids.** On the Dashboard fluid card tap +250 ml a few times. If a fluid limit applies (kidney
+- [ ] **I5 (P2) Fluids.** On the Dashboard's **Water & fluids** card tap +250 ml a few times. If a fluid limit applies (kidney
   disease), it warns when you go over.
 - [ ] **I6 (P1) Symptom diary.** As `alex@nutravision.demo`: More > Symptoms shows past entries and the "foods
   often followed by symptoms" insight (yogurt). Log one with **Food stuck in throat or chest**: emergency
   advice shows.
 - [ ] **I7 (P2) Quick add.** + > Quick add, 350 kcal, no name. It logs to the chosen meal. A 20-digit number is
   rejected. *(Bounded here today too.)*
-- [ ] **I8 (P2) Doctor tools.** As the doctor, open Maria: **Export last 30 days (CSV)** shares a file that
+- [ ] **I8 (P2) Doctor tools.** As the doctor, open Maria: **Export 30 days of food (CSV)** shares a file that
   opens in Numbers. **Notes** saves a clinical note that the patient can't see.
 - [ ] **I9 (P2) AI scan quota.** Photo-scan many times in one day. **Expect:** after the daily limit, a clear
   "limit reached" message, not a generic failure.
@@ -204,3 +215,104 @@ cd ~/Desktop/NutraVision/ios/NutraCore && swift test
 ```bash
 cd ~/Desktop/NutraVision && PATH=~/.local/node-v24.22.3-darwin-arm64/bin:$PATH npm test
 ```
+
+## Added 31 December (after the five-part review)
+
+Say the phrases in G with a scan result on screen.
+
+- [ ] **N1 (P1) Refusing by voice.** Say "I won't add that". **Expect:** "Skipped." and nothing in the Diary. Then "cancel the scan":
+  no new photo is taken. *(Fixed: both used to do the opposite.)*
+- [ ] **N2 (P1) Naming the meal.** Say "add it to dinner, not lunch". **Expect:** it lands in Dinner. *(Fixed.)*
+- [ ] **N3 (P2) Amounts by voice.** Say "add half of it". **Expect:** it asks you to set the amount on the phone; nothing is logged yet.
+- [ ] **N4 (P1) Glucose in the wrong unit.** Vitals > + > Blood sugar, choose mmol/L and type 45. **Expect:** it asks if your meter shows
+  mg/dL. Tap Change: the advice is now for a *low* reading. Cancel. *(Fixed: it gave the advice for a very high one.)*
+- [ ] **N5 (P1) Drink saved after a dropped connection.** With a fluid limit set, turn on Airplane Mode and tap +250 ml.
+  **Expect:** it counts at once, and a line at the top says it is waiting to sync. Turn Airplane Mode off: the line goes away and the 250 ml is there once.
+- [ ] **N6 (P1) Doctor's plan edits.** As a doctor: Send recommendation > Diet plan, change the sodium, tap Cancel. **Expect:** it asks before
+  discarding. Tap Done instead: the row says it includes your changes. *(Fixed.)*
+- [ ] **N7 (P2) Targets that look like a slip.** As a doctor, send 150 kcal. **Expect:** it asks first. Go back.
+- [ ] **N8 (P2) Editing by grams.** Tap a logged food whose serving has a weight. **Expect:** an Amount field in grams next to the stepper.
+- [ ] **N9 (P2) A form left open.** Open More > Profile & Goals, then log a new weight with +. Go back to More. **Expect:** the form shows
+  the new weight. *(Fixed: saving used to bring the old one back.)*
+- [ ] **N10 (P2) Reminders after signing out.** Turn one on, sign out, sign in as someone else. **Expect:** it is off. *(Fixed.)*
+- [ ] **N11 (P2) Weight deleted in Health.** Delete the newest weigh-in in Apple Health and reopen the app. **Expect:** the profile weight
+  goes back to the one before it. *(Fixed.)*
+- [ ] **N12 (P2) Export readings.** Vitals > ... > **Export 30 days (CSV)**, and as a doctor in a patient's ... menu. **Expect:** a file with
+  blood pressure, blood sugar, symptoms and drinks, one row each, that opens in Numbers or Excel.
+- [ ] **N13 (P2) Visit summary.** More > **Visit summary**, and as a doctor in a patient's ... menu. **Expect:** the last 30 days on one
+  page. Share it to Files and open it: the PDF says the same, in black on white even in dark mode.
+- [ ] **N14 (P3) Drinks in ml.** Scan a soda. **Expect:** the amount says ml, not g. Needs the updated food search.
+- [ ] **N15 (P1) Taking food back by voice.** With a scan on screen, say "remove it from the log". **Expect:** "Skipped.", nothing logged.
+  Scan again and say "add it and scan this". **Expect:** the first food is in the Diary and a second photo is taken.
+  Scan again and say "I'm not sure". **Expect:** the scan stays on screen.
+- [ ] **N16 (P1) One target changed after the doctor's.** Change only sodium in Profile & Goals without saving, accept a doctor's targets from
+  the Dashboard, go back and save. **Expect:** your sodium, and the doctor's other targets. *(Fixed.)*
+- [ ] **N17 (P2) Access ends while the chart is open.** As the patient, revoke the doctor who has your chart open; as the doctor, pull to
+  refresh. **Expect:** "no longer shares", never "nothing logged". *(Fixed.)*
+- [ ] **N18 (P2) Reading reminders.** More > **Reminders** > Readings: turn on Blood sugar two minutes from now and lock the phone.
+  **Expect:** "Time for a reading", without naming blood sugar.
+- [ ] **N19 (P3) Carbs per meal.** As Maria (diabetes), open the Diary. **Expect:** each meal shows its carbs next to its calories.
+  Quick add 600 kcal with no carbs. **Expect:** that meal says "carbs incomplete".
+- [ ] **N20 (P1) Check again after a low.** Vitals > + > Blood sugar, type 62 mg/dL, tap **Remind me in 15 minutes**, lock the phone.
+  **Expect:** the reminder comes after 15 minutes. Do it again, then log 100: no reminder comes.
+- [ ] **N21 (P1) Sudden weight gain.** As a patient with heart disease, CKD or liver disease, log a weight for yesterday, then one 3 kg (7 lb)
+  higher for today, once from the + tab. **Expect:** a warning to call your doctor, the same text on the Dashboard and at the top of Weight, and an urgent flag in the doctor's list.
+  Log yesterday's weight again for today: the flag goes away.
+- [ ] **N22 (P2) Fast weight loss.** As a patient, log 80 kg for 20 days ago and 75 kg for today. **Expect:** the doctor's list shows
+  "Weight down 5.0 kg (6%) in 20 days", and so does the visit summary under "To discuss".
+- [ ] **N23 (P1) Potassium with kidney disease.** Add Chronic kidney disease in Conditions, then search "banana". **Expect:** "Higher in
+  potassium: keep the portion small". Open Hypertension: a red line says not to add potassium-rich foods without asking.
+- [ ] **N24 (P1) Counting potassium.** After migration 0010 and the function deploy: More > Profile & Goals, set Potassium limit 2000. Log a
+  banana from search. **Expect:** the Dashboard has a Potassium card with its milligrams. Quick add 200 kcal: the card says "1 food doesn't list it".
+- [ ] **N25 (P1) An unknown amount is never 0.** With kidney disease on, open a packaged food whose label has no potassium. **Expect:** "No potassium
+  listed for this food". Its entry in the exported CSV has an empty potassium cell.
+- [ ] **N26 (P1) Two-step sign-in.** After migration 0011: as a doctor, More > Two-step sign-in > Turn on, then Add to Passwords. Enter the code.
+  Sign out and in again. **Expect:** it asks for the code before any patient shows, and a wrong code is explained. Turn it off again at the end.
+- [ ] **N27 (P1) Who viewed my records.** As the demo doctor, open Maria and her visit summary. As Maria, More > Care Team > Who viewed my
+  records. **Expect:** both views, with the doctor's name and the right times.
+- [ ] **N28 (P1) Blood pressure in pregnancy.** With **Pregnancy** among the conditions, log 165/112. **Expect:** it says this is an emergency
+  and to call now. 145/92 says to call today. Without Pregnancy, 165/112 is "High (stage 2)". Delete them afterwards.
+
+## Added 2 January (offline diary, planner, fasting, import and more)
+
+The short versions are tests 15 to 24 in [TEST-ON-MAC.md](TEST-ON-MAC.md). These go further. They need migrations 0012 to 0016.
+
+**Offline**
+
+- [ ] **O1 (P1) Edit and delete offline.** In Airplane Mode, log a food, change its servings, and delete an older one. Turn Airplane Mode off. **Expect:** the
+  Diary shows the changed food once, and the deleted one doesn't come back. *Why:* three changes are sent in order.
+- [ ] **O2 (P1) The connection drops halfway.** Log five foods quickly while you turn Airplane Mode on and off. **Expect:** five foods, none twice.
+- [ ] **O3 (P1) Signing out with changes waiting.** In Airplane Mode log a food, then More > **Sign out**. **Expect:** it warns that the food would be lost. Cancel
+  keeps it. After signing out anyway and signing in as someone else, nothing of the first person shows.
+- [ ] **O4 (P2) Nothing wrong while offline.** In Airplane Mode open More > **Sync** and tap **Try now**. **Expect:** it says there is no connection.
+
+**Adding food**
+
+- [ ] **S1 (P1) A wrong label reading.** Scan a label at an angle, then compare every number. **Expect:** a number it isn't sure of is blank or pointed out.
+  Change one and save: My Foods has your number.
+- [ ] **S2 (P2) Label with a comma.** With the region set to Germany, scan a European label ("2,5 g"). **Expect:** 2.5 g, not 25 g.
+- [ ] **S3 (P2) Say no to the camera.** On a fresh install, open **Scan a nutrition label** and tap Don't Allow. **Expect:** a message with **Open Settings** and a
+  way to choose a photo, not a black screen. The same under Progress photos > Take a photo. *(Fixed.)*
+- [ ] **S4 (P2) Copy and move.** Diary > **Diary options** > **Select foods** > choose two > **Move** to yesterday's dinner. **Expect:** they leave today and both
+  days' totals are right. With Apple Health connected, the entries move there too.
+- [ ] **S5 (P2) Your own recipe.** My meals & recipes > **New recipe** with 4 servings. Log one. **Expect:** a quarter of the total.
+
+**Goals, planner, body**
+
+- [ ] **T1 (P1) Weekday goals and your doctor.** Set more on weekends, then accept calories from your doctor. **Expect:** every day has the doctor's number,
+  and Goals by weekday says why it can't be changed.
+- [ ] **T2 (P1) Foods to avoid.** In Plan my week avoid **Peanuts** and turn on **Vegan**. **Expect:** no recipe with peanuts, and the note that recipes must still
+  be checked. It never says a food is safe for an allergy.
+- [ ] **T3 (P2) I ate this.** Meal planner > **I ate this**. **Expect:** it's in the Diary once, and the plan says "In your diary".
+- [ ] **T4 (P1) Who isn't offered fasting.** Add **Type 1 diabetes**, **Pregnancy**, or a weight far too low for the height. **Expect:** no Fasting timer, or the reason
+  why not. With **Type 2 diabetes** it asks you to speak to your doctor first.
+- [ ] **T5 (P2) Water goal and fluid limit.** More > **Water & fluids** > set a goal. Then set a fluid limit in Profile & Goals. **Expect:** the limit replaces the goal,
+  and nothing invites you to drink more.
+- [ ] **T6 (P2) Measurements and the doctor.** Log a waist. **Expect:** the linked doctor sees it under Body > **Body measurements**, and never sees fasts or photos.
+
+**Import and export**
+
+- [ ] **X1 (P1) Dates.** Import a file with dates like 03/04. **Expect:** it asks whether the month or the day comes first, and the preview follows your answer.
+- [ ] **X2 (P1) The same file twice.** Import it again. **Expect:** the preview lists the entries under "Already in your diary" and adds no second copy.
+- [ ] **X3 (P2) Weights.** Import a weight file. **Expect:** it asks kg or lb if the file doesn't say, and the profile weight is the newest one.
+- [ ] **X4 (P2) Export without a connection.** **Expect:** an error, never files with parts missing.
