@@ -107,8 +107,10 @@ final class Backend {
     /// then drops the session on this device. The server no longer knows the session, so a failure
     /// telling it about the sign-out is expected and ignored.
     func deleteAccount() async throws {
+        let deletedId = userId
         try await run { try await client.rpc("delete_my_account").execute() }
         isSigningOut = true
+        if let deletedId { ProgressPhotoStore.forget(userId: deletedId) }
         DailyReminder.removeAll()  // before the sign-out: that shows the welcome screen, then waits on the network
         try? await client.auth.signOut(scope: .local)
     }
@@ -121,6 +123,7 @@ final class Backend {
     /// Without a connection, a patient's own profile comes from the copy on this iPhone, marked by `savedCopy`.
     func profile(id: UUID) async throws -> ProfileRow {
         do {
+            if id == userId, DiarySync.shared.hasNoNetwork { throw URLError(.notConnectedToInternet) }  // no need to wait for it
             return try await currentProfile(id: id)
         } catch where error.isNoConnection {
             guard id == userId, let saved = DiarySync.shared.savedProfile(userId: id) else { throw error }
@@ -203,22 +206,9 @@ final class Backend {
         return logs
     }
 
-    func updateFoodLog(_ log: FoodLogRow) async throws { try await DiarySync.shared.update(log) }
+    func updateFoodLog(_ log: FoodLogRow) async throws { try await DiarySync.shared.update([log]) }
 
-    func deleteFoodLog(id: UUID) async throws { try await DiarySync.shared.delete(.food, id: id) }
-
-    /// Newest first, one row per food name (case-insensitive).
-    func recentFoods(userId: UUID, limit: Int = 30) async throws -> [FoodLogRow] {
-        // ponytail: dedupes the newest limit x 5 logs on the device; a distinct-on view if that misses foods.
-        let rows: [FoodLogRow] = try await DiarySync.shared.readNewest(\.food, userId: userId) {
-            try await run {
-                try await client.from("food_logs").select().eq("user_id", value: userId)
-                    .order("logged_at", ascending: false).limit(limit * 5).execute().value
-            }
-        }
-        var seen = Set<String>()
-        return Array(rows.filter { seen.insert($0.name.lowercased()).inserted }.prefix(limit))
-    }
+    func deleteFoodLog(id: UUID) async throws { try await DiarySync.shared.delete(.food, ids: [id]) }
 
     // MARK: Custom foods
 
@@ -302,7 +292,7 @@ final class Backend {
     }
 
     func deleteWorkout(id: UUID) async throws {
-        try await DiarySync.shared.delete(.workouts, id: id)
+        try await DiarySync.shared.delete(.workouts, ids: [id])
     }
 
     /// Apple Health deletions: removes the rows imported from these Health samples.
@@ -356,7 +346,7 @@ final class Backend {
     }
 
     func deleteWeight(id: UUID) async throws {
-        try await DiarySync.shared.delete(.weights, id: id)
+        try await DiarySync.shared.delete(.weights, ids: [id])
     }
 
     /// Apple Health imports: a weight already stored under the same `healthkit_uuid` is left as it is.
@@ -402,7 +392,7 @@ final class Backend {
     func forgetUnsavedFluid() {}
 
     func deleteFluid(id: UUID) async throws {
-        try await DiarySync.shared.delete(.fluids, id: id)
+        try await DiarySync.shared.delete(.fluids, ids: [id])
     }
 
     // MARK: Symptom diary

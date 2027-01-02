@@ -18,7 +18,7 @@ The app promises that reports are looked at **within 24 hours**, and Apple check
 | --- | --- |
 | Fine, just a disagreement | Query 3: shows it again and closes the reports |
 | Breaks the guidelines | Query 2: hides it |
-| Hate, threats, selling, or someone who keeps doing it | Query 4: bans the author. Everything they wrote disappears |
+| Hate, threats, selling, or someone who keeps doing it | Query 4: bans the author. Everything they wrote disappears. After a ban for some days, only what was reported stays hidden |
 | Someone may be in danger | See below |
 | Already deleted by its author | Query 5 closes the report. Query 4 still works |
 

@@ -161,7 +161,8 @@ final class DemoTour: XCTestCase {
         guard tabs.exists else { return }
         tabs.buttons["More"].tap()
         let signOut = app.buttons["Sign out"]
-        if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+        _ = signOut.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
         if signOut.exists { signOut.tap() }
         _ = app.buttons["Create account"].waitForExistence(timeout: 15)
     }

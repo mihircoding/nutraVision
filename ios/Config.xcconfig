@@ -12,3 +12,6 @@ SUPABASE_HOST = YOUR-PROJECT.supabase.co
 SUPABASE_ANON_KEY = YOUR-ANON-KEY
 
 #include? "Config.local.xcconfig"
+
+// Always follows the bundle id, so nobody has to set it. The widgets' own id is $(NV_BUNDLE_ID).widget (project.yml).
+NV_APP_GROUP = group.$(NV_BUNDLE_ID)

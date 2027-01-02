@@ -90,6 +90,12 @@ if ! xcodebuild build -project "$PROJECT.xcodeproj" -scheme NutraVision -configu
     echo "Apple needs the account holder to accept the latest Program License Agreement first:" >&2
     echo "sign in at https://developer.apple.com/account, accept the agreement banner, then run this again." >&2
     echo "(The HealthKit / 'doesn't include the device' errors above are side effects of that.)" >&2
+  elif grep -qiE "app groups?|application-groups|profiles? for .*\.widget" "$LOG"; then
+    ID="$(sed -n 's/^NV_BUNDLE_ID *= *//p' "$IOS/Config.local.xcconfig" | tail -1 | tr -d '[:space:]')"
+    echo >&2
+    echo "The widgets share an App Group with the app, which Xcode usually registers by itself. To do it by hand, open" >&2
+    echo "developer.apple.com/account > Identifiers: add the App Group group.$ID, then turn on App Groups with" >&2
+    echo "that group for both $ID and $ID.widget. Then run this again." >&2
   elif [ -n "$GLASSES" ] && grep -qiE "personal (development )?team|hotspot|wifi-info|wi-fi information" "$LOG"; then
     echo >&2
     echo "The glasses camera needs Apple's Hotspot and Access Wi-Fi Information capabilities, which a free Apple ID" >&2

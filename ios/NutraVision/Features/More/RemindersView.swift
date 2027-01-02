@@ -89,6 +89,7 @@ enum DailyReminder: String, CaseIterable {
             UserDefaults.standard.removeObject(forKey: reminder.enabledKey)
             UserDefaults.standard.removeObject(forKey: reminder.minutesKey)
         }
+        FastingReminder.removeAll()
     }
 
     /// Asks once; later calls just report the current answer.

@@ -182,7 +182,7 @@ extension ProfileRow {
 
 // MARK: - food_logs, custom_foods
 
-struct FoodLogRow: Codable, Identifiable, Equatable {
+struct FoodLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date
@@ -310,7 +310,7 @@ extension CustomFoodRow {
 
 // MARK: - workouts, weight_logs
 
-struct WorkoutRow: Codable, Identifiable, Equatable {
+struct WorkoutRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var startedAt: Date
@@ -332,7 +332,7 @@ struct WorkoutRow: Codable, Identifiable, Equatable {
     }
 }
 
-struct WeightLogRow: Codable, Identifiable, Equatable {
+struct WeightLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var measuredAt: Date
@@ -411,7 +411,7 @@ struct VitalLogRow: Codable, Identifiable, Equatable {
     }
 }
 
-struct FluidLogRow: Codable, Identifiable, Equatable {
+struct FluidLogRow: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var userId: UUID
     var loggedAt: Date

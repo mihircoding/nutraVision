@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test \"supabase/functions/tests/*.test.ts\" supabase/tests/sql.test.mjs supabase/tests/local_backend.test.mjs supabase/tests/community.test.mjs",
+    "test": "node --test \"supabase/functions/tests/*.test.ts\" \"supabase/tests/*.test.mjs\"",
     "backend": "node supabase/local/server.mjs"
   },
   "devDependencies": {

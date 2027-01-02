@@ -77,7 +77,7 @@ final class SyncStoreTests: XCTestCase {
                     server.weather = [weather]
                     let answer = server.take(batch)
                     if step * 2 == moment { return .noConnection }  // closed before the answer was stored
-                    if step == 2 { try? store.edit { $0.update(.fluids, rowId: changed.id, payload: edited, title: "") } }
+                    if step == 2 { _ = try? store.edit { $0.update(.fluids, rowId: changed.id, payload: edited, title: "") } }
                     return answer
                 }
                 let reopened = try open(user)

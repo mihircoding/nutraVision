@@ -85,6 +85,15 @@ else fail "MARKETING_VERSION '$VERSION' isn't valid" "set it to numbers and dots
 if grep -qE '^[^#]*MWDAT' "$IOS/project.yml" || grep -qE 'MWDAT<|NSBluetooth|UIBackgroundModes' "$IOS/NutraVision/Info.plist"; then
   fail "Meta glasses settings are back in the project" "version 1 ships without them: undo the steps in docs/GLASSES.md"
 else pass "No Meta glasses SDK or permissions"; fi
+# The widgets are a second app id, and share a folder with the app through an App Group. Both must follow the bundle id.
+if grep -qF 'PRODUCT_BUNDLE_IDENTIFIER: $(NV_BUNDLE_ID).widget' "$IOS/project.yml" &&
+   grep -qxF 'NV_APP_GROUP = group.$(NV_BUNDLE_ID)' "$IOS/Config.xcconfig" &&
+   grep -qF '$(NV_APP_GROUP)' "$IOS/NutraVision/NutraVision.entitlements" &&
+   grep -qF '$(NV_APP_GROUP)' "$IOS/NutraVisionWidget/NutraVisionWidget.entitlements"; then
+  pass "Widgets ${BUNDLE:-<bundle ID>}.widget, sharing group.${BUNDLE:-<bundle ID>}"
+else fail "The widgets' bundle ID or App Group doesn't follow the app's" "undo the changes to them in ios/project.yml, ios/Config.xcconfig and both .entitlements files"; fi
+if [ "$(grep -cE '^ *(MARKETING_VERSION|CURRENT_PROJECT_VERSION):' "$IOS/project.yml")" = 2 ]; then pass "The app and its widgets share one version"
+else fail "The version is set more than once in ios/project.yml" "keep only the one at the top: App Store Connect refuses widgets whose version differs from the app's"; fi
 # PNG header: width and height (bytes 16-23), then the color type (byte 25): 2 is RGB, 4 and 6 have alpha.
 ICON="$IOS/NutraVision/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
 ICON_INFO="$(od -An -tu1 -j16 -N10 "$ICON" 2>/dev/null | tr -s ' \n' ' ' | sed 's/^ //;s/ $//')"

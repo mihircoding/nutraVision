@@ -42,19 +42,29 @@ struct MoreView: View {
                                 }
                             }
                             NavigationLink("Community") { CommunityView() }
+                        }
+                        Section("Food") {
+                            NavigationLink("My meals & recipes") { SavedMealsView() }
+                            NavigationLink("Recipes") { RecipesView() }
+                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Conditions") { ConditionLibraryView() }
+                        }
+                        Section("Health") {
                             NavigationLink("Weight history") { WeightHistoryView() }
                             NavigationLink("Weight plan") { WeightPlanView(userId: profile.id, subject: nil) }
+                            NavigationLink("Body measurements") { MeasurementsView(userId: profile.id, subject: nil) }
+                            NavigationLink("Water") { WaterView() }
+                            if profile.offers(.fasting) { NavigationLink("Fasting timer") { FastingView() } }
                             NavigationLink("Vitals") { VitalsView() }
                             NavigationLink("Symptoms") { SymptomsView() }
                             NavigationLink("Visit summary") { VisitSummaryView(patient: profile) }
+                        }
+                        Section("Settings") {
                             NavigationLink("Reminders") { RemindersView() }
-                            NavigationLink("Conditions") { ConditionLibraryView() }
-                            NavigationLink("Recipes") { RecipesView() }
-                            NavigationLink("Diet Plans") { DietPlansView() }
+                            NavigationLink("Apple Health") { AppleHealthView() }
                             #if canImport(MWDATCore)
                             NavigationLink("Glasses") { GlassesSettingsView() }
                             #endif
-                            NavigationLink("Apple Health") { AppleHealthView() }
                         }
                     }
                 }
@@ -88,7 +98,7 @@ struct MoreView: View {
                     }
                     .disabled(deleting)
                 } footer: {
-                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, foods, plans, recommendations, care team links and community posts.")
+                    Text("Permanently deletes your account and everything in it: your diary, readings, symptoms, workouts, weights, body measurements, fasts, water settings, foods, favorites, saved meals, recipes, plans, recommendations, care team links and community posts. Progress photos on this iPhone are deleted too.")
                 }
                 .confirmationDialog("Delete your account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                     Button("Delete account and all data", role: .destructive) { deleteAccount() }

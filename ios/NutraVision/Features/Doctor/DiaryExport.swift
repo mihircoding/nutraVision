@@ -8,9 +8,16 @@ enum DiaryExport {
     static let days = 30
 
     /// Fetches the last `days` days of `patient`'s food log and writes it to a temporary .csv file.
-    static func foodFile(for patient: ProfileRow, days: Int = days) async throws -> URL {
+    static func foodFile(for patient: ProfileRow) async throws -> URL {
+        if let file = try await foodFileIfAny(for: patient, days: days) { return file }
+        return try write(CSV.document(header: header, rows: []), patient: patient, marker: foodMarker)
+    }
+
+    /// Nil when nothing was logged in those days.
+    static func foodFileIfAny(for patient: ProfileRow, days: Int) async throws -> URL? {
         let (from, end) = period(days)
         let logs = try await Backend.shared.foodLogs(userId: patient.id, from: from, to: end)
+        guard !logs.isEmpty else { return nil }
         return try write(CSV.document(header: header, rows: logs.map(row)), patient: patient, marker: foodMarker)
     }
 
@@ -53,22 +60,25 @@ enum DiaryExport {
         return try write(CSV.document(header: titles, rows: rows), patient: patient, marker: readingsMarker)
     }
 
-    /// Every weigh-in, in both units.
-    static func weightsFile(for patient: ProfileRow, days: Int) async throws -> URL {
+    /// Every weigh-in, in both units. Nil when there are none.
+    static func weightsFile(for patient: ProfileRow, days: Int) async throws -> URL? {
         let (from, end) = period(days)
         let rows = try await Backend.shared.weights(userId: patient.id, from: from, to: end).map { w in
             stamp(w.measuredAt) + [number(w.weightKg, 2), number(WeightUnit.lb.value(fromKg: w.weightKg), 1), w.source.rawValue]
         }
+        guard !rows.isEmpty else { return nil }
         return try write(CSV.document(header: stampHeader + ["weight_kg", "weight_lb", "source"], rows: rows),
                          patient: patient, marker: weightsMarker)
     }
 
-    static func workoutsFile(for patient: ProfileRow, days: Int) async throws -> URL {
+    /// Nil when there are none.
+    static func workoutsFile(for patient: ProfileRow, days: Int) async throws -> URL? {
         let (from, end) = period(days)
         let rows = try await Backend.shared.workouts(userId: patient.id, from: from, to: end).map { w in
             stamp(w.startedAt) + [w.kind.title, number(w.durationMin, 0), number(w.kcal, 0), w.distanceKm.map { number($0, 2) } ?? "",
                                   CSV.text(w.notes ?? ""), w.source.rawValue]
         }
+        guard !rows.isEmpty else { return nil }
         return try write(CSV.document(header: stampHeader + ["type", "minutes", "kcal", "distance_km", "notes", "source"], rows: rows),
                          patient: patient, marker: workoutsMarker)
     }

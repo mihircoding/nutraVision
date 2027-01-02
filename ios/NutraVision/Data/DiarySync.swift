@@ -17,6 +17,8 @@ final class DiarySync {
     /// The last request got an answer.
     private(set) var isConnected = true
     private(set) var isSending = false
+    /// The iPhone itself says there is no network, so there's no point in waiting for an answer.
+    var hasNoNetwork: Bool { !hasPath }
     /// What the server said when it couldn't take a change for now.
     private(set) var problem: String?
 
@@ -329,19 +331,25 @@ final class DiarySync {
         }
     }
 
-    func update<Row: DiaryRow>(_ row: Row) async throws {
-        let payload = try SyncQueue.encode(row)
+    func update<Row: DiaryRow>(_ rows: [Row]) async throws {
+        let new = try rows.map { (id: $0.id, payload: try SyncQueue.encode($0), title: $0.syncTitle) }
         try await record { queue in
-            let id = queue.update(Row.syncTable, rowId: row.id, payload: payload, title: row.syncTitle)
-            return id.map { [$0] } ?? []
+            var ids: [UUID] = []
+            for row in new {
+                if let id = queue.update(Row.syncTable, rowId: row.id, payload: row.payload, title: row.title) { ids.append(id) }
+            }
+            return ids
         }
     }
 
-    func delete(_ table: SyncTable, id: UUID) async throws {
-        let title = changes.last { $0.rowId == id }?.title ?? saved.title(table, id)
+    func delete(_ table: SyncTable, ids rowIds: [UUID]) async throws {
+        let rows = rowIds.map { id in (id: id, title: changes.last { $0.rowId == id }?.title ?? saved.title(table, id)) }
         try await record { queue in
-            let id = queue.delete(table, rowId: id, title: title)
-            return id.map { [$0] } ?? []
+            var ids: [UUID] = []
+            for row in rows {
+                if let id = queue.delete(table, rowId: row.id, title: row.title) { ids.append(id) }
+            }
+            return ids
         }
     }
 

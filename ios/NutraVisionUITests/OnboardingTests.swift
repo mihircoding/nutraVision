@@ -148,7 +148,8 @@ final class OnboardingTests: XCTestCase {
             signOut.tap()  // the loading screen's (or onboarding's)
         } else if tabs.exists {
             tabs.buttons["More"].tap()
-            if !signOut.waitForExistence(timeout: 5) { app.swipeUp() }
+            _ = signOut.waitForExistence(timeout: 5)
+            for _ in 0..<5 where !(signOut.exists && signOut.isHittable) { app.swipeUp() }
             signOut.tap()
         }
         XCTAssertTrue(welcome.waitForExistence(timeout: 15))

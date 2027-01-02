@@ -25,6 +25,9 @@ struct WeightHistoryView: View {
                     ForEach(AdviceSources.weightGain, id: \.self) { SourceLink(source: $0) }
                 }
             }
+            if let userId = app.profile?.id {
+                Section { NavigationLink("Body measurements") { MeasurementsView(userId: userId, subject: nil) } }
+            }
             if loaded && weights.isEmpty && error == nil {
                 ContentUnavailableView("No weigh-ins yet", systemImage: "scalemass",
                                        description: Text("Log your weight to see your trend here."))

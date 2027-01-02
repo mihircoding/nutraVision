@@ -1,12 +1,13 @@
 //
 // The app's one URL handler: Meta AI app callbacks (same pattern as Meta’s CameraAccess sample)
-// and Supabase password-reset links. One handler, so each URL is routed exactly once.
-// Without the Meta SDK (docs/GLASSES.md) it handles only the password-reset links.
+// Supabase password-reset links, and the widgets' links to the add screens. One handler, so each URL is routed exactly once.
+// Without the Meta SDK (docs/GLASSES.md) it handles all but the first.
 //
 
 #if canImport(MWDATCore)
 import MWDATCore
 #endif
+import NutraCore
 import SwiftUI
 
 struct RegistrationView: View {
@@ -24,6 +25,10 @@ struct RegistrationView: View {
             .onOpenURL { url in
                 if Backend.isPasswordResetLink(url) {
                     Task { await app.openPasswordResetLink(url) }
+                    return
+                }
+                if let link = AddLink(url) {
+                    AddRequests.shared.open(link)
                     return
                 }
                 #if canImport(MWDATCore)
