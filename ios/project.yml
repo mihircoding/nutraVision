@@ -10,6 +10,11 @@ packages:
   # Meta glasses SDK: left out of version 1. How to put it back: docs/GLASSES.md
   NutraCore:
     path: NutraCore
+# For every target: App Store Connect refuses widgets whose version differs from the app's.
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   NutraVision:
     type: application
@@ -18,6 +23,7 @@ targets:
       - path: NutraVision
         excludes:
           - Info.plist
+      - path: WidgetShared
     configFiles:
       Debug: Config.xcconfig
       Release: Config.xcconfig
@@ -29,14 +35,36 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1"  # iPhone only
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
     dependencies:
       - package: Supabase
       - package: NutraCore
+      - target: NutraVisionWidget
     scheme:
       testTargets:
         - NutraVisionUITests
+  # Home Screen and Lock Screen widgets. Meta's SDK never goes in here, in either build.
+  NutraVisionWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NutraVisionWidget
+        excludes:
+          - Info.plist
+      - path: WidgetShared
+      - path: NutraVision/App/Theme.swift
+    configFiles:
+      Debug: Config.xcconfig
+      Release: Config.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: NutraVisionWidget/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(NV_BUNDLE_ID).widget
+        CODE_SIGN_ENTITLEMENTS: NutraVisionWidget/NutraVisionWidget.entitlements
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES  # or the archive holds two products and can't be exported
+    dependencies:
+      - package: NutraCore
   NutraVisionUITests:
     type: bundle.ui-testing
     platform: iOS

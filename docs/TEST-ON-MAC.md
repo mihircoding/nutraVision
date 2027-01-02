@@ -125,7 +125,15 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
   a clear message each time, not a black screen.
 - [ ] **13. Large text and dark mode.** Settings > Display & Brightness. *Expect:* everything stays readable.
 - [ ] **14. Dangerous reading.** More > **Vitals** > log blood pressure 185/112. *Expect:* emergency advice before it saves. Delete it afterwards.
-- [ ] **15. Everything else** is in [MANUAL-TESTS.md](MANUAL-TESTS.md).
+- [ ] **15. Widgets.** Open NutraVision once, then hold the Home Screen > Edit > Add Widget > NutraVision. Add the small and the medium one, and
+  one on the Lock Screen. *Expect:* the same calories as the Dashboard. Log a food: they follow within a few seconds. Tap **Barcode** on
+  the medium one: the scanner opens and nothing is logged. Sign out: every widget says to sign in. If a widget only ever says "Open
+  NutraVision", the App Group is missing: see [SETUP.md](SETUP.md#widgets-and-siri).
+  Leave one overnight. *Expect:* in the morning it shows today's goal and "Open to update", never yesterday's number.
+- [ ] **16. Siri.** "Hey Siri, log water in NutraVision", "how many calories do I have left in NutraVision", "scan a menu with NutraVision".
+  *Expect:* the drink is in the Dashboard once, the number matches, and the camera opens. Ask for the calories with the phone locked:
+  Siri must ask you to unlock it first.
+- [ ] **17. Everything else** is in [MANUAL-TESTS.md](MANUAL-TESTS.md).
 
 ## Update the real server
 

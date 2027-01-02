@@ -46,6 +46,17 @@ jobs:
           for k in NSCameraUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSHealthShareUsageDescription NSHealthUpdateUsageDescription CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName; do
             /usr/libexec/PlistBuddy -c "Print :$k" Info.plist || { echo "::error::$k is missing from Info.plist"; exit 1; }
           done
+          # The widgets: inside the app, under its id, with its version and App Group.
+          W=PlugIns/NutraVisionWidget.appex/Info.plist
+          test -f "$W" || { echo "::error::The widgets are missing from the app"; exit 1; }
+          get() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
+          [ "$(get CFBundleIdentifier "$W")" = "$(get CFBundleIdentifier Info.plist).widget" ] || { echo "::error::The widgets' bundle id doesn't follow the app's"; exit 1; }
+          for k in CFBundleVersion CFBundleShortVersionString AppGroup; do
+            [ "$(get $k "$W")" = "$(get $k Info.plist)" ] || { echo "::error::The widgets and the app have a different $k"; exit 1; }
+          done
+          [ "$(get AppGroup Info.plist)" = "group.$(get CFBundleIdentifier Info.plist)" ] || { echo "::error::The App Group doesn't follow the bundle id"; exit 1; }
+          # Siri finds the app's commands here.
+          test -d Metadata.appintents || { echo "::error::The Siri commands are missing from the app"; exit 1; }
           # Version 1 ships without Meta glasses (docs/GLASSES.md).
           if find . -iname '*MWDAT*' | grep .; then echo "::error::Meta's glasses SDK is in the App Store build"; exit 1; fi
           for k in MWDAT UIBackgroundModes NSBluetoothAlwaysUsageDescription NSBluetoothPeripheralUsageDescription NSLocalNetworkUsageDescription NSBonjourServices; do
@@ -68,6 +79,7 @@ jobs:
           grep -q "BUILD SUCCEEDED" build-glasses.log
           APP=build-glasses/Build/Products/Debug-iphoneos/NutraVision.app
           for f in MWDATCore MWDATCamera; do test -d "$APP/Frameworks/$f.framework" || { echo "::error::$f is missing from the glasses build"; exit 1; }; done
+          test -d "$APP/PlugIns/NutraVisionWidget.appex" || { echo "::error::The widgets are missing from the glasses build"; exit 1; }
           for k in MWDAT:AppLinkURLScheme NSBluetoothAlwaysUsageDescription NSLocalNetworkUsageDescription; do
             /usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" || { echo "::error::$k is missing from the glasses build"; exit 1; }
           done

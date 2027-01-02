@@ -45,6 +45,18 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$(dirname "$ARCHIVE")" "$OUT"
 
+signing_help() {  # the app and its widgets share an App Group, which Xcode normally registers by itself
+  local id; id="$(sed -n 's/^NV_BUNDLE_ID *= *//p' "$IOS/Config.local.xcconfig" | tail -1 | tr -d '[:space:]')"
+  cat >&2 <<EOF
+
+If the errors above are about signing, a profile or an App Group: open developer.apple.com/account > Identifiers.
+  1. App Groups: add group.$id
+  2. App IDs: $id needs HealthKit and App Groups, and $id.widget needs App Groups.
+     Add the one that's missing. For each, choose Configure next to App Groups and tick group.$id
+Then run this again.
+EOF
+}
+
 # ---- archive
 echo; echo "Archiving build $BUILD (several minutes)..."
 XCODEGEN="$(command -v xcodegen || echo "$HOME/.local/xcodegen-dl/xcodegen/bin/xcodegen")"
@@ -54,7 +66,7 @@ cd "$IOS"
 rm -rf "$DD"/Build
 xcodebuild archive -project NutraVision.xcodeproj -scheme NutraVision -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath "$DD" -archivePath "$ARCHIVE" \
-  CURRENT_PROJECT_VERSION="$BUILD" -allowProvisioningUpdates -quiet
+  CURRENT_PROJECT_VERSION="$BUILD" -allowProvisioningUpdates -quiet || { signing_help; exit 1; }
 
 # ---- check what was built
 echo; echo "Checking the app"
@@ -83,6 +95,11 @@ check(bool(privacy.get("NSPrivacyCollectedDataTypes")) and bool(privacy.get("NSP
 binary = app / info.get("CFBundleExecutable", "NutraVision")
 glasses = [p.name for p in app.rglob("*MWDAT*")] + [k for k in info if "Bluetooth" in k or k in ("MWDAT", "UIBackgroundModes")]
 if binary.exists() and b"MWDATCore" in binary.read_bytes(): glasses.append("MWDATCore code")
+widget = plist(app / "PlugIns/NutraVisionWidget.appex/Info.plist")
+app_id, group = info.get("CFBundleIdentifier"), info.get("AppGroup")
+check(widget.get("CFBundleIdentifier") == f"{app_id}.widget", f"Widgets {widget.get('CFBundleIdentifier', 'are missing')}")
+check(all(widget.get(k) == info.get(k) for k in ("CFBundleVersion", "CFBundleShortVersionString")), "Widgets have the app's version and build number")
+check(group == widget.get("AppGroup") == f"group.{app_id}", f"App Group {group}")
 check(binary.exists() and not glasses, "No Meta glasses SDK or permissions" + (": found " + ", ".join(glasses) if glasses else ""))
 sys.exit(1 if problems else 0)
 EOF
@@ -109,19 +126,26 @@ EOF
 echo; echo "Signing for the App Store..."
 options export "$TMP/export.plist"
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$TMP/export.plist" \
-  -exportPath "$OUT" -allowProvisioningUpdates -quiet
+  -exportPath "$OUT" -allowProvisioningUpdates -quiet || { signing_help; exit 1; }
 IPA="$OUT/NutraVision.ipa"
 unzip -q "$IPA" -d "$TMP/ipa"
 APP="$TMP/ipa/Payload/NutraVision.app"
+WIDGET="$APP/PlugIns/NutraVisionWidget.appex"
+codesign --verify --strict "$WIDGET"
 codesign --verify --strict "$APP"
-codesign -d --entitlements - --xml "$APP" > "$TMP/entitlements.plist" 2>/dev/null
-python3 - "$TMP/entitlements.plist" <<'EOF'
+codesign -d --entitlements - --xml "$APP" > "$TMP/app.plist" 2>/dev/null
+codesign -d --entitlements - --xml "$WIDGET" > "$TMP/widget.plist" 2>/dev/null
+if ! python3 - "$TMP/app.plist" "$TMP/widget.plist" "$APP/Info.plist" <<'EOF'
 import plistlib, sys
-with open(sys.argv[1], "rb") as f: signed = plistlib.load(f)
-if signed.get("get-task-allow"): sys.exit("FAIL  Signed for development, not for the App Store")
-if not signed.get("com.apple.developer.healthkit"): sys.exit("FAIL  HealthKit is missing from the signature")
-print("PASS  Signed for the App Store, with HealthKit")
+app, widget, info = (plistlib.load(open(path, "rb")) for path in sys.argv[1:4])
+if app.get("get-task-allow") or widget.get("get-task-allow"): sys.exit("FAIL  Signed for development, not for the App Store")
+if not app.get("com.apple.developer.healthkit"): sys.exit("FAIL  HealthKit is missing from the signature")
+for name, signed in ("app is", app), ("widgets are", widget):
+    if info["AppGroup"] not in signed.get("com.apple.security.application-groups", []):
+        sys.exit(f"FAIL  The {name} not signed for {info['AppGroup']}, so the widgets would stay empty")
+print("PASS  Signed for the App Store, with HealthKit and the widgets' App Group")
 EOF
+then signing_help; exit 1; fi
 echo "Saved $IPA"
 
 # ---- upload

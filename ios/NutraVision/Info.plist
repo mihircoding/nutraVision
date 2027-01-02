@@ -22,6 +22,8 @@
 	<string>$(SUPABASE_HOST)</string>
 	<key>SupabaseAnonKey</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>AppGroup</key>
+	<string>$(NV_APP_GROUP)</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<!-- Portrait only: no screen has a landscape layout, and PhoneCameraSession assumes portrait. -->
