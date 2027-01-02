@@ -31,7 +31,7 @@ struct PrivacyView: View {
                 item("sparkles", "Food photos and descriptions",
                      "Photo scans, and what you type to describe a meal or a photo, are sent to Claude, an AI model by Anthropic, to identify the food. NutraVision doesn't save them, and Anthropic normally deletes them within 30 days. Nutrition labels are read on your iPhone.")
                 item("magnifyingglass", "Food search and barcodes",
-                     "The words or barcode go through our server to USDA FoodData Central and Open Food Facts, without your name or account.")
+                     "The words or barcode go through our server to USDA FoodData Central and Open Food Facts, without your name or account. If you import a recipe from a link, your iPhone opens that page itself: the site sees your IP address, as with any visit, and nothing from your account.")
                 item("mic", "Voice commands",
                      "Only in hands-free scanning. Your iPhone turns speech into text if it can; otherwise Apple's servers do. NutraVision doesn't keep the audio.")
                 item("heart", "Apple Health",

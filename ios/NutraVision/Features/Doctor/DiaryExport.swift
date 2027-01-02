@@ -134,13 +134,14 @@ enum DiaryExport {
             return [CSV.text(food.name), CSV.text(food.brand ?? ""), CSV.text(food.servingDesc), number(food.servings, 2), number(n.kcal, 0),
                     number(n.proteinG, 1), number(n.carbsG, 1), number(n.fatG, 1), number(n.sodiumMg, 0), number(n.fiberG, 1)]
         }
-        var rows = favorites.map { ["favorite", "", ""] + cells($0.food) }
+        var rows = favorites.map { ["favorite", "", ""] + cells($0.food) + ["", ""] }
         for meal in meals {
-            rows += meal.items.map { [meal.kind.rawValue, CSV.text(meal.name), number(meal.servings, 2)] + cells($0) }
+            let source = [CSV.text(meal.sourceUrl ?? ""), CSV.text((meal.notCounted ?? []).joined(separator: "; "))]
+            rows += meal.items.map { [meal.kind.rawValue, CSV.text(meal.name), number(meal.servings, 2)] + cells($0) + source }
         }
         guard !rows.isEmpty else { return nil }
         let header = ["kind", "meal_or_recipe", "makes_servings", "food", "brand", "serving", "servings", "kcal", "protein_g", "carbs_g",
-                      "fat_g", "sodium_mg", "fiber_g"]
+                      "fat_g", "sodium_mg", "fiber_g", "source_link", "not_counted"]
         return try write(CSV.document(header: header, rows: rows), patient: patient, marker: savedFoodsMarker)
     }
 

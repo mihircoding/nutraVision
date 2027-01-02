@@ -13,7 +13,7 @@ Everything App Store Connect asks for that isn't code. Fill in the `[brackets]`.
 
 **2. Server**
 
-- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0017: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
+- [ ] ⚙ Redeploy the functions and run migrations 0009 to 0019: steps 2 and 3 of "Before you leave" in [TEST-ON-MAC.md](../TEST-ON-MAC.md). The script can't see 0009.
 - [ ] Authentication > **URL Configuration**: add `nutravision://auth/reset`. Authentication > **Emails > SMTP Settings**: add your own email provider, or password reset emails won't reach the public reliably. Name the provider in the privacy policy, in both copies.
 - [ ] Authentication > **Multi-Factor**: turn on TOTP, which doctors' two-step sign-in uses.
 - [ ] Set your own `FDC_API_KEY` (food search) and check that the Anthropic account has credit (photo scans).

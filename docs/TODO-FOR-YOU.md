@@ -17,10 +17,10 @@ Written 2026-12-30. Each item needs your password, your money, your phone or you
    Do it even if you updated it before, and only from the folder in step 1: older code brings the wrong calories back.
    **New on 31 December, so run it again:** it also closes two ways to run up your costs (AI scans without a daily limit from a deleted
    account, and food searches by people who aren't signed in), and stops photo scans from showing 0 sodium when the database doesn't know it.
-   Step 3 now also has nine database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
+   Step 3 now also has ten database commands. Until you run the first, a doctor you verified can change their name and stay verified. Until
    you run the second, potassium and phosphorus aren't saved. Until you run the third, doctors' sign-in codes aren't enforced and views
-   aren't recorded. Until you run the fourth, the community says it isn't available yet. **New on 2 January:** the last five turn on favorites and saved meals, the meal planner, fasting with
-   water goals and body measurements, goals by weekday or meal, and readings from Apple Health. Step 3 also turns on the menu scan and describing a meal in words.
+   aren't recorded. Until you run the fourth, the community says it isn't available yet. **New on 2 January:** the last six turn on favorites and saved meals, the meal planner, fasting with
+   water goals and body measurements, goals by weekday or meal, readings from Apple Health, and links of imported recipes. Step 3 also turns on the menu scan and describing a meal in words.
 
 ## Before you publish
 

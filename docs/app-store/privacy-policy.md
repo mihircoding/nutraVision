@@ -8,7 +8,7 @@ NutraVision ("the app") is an iPhone food diary for people managing a health con
 
 - **Account:** your name, email address, password (stored hashed by our sign-in provider, Supabase) and whether you're a patient or a doctor. Doctors also give a specialty and license number.
 - **Your body and goals:** birth date, sex, height, weight, activity level, health conditions, goal weight, daily targets, and goals by weekday or meal.
-- **Your diary:** foods and servings, nutrition, custom foods, favorite foods, saved meals and recipes, planned meals, drinks, fluid, potassium and phosphorus limits, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins, body measurements, fasts, water goal and drink sizes, and diet plans.
+- **Your diary:** foods and servings, nutrition, custom foods, favorite foods, saved meals and recipes (for an imported recipe also its link and any ingredients that aren't counted), planned meals, drinks, fluid, potassium and phosphorus limits, blood pressure, pulse and blood sugar readings, symptoms (with severity, stool type and notes), workouts, weigh-ins, body measurements, fasts, water goal and drink sizes, and diet plans.
 - **Care team:** requests from doctors and your answers, the recommendations and plans they send, and the private notes they keep about your care.
 - **Who viewed your records:** when a doctor you've accepted sees you in their patient list, opens your records or saves a copy in the app, we record their name, what they did and when. You can see this in Care Team.
 - **Two-step sign-in:** if a doctor turns it on, Supabase stores the key that checks their codes.
@@ -40,13 +40,14 @@ We don't sell your data or use it for advertising.
 ## Who can see it
 
 - **You.** Other patients can't see your data, except what you post in the community. Members who joined see your display name, posts and replies, never your name, email, conditions or diary. Doctors can't use the community with a doctor account. We read reported posts to moderate them.
+- **Recipe sites you choose.** When you import a recipe from a link, your iPhone opens that page itself, without cookies. The site sees your IP address and that the NutraVision app asked for the page, as with any visit. We send it nothing from your account.
 - **Doctors you accept.** Doctors can send requests only after we verify their account. They do it by entering your account's email address. Until you accept, they learn only that a patient account with that email exists, and whether and when you answered. Decline requests from doctors you don't know. After you accept, they can see your profile (including birth date and conditions), diary, readings, symptoms, workouts, weight, body measurements, custom foods and plans, including workouts, weight and readings imported from Apple Health, and which app or device a reading came from. They can also export the last 30 days of your food log, readings, symptoms and drinks as files, or as a one-page summary, which are then in their hands. They never see your fasts, water goal, favorites, saved meals and recipes, planned meals, or progress photos.
 - **After you revoke access.** You can revoke a doctor's access at any time in Care Team, and they stop seeing your data immediately. They can still see your email address, that they were linked to you, and the recommendations they sent with your answers. They can send a new request, which you can decline. Their private notes about you are hidden from them while access is off.
 - **Us.** We run the database, so we can access what's in it, for example to check a doctor's license number.
 - **Service providers** that process data for us:
   - **Supabase** hosts the database, our server functions and sign-in.
   - **Anthropic** analyzes photos of food and menus, and meal descriptions you type.
-  - **USDA FoodData Central** and **Open Food Facts** answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo or description. They never receive your account, your diary or your IP address.
+  - **USDA FoodData Central** and **Open Food Facts** answer food searches and barcode lookups. Our server sends them only the search text or barcode, or the names of foods recognized in a photo or description, or the ingredients of a recipe you import. They never receive your account, your diary or your IP address.
 
 If you're a doctor, patients you send a request to can see your name, email address, specialty and license number.
 

@@ -160,6 +160,9 @@ Tick each one. If one fails, write down its number and what you saw, and take a 
   the app. Delete one in Health: it leaves Vitals the next time the app syncs. Turn on **Save the readings I log**, log one: it shows in Health, and isn't doubled in the app.
 - [ ] **28. A reading without a connection.** Airplane Mode on, log blood pressure 185/112. *Expect:* the emergency advice right away, and a note that
   your care team won't see it yet. Turn Airplane Mode off: it syncs once. Delete it afterwards.
+- [ ] **29. Import a recipe.** + > **My meals & recipes** > **Import a recipe** > paste the link of 3 or 4 recipes from sites you use. *Expect:* the
+  ingredients with a food, grams and calories you can fix; what isn't counted says so. Save one, add it to the **Meal planner**, and look at the
+  **Grocery list**: its ingredients are there. If a site refuses, paste the ingredients as text instead.
 
 ## Update the real server
 
@@ -205,7 +208,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0011_clinic_security.sql
    ```
 
-   And the newest features: the community, favorites and saved meals, the meal planner, fasting, water goals and body measurements, goals by weekday or meal, and readings from Apple Health.
+   And the newest features: the community, favorites and saved meals, the meal planner, fasting, water goals and body measurements, goals by weekday or meal, readings from Apple Health, and links of imported recipes (there is no 0018).
    Until each has run, the app says that feature isn't available yet. Reports in the community need a daily look: [COMMUNITY.md](COMMUNITY.md).
 
    ```bash
@@ -215,6 +218,7 @@ Do this **before the must-test list** if you haven't since 31 December: several 
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0015_fasting_water_measurements.sql
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0016_goal_settings.sql
    npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0017_health_readings.sql
+   npx supabase db query --remote=fhuqvjediuhpjzflskgo --yes -f supabase/migrations/0019_imported_recipes.sql
    ```
 
 ## Meta glasses (optional)

@@ -188,7 +188,7 @@ struct TypedDishFields: View {
         HStack {
             Text("Calories (optional)")
             Spacer()
-            TextField("–", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+            TextField("–", text: $kcal).keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
                 .accessibilityLabel("Calories per serving")
             Text("kcal").foregroundStyle(.secondary)
         }
