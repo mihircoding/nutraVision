@@ -29,7 +29,7 @@ extension ImportedRecipe {
         if let heading = lines.firstIndex(where: { label($0) == "ingredients" }) {
             name = heading > 0 ? lines[0] : nil
             lines = Array(lines[(heading + 1)...])
-        } else if nameIsFirst, lines.count > 1, let first = lines.first, first.rangeOfCharacter(from: .decimalDigits) == nil {
+        } else if nameIsFirst, lines.count > 1, let first = lines.first?.first, !first.isNumber {  // "2 cups flour" isn't a name, "Mom's 7UP cake" is
             name = lines.removeFirst()
         }
         self.init(name: name, servings: servings, lines: lines)

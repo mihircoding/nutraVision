@@ -43,7 +43,9 @@ final class OfflineReadingsTests: XCTestCase {
         XCTAssertTrue(text("your care team can't see it").waitForNonExistence(timeout: 30), "the reading didn't sync")
         let row = text("187/97 mmHg")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the reading is gone after syncing")
-        XCTAssertEqual(app.descendants(matching: .staticText).matching(containing("187/97 mmHg")).count, 1)
+        // Rows, not labels: one row can have more than one element with its text.
+        XCTAssertEqual(app.cells.containing(containing("187/97 mmHg")).count, 1,
+                       "on screen: \(app.staticTexts.matching(containing("187/97")).allElementsBoundByIndex.map(\.label))")
         row.swipeLeft()  // the next tests expect Maria without a blood pressure
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 10))

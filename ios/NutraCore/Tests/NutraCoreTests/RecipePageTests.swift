@@ -110,6 +110,11 @@ final class RecipePageTests: XCTestCase {
         XCTAssertEqual(ImportedRecipe(pasted: "2 eggs\r\n1 cup milk\r\n1 serving protein powder").lines, ["2 eggs", "1 cup milk", "1 serving protein powder"])
         XCTAssertEqual(ImportedRecipe(pasted: "Pancakes\n\n2 eggs\n1 cup milk").name, "Pancakes")
         XCTAssertEqual(ImportedRecipe(pasted: "Pancakes\nMakes 8\n2 eggs").servings, 8)
+        XCTAssertEqual(ImportedRecipe(pasted: "Mom's 7UP cake\nServes 8\n2 eggs").name, "Mom's 7UP cake")
+        XCTAssertEqual(ImportedRecipe(pasted: "Mom's 7UP cake\nServes 8\n2 eggs").lines, ["2 eggs"])
+        for first in ["2 cups flour", "½ cup sugar"] {
+            XCTAssertEqual(ImportedRecipe(pasted: "\(first)\n\n2 eggs").lines, [first, "2 eggs"], "an ingredient, not a name")
+        }
         let noName = ImportedRecipe(pasted: "Salt\n2 eggs")
         XCTAssertNil(noName.name, "it may be an ingredient")
         XCTAssertEqual(noName.lines, ["Salt", "2 eggs"])
