@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The only place Apple Health permission is requested.
+/// The only place Apple Health permission is requested, here and in `HealthReadingsSection`.
 struct AppleHealthView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -44,6 +44,7 @@ struct AppleHealthView: View {
                 Text("Imports workouts and weight, shows today's steps and active energy, and saves the food and weight you log to Apple Health.")
             }
             if HealthSync.isAvailable {
+                HealthReadingsSection()
                 Section("If something is missing") {
                     Text("In the Health app, tap your picture, then Apps > NutraVision, and turn on what you want to share.")
                         .font(.footnote)

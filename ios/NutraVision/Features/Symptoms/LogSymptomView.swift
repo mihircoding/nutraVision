@@ -63,6 +63,7 @@ struct LogSymptomView: View {
                         Label(advice, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
                             .symbolRenderingMode(.multicolor)
+                        NotSentYetNote()
                         ForEach(AdviceSources.symptoms, id: \.self) { SourceLink(source: $0) }
                     }
                 }
@@ -100,7 +101,7 @@ struct LogSymptomView: View {
         Task {
             defer { saving = false }
             do {
-                try await Backend.shared.insertSymptom(row)
+                try await Backend.shared.logSymptom(row)
                 app.symptomsVersion += 1
                 dismiss()
             } catch {

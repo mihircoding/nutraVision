@@ -59,8 +59,8 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock your progress photos, if you choose to lock them.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Import your workouts and weight into your NutraVision account, and show today's steps and active energy. Doctors you accept can see imported workouts and weight.</string>
+	<string>Import your workouts and weight into your NutraVision account, and show today's steps and active energy. If you choose to, also import your blood pressure, pulse and blood sugar. Doctors you accept can see what you import.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Save the food and weight you log to Apple Health.</string>
+	<string>Save the food and weight you log to Apple Health and, if you choose to, your blood pressure, pulse and blood sugar.</string>
 </dict>
 </plist>

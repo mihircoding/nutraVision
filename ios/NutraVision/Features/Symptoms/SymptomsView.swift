@@ -17,6 +17,7 @@ struct SymptomsView: View {
             if let error {
                 Section { InlineError(message: error) { Task { await load() } } }
             }
+            UnsentNote(table: .symptoms)
             if loaded && rows.isEmpty && error == nil {
                 ContentUnavailableView {
                     Label("No symptoms logged", systemImage: "list.bullet.clipboard")
@@ -68,7 +69,7 @@ struct SymptomsView: View {
         let now = Date()
         let from = now.addingTimeInterval(-30 * 86_400)
         do {
-            rows = try await Backend.shared.symptoms(userId: userId, from: from, to: now.addingTimeInterval(86_400))
+            rows = try await Backend.shared.savedSymptoms(userId: userId, from: from, to: now.addingTimeInterval(86_400))
             error = nil
             // Best effort: without the diary's food, the list just has no pattern section.
             if !rows.isEmpty, let logs = try? await Backend.shared.foodLogs(userId: userId, from: from, to: now) {
@@ -84,7 +85,7 @@ struct SymptomsView: View {
 
     private func delete(_ row: SymptomLogRow) async {
         do {
-            try await Backend.shared.deleteSymptom(id: row.id)
+            try await Backend.shared.removeSymptom(id: row.id)
             rows.removeAll { $0.id == row.id }
             app.symptomsVersion += 1
         } catch {

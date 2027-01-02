@@ -4,7 +4,7 @@ import NutraCore
 import Observation
 
 /// Apple Health import (workouts, body mass) and export (food, weight). Permission is requested only from
-/// `AppleHealthView`. Writes are best-effort: they never block or fail the app's own save.
+/// `AppleHealthView`. Blood pressure and glucose are a separate choice: see `HealthReadings`. Writes are best-effort: they never block or fail the app's own save.
 @Observable
 @MainActor
 final class HealthSync {
@@ -108,7 +108,7 @@ final class HealthSync {
     }
 
     /// Samples this app wrote itself (its own weights) must not come back as duplicates.
-    private func isOwn(_ sample: HKSample) -> Bool {
+    func isOwn(_ sample: HKSample) -> Bool {
         sample.sourceRevision.source.bundleIdentifier == Bundle.main.bundleIdentifier
     }
 
@@ -139,12 +139,12 @@ final class HealthSync {
         return nil
     }
 
-    private func loadAnchor(_ key: String) -> HKQueryAnchor? {
+    func loadAnchor(_ key: String) -> HKQueryAnchor? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: data)
     }
 
-    private func saveAnchor(_ anchor: HKQueryAnchor, key: String) {
+    func saveAnchor(_ anchor: HKQueryAnchor, key: String) {
         if let data = try? NSKeyedArchiver.archivedData(withRootObject: anchor, requiringSecureCoding: true) {
             UserDefaults.standard.set(data, forKey: key)
         }

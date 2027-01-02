@@ -89,6 +89,8 @@ final class DiarySync {
         saved.fluids = load(SyncTable.fluids.rawValue) ?? SavedRows()
         saved.weights = load(SyncTable.weights.rawValue) ?? SavedRows()
         saved.workouts = load(SyncTable.workouts.rawValue) ?? SavedRows()
+        saved.vitals = load(SyncTable.vitals.rawValue) ?? SavedRows()
+        saved.symptoms = load(SyncTable.symptoms.rawValue) ?? SavedRows()
         saved.results = load(Self.resultsFile) ?? FoodResults()
         store.onChange = { [weak self, weak store] in
             guard let self, let store, store === self.store else { return }
@@ -101,6 +103,8 @@ final class DiarySync {
             case .fluids: self.keep(stored, in: \.fluids)
             case .weights: self.keep(stored, in: \.weights)
             case .workouts: self.keep(stored, in: \.workouts)
+            case .vitals: self.keep(stored, in: \.vitals)
+            case .symptoms: self.keep(stored, in: \.symptoms)
             }
         }
         changes = store.queue.changes
@@ -277,6 +281,8 @@ final class DiarySync {
             try await refresh(\.fluids, store, userId, from: daysAgo(8))
             try await refresh(\.workouts, store, userId, from: daysAgo(38))
             try await refresh(\.weights, store, userId, from: daysAgo(400))
+            try await refresh(\.vitals, store, userId, from: daysAgo(91))
+            try await refresh(\.symptoms, store, userId, from: daysAgo(38))
             _ = try await Backend.shared.customFoods(matching: "")
         } catch {
             if store === self.store { refreshedAt = .distantPast }
@@ -468,6 +474,8 @@ final class DiarySync {
             case .fluids: try await send(batch, as: FluidLogRow.self)
             case .weights: try await send(batch, as: WeightLogRow.self)
             case .workouts: try await send(batch, as: WorkoutRow.self)
+            case .vitals: try await send(batch, as: VitalLogRow.self)
+            case .symptoms: try await send(batch, as: SymptomLogRow.self)
             }
             return .stored
         } catch let error as PostgrestError {
