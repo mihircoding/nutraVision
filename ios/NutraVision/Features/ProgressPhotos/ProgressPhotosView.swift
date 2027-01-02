@@ -151,14 +151,7 @@ struct ProgressPhotosView: View {
     private var addMenu: some View {
         Menu {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take a photo", systemImage: "camera") {
-                    // The system camera would open on a black screen and not say why.
-                    if [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) {
-                        cameraOff = true
-                    } else {
-                        usingCamera = true
-                    }
-                }
+                Button("Take a photo", systemImage: "camera") { Task { await takePhoto() } }
             }
             Button("Choose a photo", systemImage: "photo.on.rectangle") { picking = true }
         } label: {
@@ -167,6 +160,12 @@ struct ProgressPhotosView: View {
     }
 
     // MARK: Actions
+
+    /// Without access the system camera would open on a black screen and not say why.
+    private func takePhoto() async {
+        // Asks the first time only.
+        if await AVCaptureDevice.requestAccess(for: .video) { usingCamera = true } else { cameraOff = true }
+    }
 
     private func check() async {
         do {

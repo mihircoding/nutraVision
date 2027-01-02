@@ -39,7 +39,7 @@ struct DietPlansView: View {
             }
         }
         .overlay { if loading && plans.isEmpty { ProgressView() } }
-        .navigationTitle("Diet plans")
+        .navigationTitle("Diet Plans")
         .onAppear { Task { await load() } }  // reload when returning from the editor
     }
 

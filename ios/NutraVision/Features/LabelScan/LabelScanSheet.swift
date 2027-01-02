@@ -30,7 +30,7 @@ struct LabelScanSheet: View {
                     failure(message)
                 }
             }
-            .navigationTitle("Scan a label")
+            .navigationTitle("Scan a nutrition label")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }

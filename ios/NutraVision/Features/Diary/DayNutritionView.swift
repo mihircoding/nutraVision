@@ -31,17 +31,18 @@ struct DayNutritionView: View {
         List {
             ForEach(rows, id: \.name) { row in
                 let fraction = row.target > 0 ? row.value / row.target : 0
+                let over = row.isLimit && fraction > 1
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(row.name)
                         Spacer()
-                        Text("\(Int(row.value.rounded())) / \(Int(row.target.rounded())) \(row.unit)")
-                            .foregroundStyle(.secondary)
+                        amount("\(Int(row.value.rounded())) / \(Int(row.target.rounded())) \(row.unit)", over: over)
                     }
                     ProgressView(value: min(fraction, 1))
-                        .tint(row.isLimit && fraction > 1 ? Theme.bad : Theme.accent)
+                        .tint(over ? Theme.bad : Theme.accent).accessibilityHidden(true)
                 }
                 .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
             }
             Section { LabeledContent("Sugar", value: "\(Int(consumed.sugarG.rounded())) g") }
             if let userId {
@@ -69,6 +70,15 @@ struct DayNutritionView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// The sign says it too, for anyone who can't tell the colours apart.
+    private func amount(_ text: String, over: Bool) -> some View {
+        HStack(spacing: 4) {
+            if over { Image(systemName: "exclamationmark.triangle.fill").font(.caption).accessibilityLabel("Over the limit") }
+            Text(text)
+        }
+        .foregroundStyle(over ? Theme.bad : Color.secondary)
+    }
+
     private func mineral(_ mineral: Mineral) -> some View {
         let intake = MineralIntake(mineral, in: foods)
         let limit = limits[mineral]
@@ -77,10 +87,9 @@ struct DayNutritionView: View {
             HStack {
                 Text(mineral.title)
                 Spacer()
-                Text("\(Int(intake.knownMg.rounded()))\(limit.map { " / \(Int($0.rounded()))" } ?? "") mg")
-                    .foregroundStyle(over ? Theme.bad : .secondary)
+                amount("\(Int(intake.knownMg.rounded()))\(limit.map { " / \(Int($0.rounded()))" } ?? "") mg", over: over)
             }
-            if let limit { ProgressView(value: min(intake.knownMg, limit), total: limit).tint(over ? Theme.bad : Theme.accent) }
+            if let limit { ProgressView(value: min(intake.knownMg, limit), total: limit).tint(over ? Theme.bad : Theme.accent).accessibilityHidden(true) }
             if let note = intake.note { Text(note).font(.caption).foregroundStyle(Theme.moderation) }
         }
         .padding(.vertical, 2)

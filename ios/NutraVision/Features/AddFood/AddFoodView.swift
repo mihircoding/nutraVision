@@ -246,7 +246,7 @@ struct AddFoodView: View {
         case .favorites: return "Open a food and tap its star to keep it here."
         case .meals: return ""  // has a list of its own
         case .mine: return "No custom foods yet."
-        case .plan: return "No active diet plan. Start one from Conditions & Diet Plans."
+        case .plan: return "No active diet plan. Start one in More > Diet Plans."
         }
     }
 

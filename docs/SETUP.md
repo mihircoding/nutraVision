@@ -95,7 +95,7 @@ The code was written without a compiler or device, so the first build and run wi
 ## Known limitations
 
 - No push notifications: pull to refresh or reopen the app.
-- No offline logging.
+- Without a connection, patients can log and change foods, drinks, weight and exercise; everything else needs one, and so does the whole doctor side.
 - The phone must stay unlocked during a hands-free scan.
 - Keyword-based gluten/FODMAP/pregnancy flags miss unnamed ingredients.
 - AI portion estimates are estimates.

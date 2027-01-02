@@ -87,7 +87,7 @@ struct FluidCard: View {
 
     private var header: some View {
         HStack {
-            Label("Fluids", systemImage: "drop.fill")
+            Label("Water & fluids", systemImage: "drop.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.blue)
             Spacer()
             Text(totalText).font(.subheadline.monospacedDigit()).foregroundStyle(over ? Theme.bad : .secondary)

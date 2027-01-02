@@ -66,6 +66,7 @@ final class DemoTour: XCTestCase {
             pause(1)
         }
         let privacy = app.staticTexts["Privacy & data"].firstMatch
+        for _ in 0..<5 where !(privacy.exists && privacy.isHittable) { app.swipeUp() }
         if privacy.exists {
             privacy.tap()
             pause(3)

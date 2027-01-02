@@ -134,9 +134,25 @@ jobs:
         include:
           - name: screens
             only: "-only-testing:NutraVisionUITests/ScreenTourTests"
-          # Everything else, so a new test class runs without being listed here.
+          # The slow ones. Each is also skipped under "features".
           - name: accounts
-            only: "-only-testing:NutraVisionUITests -skip-testing:NutraVisionUITests/ScreenTourTests -skip-testing:NutraVisionUITests/DemoTour"
+            only: >-
+              -only-testing:NutraVisionUITests/AccountDeletionTests
+              -only-testing:NutraVisionUITests/CommunityTests
+              -only-testing:NutraVisionUITests/OnboardingTests
+              -only-testing:NutraVisionUITests/ProgressToolsTests
+              -only-testing:NutraVisionUITests/RelaunchTests
+          # Everything else, so a new test class runs without being listed here.
+          - name: features
+            only: >-
+              -only-testing:NutraVisionUITests
+              -skip-testing:NutraVisionUITests/ScreenTourTests
+              -skip-testing:NutraVisionUITests/DemoTour
+              -skip-testing:NutraVisionUITests/AccountDeletionTests
+              -skip-testing:NutraVisionUITests/CommunityTests
+              -skip-testing:NutraVisionUITests/OnboardingTests
+              -skip-testing:NutraVisionUITests/ProgressToolsTests
+              -skip-testing:NutraVisionUITests/RelaunchTests
     name: UI tests (${{ matrix.name }})
     runs-on: macos-latest
     timeout-minutes: 45

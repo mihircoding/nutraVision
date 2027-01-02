@@ -7,9 +7,10 @@ struct LabelCamera<Chooser: View>: View {
     let onImage: (UIImage) -> Void
     let onCancel: () -> Void
     @ViewBuilder let chooser: Chooser
+    @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
 
     var body: some View {
-        if [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) {
+        if [.denied, .restricted].contains(access) {
             VStack(spacing: 12) {
                 Text("Camera access is off. Allow it for NutraVision in Settings, or choose a photo of the label.")
                     .multilineTextAlignment(.center)
@@ -21,7 +22,15 @@ struct LabelCamera<Chooser: View>: View {
             }
             .padding()
         } else if UIImagePickerController.isSourceTypeAvailable(.camera) {
-            LabelCameraPicker(onImage: onImage, onCancel: onCancel).ignoresSafeArea()
+            if access == .notDetermined {
+                // Asked here, as in `PhotoCapture`: after "Don't Allow" the system camera stays black.
+                ProgressView().task {
+                    _ = await AVCaptureDevice.requestAccess(for: .video)
+                    access = AVCaptureDevice.authorizationStatus(for: .video)
+                }
+            } else {
+                LabelCameraPicker(onImage: onImage, onCancel: onCancel).ignoresSafeArea()
+            }
         } else {
             VStack(spacing: 12) {
                 Text("The camera isn't available on this device.").multilineTextAlignment(.center)

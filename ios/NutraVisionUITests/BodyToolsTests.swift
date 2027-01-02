@@ -14,9 +14,9 @@ final class BodyToolsTests: XCTestCase {
 
         // Water
         app.tabBars.firstMatch.buttons["Dashboard"].tap()
-        let fluids = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fluids'")).firstMatch
+        let fluids = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Water & fluids'")).firstMatch
         scrollTo(fluids).tap()
-        XCTAssertTrue(app.navigationBars["Water"].waitForExistence(timeout: 10), "the water screen didn't open")
+        XCTAssertTrue(app.navigationBars["Water & fluids"].waitForExistence(timeout: 10), "the water screen didn't open")
         scrollTo(app.buttons["Change goal and drink sizes"].firstMatch).tap()
         let goal = app.textFields["Daily goal in milliliters"]
         XCTAssertTrue(goal.waitForExistence(timeout: 10))
@@ -28,6 +28,7 @@ final class BodyToolsTests: XCTestCase {
         // Measurements
         openMore()
         scrollTo(app.buttons["Weight history"].firstMatch).tap()
+        XCTAssertTrue(app.navigationBars["Weight"].waitForExistence(timeout: 10))  // More has a link with the same name
         let link = app.buttons["Body measurements"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10))
         link.tap()

@@ -32,7 +32,7 @@ struct WaterView: View {
             }
             .padding()
         }
-        .navigationTitle("Water")
+        .navigationTitle("Water & fluids")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) {
             EditWaterSettings(goalMl: settings.goalMl, sizes: settings.sizes, offersGoal: offersGoal, unit: unit)
