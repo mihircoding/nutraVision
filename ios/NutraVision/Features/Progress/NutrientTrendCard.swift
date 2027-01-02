@@ -77,6 +77,9 @@ struct NutrientTrendCard: View {
         } else {
             out.append("Not enough days logged to compare with the \(window.days) days before.")
         }
+        if nutrient == .calories, plan.dayGoals?.varies == true {
+            out.append("The goal differs by weekday; the line is the week's average.")
+        }
         if trend.unlistedFoods > 0 {
             out.append("\(counted(trend.unlistedFoods, "food")) didn't list it, so the real amount is higher.")
         }

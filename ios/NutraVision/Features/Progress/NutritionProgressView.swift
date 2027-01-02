@@ -27,7 +27,6 @@ struct NutritionProgressView: View {
     }
 
     private var profile: ProfileRow? { subject ?? app.profile }
-    private var targets: Targets { profile?.targets ?? .defaults }
     private var addExercise: Bool { profile?.addExerciseKcal == true }
 
     private var visibleRange: DateInterval {
@@ -36,6 +35,7 @@ struct NutritionProgressView: View {
     }
 
     var body: some View {
+        let goals = profile?.dayGoals  // once: a year asks for 365 days
         ScrollView {
             VStack(spacing: 16) {
                 ProgressTools(userId: userId, subject: subject)
@@ -50,9 +50,9 @@ struct NutritionProgressView: View {
                 if loadedRange != visibleRange {
                     EmptyNote("", loaded: false, failed: error != nil).frame(maxWidth: .infinity, minHeight: 300)
                 } else if mode == .month {
-                    MonthCalendarView(month: anchor, status: status, onSelect: { selected = $0 })
+                    MonthCalendarView(month: anchor, status: { status($0, goals) }, onSelect: { selected = $0 })
                 } else {
-                    YearHeatmapView(year: anchor, status: status, onSelect: { selected = $0 })
+                    YearHeatmapView(year: anchor, status: { status($0, goals) }, onSelect: { selected = $0 })
                 }
             }
             .padding()
@@ -87,10 +87,11 @@ struct NutritionProgressView: View {
         anchor = Calendar.current.date(byAdding: mode == .month ? .month : .year, value: n, to: anchor) ?? anchor
     }
 
-    /// The day's colour: its intake against the shared goal (target plus that day's counted exercise).
-    private func status(_ day: Date) -> DayStatus {
+    /// The day's colour: its intake against that day's goal, exercise included.
+    private func status(_ day: Date, _ goals: DayGoals?) -> DayStatus {
         let key = DayKey.key(for: day)
-        let goal = AppModel.goalKcal(targets: targets, addExerciseKcal: addExercise, day: exerciseDays[key])
+        guard let profile, let goals else { return .noData }
+        let goal = profile.goalKcal(on: day, exerciseKcal: exerciseDays[key]?.exerciseKcal ?? 0, goals: goals)
         return DayStatus.classify(kcal: kcalByDay[key], goal: goal)
     }
 

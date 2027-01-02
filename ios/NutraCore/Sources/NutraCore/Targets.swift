@@ -184,3 +184,43 @@ public enum TargetCalculator {
       fiberG: conds.map(\.fiberG).max() ?? 28)
   }
 }
+
+/// The three nutrients that calories are split over.
+public enum Macro: String, CaseIterable, Sendable, Identifiable {
+  case protein, carbs, fat
+
+  public var id: String { rawValue }
+  public var title: String { rawValue.capitalized }
+  public var kcalPerGram: Double { self == .fat ? 9 : 4 }
+
+  public var path: WritableKeyPath<Targets, Double> {
+    switch self {
+    case .protein: return \.proteinG
+    case .carbs: return \.carbsG
+    case .fat: return \.fatG
+    }
+  }
+}
+
+// Grams are always what is stored; percent of calories is another way to type and read them.
+extension Targets {
+  public func percent(_ macro: Macro) -> Double {
+    kcal > 0 ? self[keyPath: macro.path] * macro.kcalPerGram / kcal * 100 : 0
+  }
+
+  public mutating func setPercent(_ macro: Macro, to percent: Double) {
+    let share = percent.isFinite ? min(max(percent, 0), 100) : 0
+    set(macro.path, to: kcal * share / 100 / macro.kcalPerGram)
+  }
+
+  /// Changes the calories and keeps each macro's share of them, as someone who plans in percent expects.
+  public mutating func setKcalKeepingPercents(_ value: Double) {
+    let before = kcal
+    set(\.kcal, to: value)
+    guard before > 0, kcal > 0 else { return }
+    for macro in Macro.allCases { set(macro.path, to: self[keyPath: macro.path] * kcal / before) }
+  }
+
+  /// 100 when the three add up to the calorie target.
+  public var percentTotal: Double { Macro.allCases.reduce(0) { $0 + percent($1) } }
+}
