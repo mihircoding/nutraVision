@@ -31,19 +31,28 @@ export async function handleAnalyzeText(
   return asked instanceof Response ? asked : withNutrients(asked.answer, deps);
 }
 
+/** USDA's first match can be another form of the food, such as coffee powder for a cup of coffee, with many times the
+ *  calories. A match counts when it is within 2.5 times the AI's own number, or within 40 kcal per 100 g of it. */
+function plausible(kcal: number, estimate: number, grams: number): boolean {
+  const [low, high] = kcal < estimate ? [kcal, estimate] : [estimate, kcal];
+  return high <= low * 2.5 || (high - low) * 100 <= 40 * grams;
+}
+
 /** Looks each food up at USDA; the AI's own numbers stand in where it has none. */
 async function withNutrients(food: ClaudeFood, deps: Usda): Promise<Response> {
   if (!food.is_food) return json({ is_food: false, items: [], totals: ZERO, notes: food.notes });
 
   const items: AnalyzedItem[] = await Promise.all(food.items.map(async (it): Promise<AnalyzedItem> => {
     try {
-      const [hit] = await searchFdc(it.fdc_query, ["Survey (FNDDS)", "Foundation", "SR Legacy"], deps.fdcKey, deps.fetchFn, 5);
-      const nutrients = hit && fromFdcOr(hit.foodNutrients, it.grams, it.estimate);
-      if (nutrients) {
-        return {
-          name: it.name, grams: it.grams, confidence: it.confidence, source: "usda",
-          source_ref: String(hit.fdcId), nutrients,
-        };
+      const hits = await searchFdc(it.fdc_query, ["Survey (FNDDS)", "Foundation", "SR Legacy"], deps.fdcKey, deps.fetchFn, 5);
+      for (const hit of hits) {
+        const nutrients = fromFdcOr(hit.foodNutrients, it.grams, it.estimate);
+        if (nutrients && plausible(nutrients.kcal, it.estimate.kcal, it.grams)) {
+          return {
+            name: it.name, grams: it.grams, confidence: it.confidence, source: "usda",
+            source_ref: String(hit.fdcId), nutrients,
+          };
+        }
       }
     } catch { /* fall through to the AI estimate */ }
     return { name: it.name, grams: it.grams, confidence: it.confidence, source: "ai_estimate", nutrients: it.estimate };

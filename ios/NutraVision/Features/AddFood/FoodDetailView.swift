@@ -77,7 +77,7 @@ struct FoodDetailView: View {
                         TextField(measure, text: $gramsText)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
-                            .frame(width: 80)
+                            .numberFieldWidth(80)
                     }
                 } else {
                     Stepper(value: $servings, in: min(0.25, servings)...max(100, servings), step: 0.25) {

@@ -189,7 +189,7 @@ struct LabelCheckView: View {
         HStack {
             Text(title)
             Spacer()
-            TextField(placeholder, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+            TextField(placeholder, text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
                 .accessibilityLabel(title)
         }
     }

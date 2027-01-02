@@ -89,7 +89,7 @@ private struct ScanItemRow: View {
                 .accessibilityLabel(item.unit == "ml" ? "Milliliters" : "Grams")
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 64)
+                .numberFieldWidth(64)
                 .textFieldStyle(.roundedBorder)
             Text(item.unit).foregroundStyle(.secondary)
         }

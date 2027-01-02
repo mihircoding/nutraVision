@@ -30,6 +30,12 @@ public struct Verdict: Equatable, Sendable {
 }
 
 public enum HealthVerdict {
+  /// What a name alone can't settle. Where more than the name is known, something better is said.
+  static let nameOnly = [noGlutenInName, oatsNeedLabel, noTriggerInName]
+  static let noGlutenInName = "No gluten in the name, but check the label"
+  static let oatsNeedLabel = "Oats only if the label says gluten-free"
+  static let noTriggerInName = "No common trigger in the name, but check the label"
+
   public static func evaluate(name: String, item: Nutrients, targets: Targets, dailyGoalKcal: Double,
                               consumed: Nutrients, conditionIds: [String],
                               mineralLimits: MineralLimits = .none) -> Verdict {
@@ -43,7 +49,13 @@ public enum HealthVerdict {
 
     // keyword flags, first so that two sodium lines can't push an allergy or alcohol warning past the cap
     for id in idList {
-      guard let flag = ConditionCatalog.condition(id: id).flag, flag.matches(name) else { continue }
+      guard let flag = ConditionCatalog.condition(id: id).flag else { continue }
+      guard flag.matches(name) else {
+        // Only the name was checked, and plenty of foods with gluten don't show it there.
+        if flag == .gluten { add(.good, KeywordFlag.oats.matches(name) ? oatsNeedLabel : noGlutenInName) }
+        if flag == .eoeTriggers { add(.good, noTriggerInName) }
+        continue
+      }
       switch flag {
       case .gluten: add(.bad, "May contain gluten")
       case .pregnancyAvoid: add(.bad, "Not advised during pregnancy")
@@ -59,10 +71,16 @@ public enum HealthVerdict {
           add(.caution, "Higher in potassium: keep the portion small")
         }
       case .rawShellfish: add(.bad, "Raw shellfish is risky with liver disease")
+      case .softCheese, .oats: break  // no condition's own flag
       }
     }
     if has("liver") && KeywordFlag.rawShellfish.matches(name) {
       add(.bad, "Raw shellfish is risky with liver disease")
+    }
+
+    if has("pregnancy") && KeywordFlag.softCheese.matches(name) {
+      // Most feta sold is pasteurized, so it gets the note but not the yellow mark.
+      add(name.localizedCaseInsensitiveContains("feta") ? .good : .caution, "Soft cheese: only if the label says pasteurized")
     }
 
     // item sodium / day sodium

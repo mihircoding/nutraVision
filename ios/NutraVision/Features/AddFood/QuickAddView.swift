@@ -66,7 +66,7 @@ struct QuickAddView: View {
         HStack {
             Text(label)
             Spacer()
-            TextField("0", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+            TextField("0", text: text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).numberFieldWidth(90)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary)
         }

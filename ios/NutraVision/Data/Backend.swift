@@ -147,8 +147,15 @@ final class Backend {
     }
 
     func profiles(ids: [UUID]) async throws -> [ProfileRow] {
-        guard !ids.isEmpty else { return [] }
-        return try await run { try await client.from("profiles").select().in("id", values: ids).execute().value }
+        // In batches: the ids go in the URL, which the server refuses when it gets too long.
+        var all: [ProfileRow] = []
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let batch = Array(ids[start..<min(start + 100, ids.count)])
+            all += try await run { () async throws -> [ProfileRow] in
+                try await client.from("profiles").select().in("id", values: batch).execute().value
+            }
+        }
+        return all
     }
 
     /// Call after reading someone else's rows: a doctor whose access has ended gets empty lists, not an error, and
@@ -180,10 +187,17 @@ final class Backend {
     /// A person's rows with `from <= column < to`, oldest first (ties by id so pages never overlap or skip).
     func allRows<Row: Decodable & Sendable>(_ table: String, by column: String, userId: UUID,
                                             from: any PostgrestFilterValue, to: any PostgrestFilterValue) async throws -> [Row] {
-        try await run { () async throws -> [Row] in
+        try await allRows(table, by: column, userIds: [userId], from: from, to: to)
+    }
+
+    /// The same for several people at once, in one list. Few enough that their ids fit in the URL.
+    func allRows<Row: Decodable & Sendable>(_ table: String, by column: String, userIds: [UUID],
+                                            from: any PostgrestFilterValue, to: any PostgrestFilterValue) async throws -> [Row] {
+        guard !userIds.isEmpty else { return [] }
+        return try await run { () async throws -> [Row] in
             var all: [Row] = []
             while true {
-                let page: [Row] = try await client.from(table).select().eq("user_id", value: userId)
+                let page: [Row] = try await client.from(table).select().in("user_id", values: userIds)
                     .gte(column, value: from).lt(column, value: to)
                     .order(column).order("id")
                     .range(from: all.count, to: all.count + Self.pageSize - 1).execute().value
@@ -213,11 +227,22 @@ final class Backend {
 
     // MARK: Custom foods
 
-    /// The signed-in user's own foods (row-level security) whose name contains `query`.
+    /// The signed-in user's own foods whose name contains `query`. Row-level security alone would do, but without the
+    /// filter the database checks its rules against everyone's foods, slower with every new user.
     /// Matched here, not on the server: a filter would put the search words in the URL, and so in the server's logs.
     func customFoods(matching query: String) async throws -> [CustomFoodRow] {
+        guard let userId else { return [] }
         let foods: [CustomFoodRow] = try await DiarySync.shared.readCustomFoods {
-            try await run { try await client.from("custom_foods").select().order("name").execute().value }
+            try await run { () async throws -> [CustomFoodRow] in
+                var all: [CustomFoodRow] = []
+                while true {
+                    let page: [CustomFoodRow] = try await client.from("custom_foods").select().eq("user_id", value: userId)
+                        .order("name").order("id")
+                        .range(from: all.count, to: all.count + Self.pageSize - 1).execute().value
+                    all += page
+                    if page.count < Self.pageSize { return all }
+                }
+            }
         }
         return query.isEmpty ? foods : foods.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }

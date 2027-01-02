@@ -144,7 +144,7 @@ struct DietPlanEditorView: View {
             TextField(title, value: value, format: .number)
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
-                .frame(width: 100)
+                .numberFieldWidth(100)
         }
     }
 
