@@ -66,22 +66,22 @@ public struct CookedBatch: Equatable, Sendable {
     /// Whole servings to cook.
     public var toCook: Int { max(Int((servings - 0.01).rounded(.up)), 1) }
 
-    /// The batches behind a week's meals, in the order they are cooked.
-    public static func all(in foods: [PlannedFood]) -> [CookedBatch] {
+    /// The batches behind a week's meals, in the order they are cooked. `own` has the servings of the person's own dishes.
+    public static func all(in foods: [PlannedFood], own: [String: Double] = [:]) -> [CookedBatch] {
         let order = Dictionary(uniqueKeysWithValues: Meal.allCases.enumerated().map { ($1, $0) })
         let sorted = foods.enumerated().sorted { a, b in
             (a.element.day, order[a.element.meal] ?? 0, a.offset) < (b.element.day, order[b.element.meal] ?? 0, b.offset)
         }.map(\.element)
         var out: [CookedBatch] = []
         for food in sorted {
-            guard let id = food.recipeId, let recipe = RecipeLibrary.recipe(id: id), food.servings > 0 else { continue }
+            guard let id = food.recipeId, food.servings > 0,
+                  let size = own[id] ?? RecipeLibrary.recipe(id: id).map({ Double($0.servings) }), size > 0 else { continue }
             if let i = out.lastIndex(where: { $0.recipeId == id }), out[i].left >= food.servings - 0.001,
                food.day - out[i].day <= keepsDays {
                 out[i].foodIds.append(food.id)
                 out[i].servings += food.servings
                 out[i].left -= food.servings
             } else {
-                let size = Double(recipe.servings)
                 let made = (food.servings / size).rounded(.up) * size
                 out.append(CookedBatch(recipeId: id, day: food.day, foodIds: [food.id], servings: food.servings,
                                        left: made - food.servings))

@@ -89,23 +89,38 @@ struct SavedMealRow: Codable, Identifiable, Equatable, Sendable {
     /// How many servings a recipe makes; 1 for a meal.
     var servings = 1.0
     var items: [SavedFood]
+    /// The page it was imported from (migration 0019).
+    var sourceUrl: String?
+    /// Ingredient lines that `items` leaves out, so its nutrition does too: "salt, to taste" (migration 0019).
+    var notCounted: [String]?
 
     enum CodingKeys: String, CodingKey {
         case id, kind, name, servings, items
         case userId = "user_id"
+        case sourceUrl = "source_url"
+        case notCounted = "not_counted"
     }
 
+    /// Only ever a web page, whatever is stored.
+    var source: URL? { sourceUrl.flatMap(URL.init(string:)).flatMap { RecipeLink.isAllowed($0) ? $0 : nil } }
+
     /// Of one serving of a recipe, or the whole meal. Potassium and phosphorus only when every food lists them.
-    var perServing: Nutrients { items.map(\.total).completeSum().scaled(by: 1 / max(servings, 0.01)) }
+    var perServing: Nutrients {
+        let sum = items.map(\.total).completeSum().scaled(by: 1 / max(servings, 0.01))
+        return hidesMinerals ? sum.withoutMinerals : sum
+    }
+
+    /// An ingredient that isn't counted could be the one with the potassium.
+    var hidesMinerals: Bool { notCounted.map(IngredientLine.hidesMinerals) ?? false }
 
     /// What some of the foods leave out, so the total is too low.
     var missing: [String] { items.flatMap { ($0.missing ?? []) + ($0.perServing.carbsLookMissing ? ["carbs"] : []) } }
 
     /// The name and every food in it, for the verdict's warnings about ingredients.
-    var verdictName: String { ([name] + items.map(\.name)).joined(separator: "\n") }
+    var verdictName: String { ([name] + items.map(\.name) + (notCounted ?? [])).joined(separator: "\n") }
 
     private static let refPrefix = "myrecipe:"
-    private var ref: String { Self.refPrefix + id.uuidString }
+    var ref: String { Self.refPrefix + id.uuidString }
 
     /// The saved meal a diary entry came from.
     static func id(ofRef ref: String?) -> UUID? {
@@ -187,20 +202,29 @@ extension Backend {
         try await run { try await client.from("saved_meals").select().order("created_at", ascending: false).execute().value }
     }
 
-    func saveMeal(_ meal: SavedMealRow, isNew: Bool) async throws {
-        try await run { () async throws -> Void in
+    /// Returns it as saved: without its link and uncounted lines when the server can't keep those yet.
+    func saveMeal(_ meal: SavedMealRow, isNew: Bool) async throws -> SavedMealRow {
+        try await run { () async throws -> SavedMealRow in
             if isNew {
                 do {
                     try await client.from("saved_meals").insert(meal).execute()
-                    return
-                } catch let error as PostgrestError where error.code == "23505" {}  // saved by a try whose reply got lost
+                    return meal
+                } catch let error as PostgrestError where error.code == "23505" {  // saved by a try whose reply got lost
+                } catch let error as PostgrestError where ["PGRST204", "42703"].contains(error.code ?? "")
+                    && (meal.sourceUrl != nil || meal.notCounted != nil) {
+                    var plain = meal
+                    (plain.sourceUrl, plain.notCounted) = (nil, nil)
+                    return try await saveMeal(plain, isNew: true)
+                }
             }
-            let edit: [String: AnyJSON] = try [
+            var edit: [String: AnyJSON] = try [
                 "name": .string(meal.name), "servings": .double(meal.servings), "items": AnyJSON(meal.items),
             ]
+            if let lines = meal.notCounted { edit["not_counted"] = .array(lines.map { .string($0) }) }
             let updated: [SavedMealRow] = try await client.from("saved_meals").update(edit)
                 .eq("id", value: meal.id).execute().value
             if updated.isEmpty { throw BackendError.message("This was deleted on another device.") }
+            return meal
         }
     }
 

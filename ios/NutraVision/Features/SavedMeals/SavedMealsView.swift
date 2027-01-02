@@ -27,6 +27,7 @@ struct SavedMealsList: View {
     @State private var actionError: String?
     @State private var retryTick = 0
     @State private var creating: SavedMealRow?
+    @State private var importing = false
     @State private var deleting: SavedMealRow?
     @State private var adding: UUID?
     @State private var added: Set<UUID> = []
@@ -44,6 +45,7 @@ struct SavedMealsList: View {
         .task(id: retryTick) { await load() }
         .refreshable { await load() }
         .sheet(item: $creating) { SavedMealEditor(meal: $0, isNew: true) }
+        .sheet(isPresented: $importing) { RecipeImportView() }
         .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: isDeleting, titleVisibility: .visible, presenting: deleting) { row in
             Button("Delete", role: .destructive) { delete(row) }
         } message: { _ in
@@ -77,6 +79,7 @@ struct SavedMealsList: View {
             }
             if onPick == nil, meals != nil {
                 Button(kind == .recipe ? "New recipe" : "New meal", systemImage: "plus") { create(kind) }
+                if kind == .recipe { Button("Import a recipe", systemImage: "square.and.arrow.down") { importing = true } }
             }
         }
     }
@@ -148,7 +151,10 @@ extension SavedMealRow {
         let kcal = Int(perServing.kcal.rounded())
         switch kind {
         case .meal: return "\(items.count == 1 ? "1 food" : "\(items.count) foods") · \(kcal) kcal"
-        case .recipe: return "Makes \(servings.formatted(.number.precision(.fractionLength(0...2)))) · \(kcal) kcal per serving"
+        case .recipe:
+            let left = notCounted?.count ?? 0
+            return "Makes \(servings.formatted(.number.precision(.fractionLength(0...2)))) · \(kcal) kcal per serving"
+                + (left == 0 ? "" : " · \(left) not counted")
         }
     }
 }

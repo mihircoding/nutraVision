@@ -71,10 +71,14 @@ final class FoodLibrary {
 
     // MARK: Saved meals
 
-    func save(_ meal: SavedMealRow, isNew: Bool) async throws {
-        try await Backend.shared.saveMeal(meal, isNew: isNew)
-        guard claim(for: meal.userId), let known = loadedMeals else { return }
-        loadedMeals = Self.sorted(known.filter { $0.id != meal.id } + [meal])
+    /// Returns it as the server keeps it.
+    @discardableResult
+    func save(_ meal: SavedMealRow, isNew: Bool) async throws -> SavedMealRow {
+        let saved = try await Backend.shared.saveMeal(meal, isNew: isNew)
+        if claim(for: meal.userId), let known = loadedMeals {
+            loadedMeals = Self.sorted(known.filter { $0.id != saved.id } + [saved])
+        }
+        return saved
     }
 
     func delete(_ meal: SavedMealRow) async throws {

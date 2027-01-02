@@ -59,6 +59,10 @@ struct MealPlanEntry: Codable, Identifiable, Equatable {
     }
 
     var recipe: HomeRecipe? { PlannableDish.recipe(sourceRef) }
+    /// The own recipe or saved meal it is, if that still exists.
+    func ownDish(in meals: [SavedMealRow]) -> SavedMealRow? {
+        SavedMealRow.id(ofRef: sourceRef).flatMap { id in meals.first { $0.id == id } }
+    }
     /// For all its servings. The app's own recipe as it is now, in case its ingredients were corrected.
     var nutrition: Nutrients? { (recipe?.perServing ?? perServing)?.scaled(by: servings) }
 }
@@ -181,5 +185,15 @@ extension AppModel {
         var planned = entry
         planned.eaten = false
         try await Backend.shared.updateMealPlan(planned)
+    }
+}
+
+extension SavedMealRow {
+    /// Its foods, for the grocery list.
+    var ownDish: OwnDish {
+        OwnDish(servings: servings, foods: items.map {
+            OwnDish.Food(name: $0.name, brand: $0.brand, servingDesc: $0.servingDesc, servingGrams: $0.servingGrams,
+                         servings: $0.servings, ref: $0.sourceRef)
+        })
     }
 }

@@ -40,6 +40,14 @@ struct SavedMealDetailView: View {
             Section(row.kind == .recipe ? "Ingredients" : "Foods") {
                 ForEach(row.items) { SavedFoodLabel(food: $0) }
             }
+            UncountedLines(row: row)
+            if let source = row.source {
+                Section {
+                    Link(destination: source) { Label("Open the recipe", systemImage: "safari") }
+                } footer: {
+                    Text("How to make it is on " + RecipeLink.site(of: source) + ".")
+                }
+            }
             addSection(row)
             Section("Nutrition for this portion") {
                 NutritionLabel(nutrients: row.perServing.scaled(by: portion))
@@ -116,6 +124,24 @@ struct SavedMealDetailView: View {
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// What a recipe's nutrition leaves out, so that it never passes for none.
+private struct UncountedLines: View {
+    let row: SavedMealRow
+
+    var body: some View {
+        if let lines = row.notCounted, !lines.isEmpty {
+            Section {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line).foregroundStyle(.secondary) }
+            } header: {
+                Text("Not counted")
+            } footer: {
+                Text("The nutrition below leaves these out, so sodium and the rest can be higher"
+                     + (row.hidesMinerals ? ", and potassium and phosphorus aren't known" : "") + ". Edit the recipe to add them.")
             }
         }
     }

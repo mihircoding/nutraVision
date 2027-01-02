@@ -48,6 +48,16 @@ struct SavedMealEditor: View {
                     }
                 }
                 foods
+                if let lines = draft.notCounted, !lines.isEmpty {
+                    Section {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(line) }
+                            .onDelete { draft.notCounted?.remove(atOffsets: $0) }
+                    } header: {
+                        Text("Not counted")
+                    } footer: {
+                        Text("These are in the recipe but not in its nutrition. Add one above to count it, then swipe left here to remove it.")
+                    }
+                }
                 if !draft.items.isEmpty {
                     Section(isRecipe ? "Nutrition per serving" : "Nutrition") {
                         NutritionLabel(nutrients: draft.perServing)
